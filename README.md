@@ -15,16 +15,18 @@ TypeScript + Electron + React karşılığıdır; eski `YazilimYoneticisi/` klas
 
 **Dil / Language:** [🇹🇷 Türkçe](#turkce) · [🇬🇧 English](#english)
 
-## 🆕 1.9.0 birleşik sürümü
+## 🆕 2.0.0 birleşik sürümü
 
-- **Canlı güncelleme göstergesi:** İndirme yüzdesi, boyut ve ilerleme çubuğu üst çubukta ve Ayarlar › Uygulama güncelleyici kartında gösterilir.
-- **Hazır kitler:** Oyun, Ofis, Güvenlik, Geliştirme, Medya ve Sistem kitleri eksik uygulamaları sağdaki seçim listesine ekler; kurulum yine açık onay ister.
-- **Daha güvenli güncelleme:** HTTPS/host/yönlendirme doğrulaması, boyut ve SHA-512 kontrolü, sürüm-etiket tutarlılığı ve resmi kaynağa güvenli düşüş eklendi.
-- **Güvenlik ve çeviri:** Kayıt defteri/sürücü/kalıntı silme kontrolleri sıkılaştırıldı; eksik İngilizce karşılıklar tamamlandı. Güvenlik modeli değişmedi.
+- **Sürüm sabitleme:** Güncellemeler sekmesinden winget pin listesi görüntülenir; paketler açık onayla sabitlenir veya serbest bırakılır. Sabitlenen paketler winget güncellemelerinde atlanır.
+- **Zamanlı bakım:** Temizlik planlarına ek olarak güncelleme denetimi ve haftalık paket yedeği eklendi. Güncelleme taraması kurulum yapmaz; yedek saklama sınırı 1–50 arasında ayarlanabilir.
+- **Özel paket listesi:** Yazılım Yedeği sekmesinde bir JSON listesi dosya seçme penceresinden okunabilir; yalnızca işaretlenen kimlikler `winget import` ile kurulur.
+- **Geri yükleme noktası:** Kaldırma, güncelleme ve sürücü kurulumundan önce varsayılan olarak Sistem Koruması noktası alınır; oluşturulamazsa işlem durur.
+- **winget önbelleği ve kaldırma düzeltmesi:** Yeniden indirilebilir winget önbelleği Disk Temizleme’ye eklendi. Kimliği boş kayıt defteri uygulamaları artık `--name --exact` ile kaldırılabilir; hata mesajları netleşti.
+- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek ve salt-okunur POSIX çekirdeği değişmedi; yeni yazma kanalları macOS/Linux’ta reddedilir.
 
 ## 🆕 1.8.0 birleşik sürümü
 
-- **Tek release, üç platform:** Windows kurulum/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip` ve Linux `x64` AppImage + `.deb` aynı [1.8.0 release’inde](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.8.0) toplanır. Bu release GitHub **Latest** olur; önceki sürümler geçmiş olarak korunur.
+- **Tek release, üç platform:** Windows kurulum/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip` ve Linux `x64` AppImage + `.deb` aynı [1.8.0 release’inde](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.8.0) toplanır. Güncel release 2.0.0 olduğundan 1.8.0 geçmiş sürüm olarak korunur.
 - **POSIX Denetimi:** macOS/Linux denetimleri için salt-okunur bir denetim paneli eklendi. Başlangıç öğeleri, hizmetler, ağ bağlantıları, tarayıcı süreçleri, gizlilik ayarları, imza/ClamAV kontrolleri, temizlik adayları ve çöp kutusu metadata’sı tek panelde raporlanır; ayar değiştirilmez, dosya silinmez, süreç kapatılmaz.
 - **Fluent Amber teması:** Grafit zemin, kehribar vurgu ve yoğun veri düzeniyle dördüncü tema eklendi. `default`, `windows11` ve `auto` temaları korundu; **Ayarlar → Tema** üzerinden geçiş yapılabilir.
 - **Kapsam sınırı:** macOS ve Linux’ta yazma işlemleri, self-update, bulut/daemon modu, telemetri ve uzak komut kapalıdır. Windows’ta yönetici onayı, açık kullanıcı onayı ve zorunlu yedek modeli değişmedi.
@@ -113,11 +115,11 @@ ve GitHub Releases sayfası aynı dosyaları kullanır.
 
 ## ⬇️ Hızlı kurulum
 
-- **Son sürüm (1.9.0, birleşik):** [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.9.0)
-- **Windows:** [`Pars.Sistem.Yoneticisi.Setup.1.9.0.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/Pars.Sistem.Yoneticisi.Setup.1.9.0.exe) · [`ParsSistemYoneticisi-Portable.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/ParsSistemYoneticisi-Portable.exe)
-- **macOS:** [`arm64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/Pars.Sistem.Yoneticisi-1.9.0-arm64.dmg) · [`arm64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/Pars.Sistem.Yoneticisi-1.9.0-arm64.zip) · [`x64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/Pars.Sistem.Yoneticisi-1.9.0-x64.dmg) · [`x64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/Pars.Sistem.Yoneticisi-1.9.0-x64.zip)
-- **Linux:** [`x64.AppImage`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/Pars.Sistem.Yoneticisi-1.9.0-x64.AppImage) · [`x64.deb`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/Pars.Sistem.Yoneticisi-1.9.0-x64.deb)
-- **Doğrulama:** [İndirme sayfasındaki SHA-256 özetleri](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) · [`SHA256SUMS-macOS.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/SHA256SUMS-macOS.txt) · [`SHA256SUMS-Linux.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/SHA256SUMS-Linux.txt) · Windows özetleri sürüm notlarındadır.
+- **Son sürüm (2.0.0, birleşik):** [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.0)
+- **Windows:** [`Pars.Sistem.Yoneticisi.Setup.2.0.0.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi.Setup.2.0.0.exe) · [`ParsSistemYoneticisi-Portable.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/ParsSistemYoneticisi-Portable.exe)
+- **macOS:** [`arm64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-arm64.dmg) · [`arm64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-arm64.zip) · [`x64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-x64.dmg) · [`x64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-x64.zip)
+- **Linux:** [`x64.AppImage`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-x64.AppImage) · [`x64.deb`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-x64.deb)
+- **Doğrulama:** [İndirme sayfasındaki SHA-256 özetleri](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) · [`SHA256SUMS-macOS.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/SHA256SUMS-macOS.txt) · [`SHA256SUMS-Linux.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/SHA256SUMS-Linux.txt) · Windows özetleri sürüm notlarındadır.
 
 winget kataloğuna alındığında tek satır kurulum:
 
@@ -129,11 +131,11 @@ Kurulum UAC onayı ister; `winget.exe` eksikse kurucu Microsoft.WinGet.Client ü
 
 ## 📦 Hazır çıktılar
 
-1.9.0 release’inde 10 dosya yayımlandı:
+2.0.0 release’inde 10 dosya yayımlandı:
 
-- **Windows (2):** `Pars.Sistem.Yoneticisi.Setup.1.9.0.exe`, `ParsSistemYoneticisi-Portable.exe`
+- **Windows (2):** `Pars.Sistem.Yoneticisi.Setup.2.0.0.exe`, `ParsSistemYoneticisi-Portable.exe`
 - **macOS (4):** arm64 ve x64 için `.dmg` + `.zip`
-- **Linux (2):** `Pars.Sistem.Yoneticisi-1.9.0-x64.AppImage`, `Pars.Sistem.Yoneticisi-1.9.0-x64.deb`
+- **Linux (2):** `Pars.Sistem.Yoneticisi-2.0.0-x64.AppImage`, `Pars.Sistem.Yoneticisi-2.0.0-x64.deb`
 - **Doğrulama (2):** `SHA256SUMS-macOS.txt`, `SHA256SUMS-Linux.txt`
 
 Yerel `release/` klasöründeki exe’ler önizleme derlemeleridir; yayınlanan asset’lerle aynı özete sahip
@@ -163,26 +165,26 @@ sorular [GitHub Wiki](https://github.com/pars-sistem-yonetici/pars-sistem-yoneti
 | Sekme | Yapılan iş |
 | --- | --- |
 | **Anasayfa** | CPU, RAM ve seçili sürücüde boş alan kartları (15 sn’de bir yenilenir) ve sistem özeti. Disk kartlarında birim adı (ör. `Windows`, `Yerel Disk`) gösterilir; bilgiler okunurken animasyonlu “Disk bilgileri alınıyor…” durumu görünür. |
-| **Güncellemeler** | `Tümü / winget / Chocolatey / npm / Scoop` kaynak seçicisiyle güncelleme tarar; seçilenleri veya tümünü kendi paket yöneticisiyle günceller. Taramalar salt okunurdur, başarısız kaynaklar diğerlerini engellemez. Tabloda kurulu uygulama/katalog ikonu, okunabilir kaynak adı ve mevcut sürüm gösterilir. winget’in saptanamayan sürüm uyarısı sahte satır olarak eklenmez. |
-| **Kurulu Uygulamalar** | Kayıt defterinden gerçek ikonlarla uygulamaları listeler; arama, seçim, winget ile kaldırma ve kaldırma sonrası kalıntı taraması. Kaldırma bitince liste birkaç kez yenilenip kaldırılan uygulama kaybolana kadar bekler; güncelleme listesi de otomatik tazelenir. Toplu kaldırmada tarama yalnızca tüm kaldırma işlemleri bittikten sonra başlar; başarısız kaldırmalar taranmaz. Kalıntılar Geri Dönüşüm Kutusu’na taşınabilir veya açık onayla kalıcı silinebilir. |
-| **Yazılım Yedeği** | `winget export` ile kurulu paket listesini JSON olarak yedekler; yeni kurulumdan sonra yedek dosyasını inceleyip yalnızca seçtiğiniz paketleri `winget import` ile geri yükler. Yedekler uygulama veri klasöründe tutulur, dosya yolu dışarıdan okunamaz. Program verileri yedeklenmez. |
+| **Güncellemeler** | `Tümü / winget / Chocolatey / npm / Scoop` kaynak seçicisiyle güncelleme tarar; seçilenleri veya tümünü kendi paket yöneticisiyle günceller. Taramalar salt okunurdur, başarısız kaynaklar diğerlerini engellemez. Tabloda kurulu uygulama/katalog ikonu, okunabilir kaynak adı ve mevcut sürüm gösterilir. winget’in saptanamayan sürüm uyarısı sahte satır olarak eklenmez. **Sürüm sabitleme** kartı winget pinlerini listeler; ekleme/kaldırma açık onay ister. |
+| **Kurulu Uygulamalar** | Kayıt defterinden gerçek ikonlarla uygulamaları listeler; arama, seçim, açık onaylı winget kaldırma ve kaldırma sonrası kalıntı taraması. Kimliği boş uygulamalar `--name --exact` ile aranır. Etkinse kaldırmadan önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırma bitince liste yenilenip güncelleme listesi tazelenir. Toplu kaldırmada tarama yalnızca tüm işlemler bitince başlar; başarısız kaldırmalar taranmaz. Kalıntılar Geri Dönüşüm Kutusu’na taşınabilir veya açık onayla kalıcı silinebilir. |
+| **Yazılım Yedeği** | `winget export` ile kurulu paket listesini JSON olarak yedekler; yeni kurulumdan sonra yedek dosyasını veya dosya seçme penceresinden bir JSON listesini inceleyip yalnızca seçtiğiniz paketleri `winget import` ile geri yükler. Saklanacak yedek sayısı 1–50 arasında ayarlanır; eski dosyalar otomatik silinir. Yedekler uygulama veri klasöründe tutulur, dosya yolu dosya seçimi olmadan okunamaz. Program verileri yedeklenmez. |
 | **Başlangıç** | Windows ile açılan uygulamaları (HKCU/HKLM `Run`, `RunOnce` ve Başlangıç klasörleri) listeler; tek tıkla kapatıp açar. Devre dışı bırakılan kayıt girdileri yedeklenir, kısayollar `.disabled` olarak yeniden adlandırılır; geri açma anında geçerlidir. |
 | **Güvenlik Duvarı** | Etkin gelen kuralları denetler; kapsamı geniş (`Any`/`0.0.0.0/0`), programı belirtilmemiş, dosya yolu eksik veya imzasız/bozuk imzalı ikilileri **KRİTİK**, tek başına sorunlu olanları **ORTA** olarak işaretler. Seçilen kural tek tıkla devre dışı bırakılabilir veya silinebilir; silmeden önce kural + filtreler JSON olarak yedeklenir (yedek alınamazsa silinmez). |
 | **Kötü Amaçlı Yazılım** | Sekiz yerel, salt-okunur motor: imzalar, sezgisel analiz, betikler, sistem bütünlüğü, kalıcılık izleri, Defender durumu, HOSTS dosyası ve tarayıcı eklentileri/ilkeleri. Her motor ayrı ayrı açılıp kapatılabilir; tarama gerçek incelenen nesne sayısını (`scanned`) bildirir, bulgular aranabilir/filtrelenebilir ve metin veya JSON olarak dışa aktarılabilir. Dosya silmez, işlem sonlandırmaz, kayıt yazmaz ve antivirüs yerine geçmez. |
-| **Disk Temizleme** | Geçici dosyalar, küçük resim önbelleği, Windows Update indirmeleri, hata raporları, internet önbelleği, Delivery Optimization, yalnızca cache alt klasörleri (Edge/Chrome/Firefox), npm/NuGet/pip önbellekleri, DNS ve Geri Dönüşüm Kutusu kategorilerini tarar; seçilenleri onay sonrası temizler. Her temizleme `%LOCALAPPDATA%\ParsSistemYoneticisi\logs\disk-cleanup.jsonl` dosyasına kalıcı olarak kaydedilir ve "Temizlik kaydını aç" düğmesiyle görüntülenebilir. |
+| **Disk Temizleme** | Geçici dosyalar, küçük resim önbelleği, Windows Update indirmeleri, hata raporları, internet önbelleği, Delivery Optimization, yalnızca cache alt klasörleri (Edge/Chrome/Firefox), npm/NuGet/pip önbellekleri, yeniden indirilebilir winget kurulum önbelleği, DNS ve Geri Dönüşüm Kutusu kategorilerini tarar; seçilenleri onay sonrası temizler. `Links`/`Packages` klasörlerine dokunulmaz. Her temizleme `%LOCALAPPDATA%\ParsSistemYoneticisi\logs\disk-cleanup.jsonl` dosyasına kalıcı olarak kaydedilir ve "Temizlik kaydını aç" düğmesiyle görüntülenebilir. |
 | **Dosya Tarayıcı** | Seçtiğiniz köklerde yinelenen dosyaları SHA-256 ile doğrulayıp gruplar, 20 MB üzeri dosyaları ve boş dosya/klasörleri listeler. Referans olarak eklediğiniz klasörler taramada görünür ama asla silinmez; sembolik bağlantılar, korumalı sistem yolları ve hariç tutulanlar atlanır. Silme varsayılan olarak Geri Dönüşüm Kutusu’na yapılır, kalıcı silme açık onay ister. |
 | **Disk Analizi** | Bir sürücü/klasörün toplam boyutunu, klasör ağacını, uzantı dağılımını ve en büyük dosyaları tek geçişte çıkarır; treemap üzerinden klasörleri açar. Tamamen salt okunurdur, hiçbir şey silmez. |
 | **Sistem Onarımı** | `sfc /scannow`, `DISM /RestoreHealth` ve geri yükleme noktasının yanında salt okunur tanılama (`/CheckHealth`, `/ScanHealth`, `/AnalyzeComponentStore`, `sfc /verifyonly`, `chkdsk /scan`), Windows Update ve ağ yığını sıfırlama, bileşen deposu/Store/Search/yazıcı kuyruğu bakımı, tek tıkla sıralı onarım ve WinRE komut rehberi sunar. Değişiklik yapan işlemlerde onay ve zorunlu yedek vardır; yedek başarısızsa değişiklik yapılmaz. WinRE öncesi BCD yedeği alınabilir. |
-| **Sürücüler** | Win32_PnPSignedDriver ile kurulu sürücüleri listeler; Windows Update Agent COM API ile sürücü güncellemelerini tarar, indirir ve kurar. Kurulum öncesi `dism /export-driver` ile yedek alma seçeneği vardır. Yönetici izni gerektiren işlemler açıkça bildirilir. |
+| **Sürücüler** | Win32_PnPSignedDriver ile kurulu sürücüleri listeler; Windows Update Agent COM API ile sürücü güncellemelerini tarar, indirir ve kurar. Kurulum öncesi `dism /export-driver` ile yedek alma seçeneği vardır; etkin geri yükleme noktası ayarı varsa nokta alınamazsa kurulum iptal edilir. Yönetici izni gerektiren işlemler açıkça bildirilir. |
 | **Uygulama Kütüphanesi** | 9 kategoride winget, Chocolatey, npm ve Scoop uygulamaları. Kategori ve paket yöneticisi filtreleri dock görünümünde yatay seçicilerdir; kurulu olmayan yöneticiler devre dışıdır. Kartlar kategori sırasına göre sıralanır; kart tıklamasıyla seçim, sağ panelde seçili liste ve **Yükle** düğmesi. |
 | **Kayıt Defteri** | Dokuz kapsamda **salt okunur** tarama: `Uninstall` (yinelenen/boş ad, eksik simge-kurulum klasörü, Temp altındaki kaldırıcı), `App Paths`, COM/`InprocServer32`/`LocalServer32`, HKCU CLSID geçersiz kılma şüphesi (imza kontrolü), dosya ilişkilendirmeleri, hizmet/sürücü `ImagePath`, `SharedDLLs`, yazı tipleri ve ODBC. Kapsamlar ayrı seçilir; tabloda kategori, risk ve öneri sütunları ile `Tümü / Bozuk / Güvenlik uyarısı / Sistem kritik` filtreleri vardır. `UserChoice`, COM, servis, SharedDLLs, font ve ODBC kayıtları **asla otomatik değiştirilmez**. Yalnızca kanıtlanmış bozuk `Uninstall`/`App Paths` girdileri `fixable` işaretlenir; bunlar için zorunlu `.reg` yedek + açık onay gerekir, yedek alınamazsa silinmez. Sistem/korumalı girdilerde onay penceresinde ek uyarı gösterilir. Tarama sonucu JSON veya CSV olarak dışa aktarılabilir; rapor yedeğin yerine geçmez. |
-| **Zamanlama** | Haftalık tam temizlik, günlük hafif temizlik, aylık derin temizlik ve özel aralık olmak üzere dört devre dışı hazır plan. Saat/gün/aralık düzenlenebilir, planlar açıkça "Şimdi çalıştır" ile test edilebilir. Çalışma uygulama açıkken 60 saniyelik zamanlayıcı ile yapılır; Geri Dönüşüm Kutusu hiçbir plana dahil edilmez. |
+| **Zamanlama** | Haftalık tam temizlik, günlük hafif temizlik, aylık derin temizlik, özel aralık, güncelleme denetimi ve haftalık paket yedeği olmak üzere altı devre dışı hazır plan. Saat/gün/aralık düzenlenebilir, planlar açıkça "Şimdi çalıştır" ile test edilebilir. Çalışma uygulama açıkken 60 saniyelik zamanlayıcı ile yapılır; güncelleme denetimi kurulum yapmaz, Geri Dönüşüm Kutusu hiçbir temizlik planına dahil edilmez. |
 | **Uygulama Ara** | winget kataloğunda arama, indirme (`winget download`) ve kurulum. |
 | **Gelişmiş Başlangıç** | Zamanlı görevler, servisler, Winlogon/AppInit/IFEO kayıt değerleri ve WMI aboneliklerini Autoruns benzeri biçimde listeler; filtreler, yüksek yetkili girdi uyarısı, önizlemeli aç/kapat ve yedek zorunluluğu vardır. Winlogon ve WMI girdileri sistem açılışı için kritik olduğundan otomatik değiştirilmez. |
 | **Gizlilik Ayarları** | Telemetri, reklam kimliği, arama önerileri, Widgets/haber akışı, dosya uzantıları ve gizli dosyalar gibi iyi bilinen Windows ayarlarını önizlemeli uygular. Her değişiklikten önce `.reg` yedeği alınır, özgün değer saklanır ve ayar tek tek geri alınabilir. |
 | **Sağ tık menüsü** | Windows 10 klasik menüsü ile Windows 11 modern menüsü arasında geçiş yapar. Gizli `cmd` ile ilgili `HKCU\Software\Classes\CLSID\{86ca1aa0-…}` anahtarını ekler/siler, işlem bitince Windows Gezgini’ni otomatik yeniden başlatır. Değişiklik yalnızca oturum açan kullanıcıyı etkiler. **Yapılandırma** grubundadır. |
 | **Hata Ayıklama** | "Kuruluşunuz tarafından yönetiliyor" bildirimini düzelten iki `.reg` dosyası: Windows ilkeleri ve tarayıcı (Chrome/Edge/Firefox/Brave/Opera/Vivaldi/Yandex) ilkeleri. İçerik arayüzde gösterilir, dosya olarak kaydedilebilir veya doğrudan uygulanabilir. Uygulama öncesi mevcut anahtarların 64/32-bit `.reg` yedekleri alınır; yedek başarısız olursa hiçbir anahtar silinmez. |
-| **Ayarlar** | Arayüz dili (Türkçe, İngilizce ve Electron dil paketlerindeki **55 dil**; anında uygulanır), tema (varsayılan grafit/altın veya Windows 11 açık), **Windows ile başlat** ve **sistem tepsisinde başlat** anahtarları, **Hariç Tutulanlar** (klasör ve `.uzantı` listesi; tarama/temizleme/silme işlemleri bunlara dokunmaz), **Gerekli bileşenler** (winget / Chocolatey / npm / Scoop / PowerShell / Visual C++ taraması, eksikler için açık onaylı kurulum; kurumsal sessiz mod açıldığında eksik paket yöneticileri açılışta penceresiz ve onaysız kurulur), **Uygulama güncelleyici** (kendi sürümünü kontrol eder, SHA-512 doğrulamalı indirir ve onayla kurar), kayıt defteri `.reg` ve güvenlik duvarı JSON yedek klasörleri ("klasörü aç" düğmeleriyle), son işlemler listesi, winget durumu/sürümü (yalnızca burada), kaynak güncelleme, sessiz kurulum, kaldırma sonrası otomatik kalıntı taraması ve sürücü seçimi. **Destek ve bağlantılar** kartında Buy me a coffee, GitHub deposu, web sitesi ve MIT lisansı/telif hakkı bağlantıları vardır; aynı bağlantılar sol alt köşede de bulunur. **Kapatma davranışı** seçeneği "Her zaman sor" (varsayılan), "Sistem tepsisine küçült" veya "Uygulamayı kapat" olabilir; kapatırken "Bu tercihi hatırla" işaretlenirse seçim kalıcı hale gelir ve bu listeden değiştirilebilir. Alt+F4 de aynı akışı izler. Tepsiye küçültme sonrası programdan çıkmak için tepsi menüsündeki **Çıkış** kullanılır. |
+| **Ayarlar** | Arayüz dili (Türkçe, İngilizce ve Electron dil paketlerindeki **55 dil**; anında uygulanır), tema (varsayılan grafit/altın veya Windows 11 açık), **Windows ile başlat** ve **sistem tepsisinde başlat** anahtarları, **Hariç Tutulanlar** (klasör ve `.uzantı` listesi; tarama/temizleme/silme işlemleri bunlara dokunmaz), **Gerekli bileşenler** (winget / Chocolatey / npm / Scoop / PowerShell / Visual C++ taraması, eksikler için açık onaylı kurulum; kurumsal sessiz mod açıldığında eksik paket yöneticileri açılışta penceresiz ve onaysız kurulur), **Uygulama güncelleyici** (kendi sürümünü kontrol eder, SHA-512 doğrulamalı indirir ve onayla kurar), kayıt defteri `.reg` ve güvenlik duvarı JSON yedek klasörleri ("klasörü aç" düğmeleriyle), son işlemler listesi, winget durumu/sürümü (yalnızca burada), kaynak güncelleme, sessiz kurulum, kaldırma sonrası otomatik kalıntı taraması, değişiklik öncesi geri yükleme noktası (varsayılan açık), paket yedeği saklama sınırı (1–50) ve sürücü seçimi. **Destek ve bağlantılar** kartında Buy me a coffee, GitHub deposu, web sitesi ve MIT lisansı/telif hakkı bağlantıları vardır; aynı bağlantılar sol alt köşede de bulunur. **Kapatma davranışı** seçeneği "Her zaman sor" (varsayılan), "Sistem tepsisine küçült" veya "Uygulamayı kapat" olabilir; kapatırken "Bu tercihi hatırla" işaretlenirse seçim kalıcı hale gelir ve bu listeden değiştirilebilir. Alt+F4 de aynı akışı izler. Tepsiye küçültme sonrası programdan çıkmak için tepsi menüsündeki **Çıkış** kullanılır. |
 
 Sol menüdeki sekmeler **Genel**, **Yazılım Yönetimi**, **Sistem Bakımı**, **Güvenlik**, **Kişiselleştirme** ve **Yapılandırma** gruplarında toplanır. Grup başlıklarında simge ve ok vardır; tıklanınca ilgili sekmeler dock görünümlü bir panelde aşağı doğru animasyonla açılır, aynı anda yalnızca bir grup açık kalır ve etkin sekmenin grubu açılışta otomatik genişler. Brand alanındaki düğme paneli tamamen daraltıp genişletir; daraltılmış halde simgeler görünür kalır. Ayarlar sol alt köşeye sabitlenmiştir. **Yapılandırma** grubu: **Sağ tık menüsü**, **Hata Ayıklama** ve **Ayarlar**.
 
@@ -225,19 +227,19 @@ Bildirim biçimi:
 
 ```json
 {
-  "version": "1.9.0",
+  "version": "2.0.0",
   "notes": "Yeni özellikler ve düzeltmeler",
-  "fileName": "Pars Sistem Yoneticisi Setup 1.9.0.exe",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.0.exe",
   "sha512": "<exe dosyasının base64 veya hex SHA-512 özeti>",
   "size": 83631421,
-  "url": "Pars Sistem Yoneticisi Setup 1.9.0.exe"
+  "url": "Pars Sistem Yoneticisi Setup 2.0.0.exe"
 }
 ```
 
 `url` bildirim dosyasına göreli olabilir; verilmezse `fileName` kullanılır. Özeti üretmek için:
 
 ```powershell
-certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 1.9.0.exe" SHA512
+certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.0.exe" SHA512
 ```
 
 Bu adımları otomatik yapan `npm run publish` komutu da vardır. `package.json` sürümünü okur,
@@ -288,7 +290,7 @@ GitHub → Actions → **Sürüm yayınla** → **Run workflow** ile sürümü y
 - Disk temizlemede yalnızca tanımlı klasörlerin **içeriği** silinir; sembolik bağlantılar, korumalı kökler
   ve uygulamanın kendi klasörü **her özyineleme düzeyinde** yeniden denetlenir. Kilitli dosyalar atlanıp işlem devam eder.
   Tarama salt okunurdur; silme yalnızca açık onayla başlar ve sonuçlar JSONL denetim kaydına yazılır.
-  Zamanlanmış temizlik yeni önbellek kategorilerini içermez.
+  Zamanlanmış aylık derin temizlik winget önbelleğini içerir; Geri Dönüşüm Kutusu hiçbir plana dahil edilmez.
 - Kurumsal sessiz bileşen kurulumu varsayılan olarak kapalıdır. Açıldığında yalnızca eksik paket yöneticileri
   arka planda kurulur; Chocolatey ve Scoop resmi kurulum betikleriyle, npm Node.js LTS MSI'nin SHA-256 ve
   Authenticode doğrulamasıyla kurulur. Kurulumlar günlüğe yazılır; manuel kurulumda her zaman onay istenir.
@@ -350,7 +352,7 @@ release/         Üretilen .exe dosyaları (depoya eklenmez)
 ## 🐙 GitHub yayını
 
 Site `docs/` altında bulunur ve GitHub Pages üzerinden yayınlanır. Kurulum dosyaları depoya
-eklenmez; **Releases** bölümünde tutulur. `1.7.0` release’i Windows, macOS ve Linux paketlerini
+eklenmez; **Releases** bölümünde tutulur. `2.0.0` release’i Windows, macOS ve Linux paketlerini
 tek altında toplar ve GitHub **Latest** olarak işaretlidir; eski sürümler korunur. Sürüm akışı
 `GitHubYukleme\05_ACTIONS_REHBER.md`, Blogger teması
 `GitHubYukleme\08_BLOGGER_TEMA\OKUNMAMI_REHBER.md` dosyalarında anlatılır.
@@ -389,9 +391,18 @@ for Windows, macOS and Linux. On Windows it includes winget-based write features
 a read-only core. It is the TypeScript + Electron + React counterpart of the original Python
 application; the legacy `YazilimYoneticisi/` folder is left untouched.
 
+## 🆕 2.0.0 unified release
+
+- **Version pinning:** The Updates tab lists winget pins; packages can be pinned or unpinned only after explicit confirmation. Pinned packages are skipped by winget updates.
+- **Scheduled maintenance:** Update checks and a weekly package backup join the cleanup plans. Scheduled checks never install updates; backup retention is configurable from 1 to 50 files.
+- **Custom package lists:** A JSON list can be opened through the file picker on the Software Backup tab; only selected IDs are imported with `winget import`.
+- **Restore point:** A System Protection point is attempted before removals, updates and driver installations; the operation stops if it cannot be created.
+- **winget cache and uninstall fix:** Re-downloadable winget cache files are available in Disk Cleanup. Apps with an empty ID from the registry are now removed with `--name --exact`, with clearer errors.
+- **Security model unchanged:** Admin approval, explicit user consent, mandatory backups and the read-only POSIX core remain; the new write channels are denied on macOS and Linux.
+
 ## 🆕 1.7.0 unified release
 
-- **One release, three platforms:** Windows installer/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip`, and Linux `x64` AppImage + `.deb` are collected in the [1.7.0 release](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.7.0), which is GitHub **Latest**. The `1.4.0` and macOS `1.5.0` releases remain in history.
+- **One release, three platforms:** Windows installer/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip`, and Linux `x64` AppImage + `.deb` were collected in the [1.7.0 release](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.7.0). The latest unified release is 2.0.0; older releases remain in history.
 - **Internal versions:** Windows files are built from `1.7.0`, macOS from `1.5.0` and Linux from `1.6.0` sources; `1.7.0` is the unified distribution label.
 - **Linux scope:** apt, dnf, pacman, flatpak and snap are used read-only for search/listing; write actions and self-update are disabled.
 - **Verification:** `SHA256SUMS-1.7.0.txt` (Windows + macOS), `SHA256SUMS-Linux.txt` (Linux) and `INDIRME_LINKLERI.md` list every package.
@@ -517,11 +528,11 @@ use the same files.
 
 ## ⬇️ Quick install
 
-- **Latest release (unified 1.7.0):** [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.7.0)
-- **Windows:** [`Pars.Sistem.Yoneticisi.Setup.1.7.0.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/Pars.Sistem.Yoneticisi.Setup.1.7.0.exe) · [`ParsSistemYoneticisi-Portable.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/ParsSistemYoneticisi-Portable.exe)
-- **macOS:** [`arm64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/Pars.Sistem.Yoneticisi-1.7.0-arm64.dmg) · [`arm64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/Pars.Sistem.Yoneticisi-1.7.0-arm64.zip) · [`x64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/Pars.Sistem.Yoneticisi-1.7.0-x64.dmg) · [`x64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/Pars.Sistem.Yoneticisi-1.7.0-x64.zip)
-- **Linux:** [`x64.AppImage`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/Pars.Sistem.Yoneticisi-1.7.0-x64.AppImage) · [`x64.deb`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/Pars.Sistem.Yoneticisi-1.7.0-x64.deb)
-- **Verification:** [SHA-256 checksums on the download page](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) · [`SHA256SUMS-1.7.0.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/SHA256SUMS-1.7.0.txt) · [`SHA256SUMS-Linux.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.7.0/SHA256SUMS-Linux.txt)
+- **Latest release (unified 2.0.0):** [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.0)
+- **Windows:** [`Pars.Sistem.Yoneticisi.Setup.2.0.0.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi.Setup.2.0.0.exe) · [`ParsSistemYoneticisi-Portable.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/ParsSistemYoneticisi-Portable.exe)
+- **macOS:** [`arm64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-arm64.dmg) · [`arm64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-arm64.zip) · [`x64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-x64.dmg) · [`x64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-x64.zip)
+- **Linux:** [`x64.AppImage`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-x64.AppImage) · [`x64.deb`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi-2.0.0-x64.deb)
+- **Verification:** [SHA-256 checksums on the download page](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) · [`SHA256SUMS-macOS.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/SHA256SUMS-macOS.txt) · [`SHA256SUMS-Linux.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/SHA256SUMS-Linux.txt)
 
 Once the package is accepted into the winget catalog, installation is a single command:
 
@@ -534,12 +545,12 @@ from the official Microsoft.WinGet.Client source. The manifest draft is in the `
 
 ## 📦 Ready-to-use builds
 
-The 1.7.0 release publishes 11 files:
+The 2.0.0 release publishes 10 files:
 
-- **Windows (2):** `Pars.Sistem.Yoneticisi.Setup.1.7.0.exe`, `ParsSistemYoneticisi-Portable.exe`
+- **Windows (2):** `Pars.Sistem.Yoneticisi.Setup.2.0.0.exe`, `ParsSistemYoneticisi-Portable.exe`
 - **macOS (4):** `.dmg` + `.zip` for arm64 and x64
-- **Linux (2):** `Pars.Sistem.Yoneticisi-1.7.0-x64.AppImage`, `Pars.Sistem.Yoneticisi-1.7.0-x64.deb`
-- **Verification/docs (3):** `SHA256SUMS-1.7.0.txt`, `SHA256SUMS-Linux.txt`, `INDIRME_LINKLERI.md`
+- **Linux (2):** `Pars.Sistem.Yoneticisi-2.0.0-x64.AppImage`, `Pars.Sistem.Yoneticisi-2.0.0-x64.deb`
+- **Verification (2):** `SHA256SUMS-macOS.txt`, `SHA256SUMS-Linux.txt`
 
 The exe files in the local `release/` folder are preview builds and do not have the same checksums
 as the published assets. Published names and checksums are in the release links above. `win-unpacked/`
@@ -636,10 +647,10 @@ address or local folder in **Settings → Update source**. Notification format:
 {
   "version": "1.3.0",
   "notes": "New features and fixes",
-  "fileName": "Pars Sistem Yoneticisi Setup 1.9.0.exe",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.0.exe",
   "sha512": "<base64 or hex SHA-512 checksum of the exe>",
   "size": 83632376,
-  "url": "Pars Sistem Yoneticisi Setup 1.9.0.exe"
+  "url": "Pars Sistem Yoneticisi Setup 2.0.0.exe"
 }
 ```
 
@@ -647,7 +658,7 @@ address or local folder in **Settings → Update source**. Notification format:
 checksum:
 
 ```powershell
-certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 1.9.0.exe" SHA512
+certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.0.exe" SHA512
 ```
 
 `npm run publish` automates these steps. It reads the version from `package.json`, finds the setup exe

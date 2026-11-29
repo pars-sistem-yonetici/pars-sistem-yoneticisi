@@ -1,13 +1,13 @@
-# Pars Sistem Yöneticisi 1.9.0 — macOS
+# Pars Sistem Yöneticisi 2.0.0 — macOS
 
-Bu sürüm macOS için salt-okunur çekirdeği ve **POSIX Denetimi** panelini korur; hazır kitler uygulama seçimine eklenir, arayüz çevirileri tamamlanır. Windows’a özgü yazma özellikleri macOS’e taşınmamıştır; genel “Latest” etiketi birleşik release’dedir.
+2.0.0 macOS için salt-okunur çekirdeği ve **POSIX Denetimi** panelini korur. Windows’a özgü sürüm sabitleme, özel paket listesi seçimi, geri yükleme noktası ve winget önbellek temizlemesi macOS’e taşınmamıştır; genel “Latest” etiketi birleşik release’dedir.
 
 ## Bu sürümde
 
 - **POSIX Denetimi:** LaunchAgents/LaunchDaemons/StartupItems, `launchctl list`, `lsof` ile kurulu ağ bağlantıları, `ps` ile tarayıcı süreçleri, `defaults`/`sysctl`/`sshd_config` gizlilik ayarları, `codesign --verify --deep --strict` imza kontrolleri, önbellek/günlük boyutları ve `~/.Trash` metadata’sı salt-okunur raporlanır.
 - **Salt-okunur malware denetimi:** signatures, heuristics, scripts, integrity, persistence, hosts ve browser motorları sürer; Defender motoru macOS’te gösterilmez.
 - **Paket tarama:** Homebrew (`brew outdated --json=v2`) ve npm; kurulum/güncelleme/kaldırma komutları çalıştırılmaz.
-- **Windows’a özgü sekmeler:** Kayıt defteri, UAC, kabuk menüsü, hizmet, güvenlik duvarı, sürücü ve zamanlama sekmeleri gizlidir ve IPC katmanında reddedilir.
+- **Windows’a özgü sekmeler:** Kayıt defteri, UAC, kabuk menüsü, hizmet, güvenlik duvarı, sürücü ve zamanlama sekmeleri gizlidir ve IPC katmanında reddedilir. 2.0.0’da eklenen pin ekleme/kaldırma ve özel liste seçme kanalları da POSIX’te açıkça reddedilir; smoke testleri bu reddi doğrular.
 - **Fluent Amber teması:** Dördüncü tema macOS’te de kullanılabilir; tercih `settings.json` içinde saklanır.
 - **Self-update kapalıdır:** Uygulama kendisini macOS’te güncellemez.
 

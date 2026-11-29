@@ -1,26 +1,28 @@
-# Pars Sistem Yöneticisi 1.9.0
+# Pars Sistem Yöneticisi 2.0.0
 
-Canlı güncelleme indirme göstergesi, hazır uygulama kitleri ve daha sıkı güncelleme kaynağı doğrulaması eklendi. Windows davranışı ve POSIX salt-okunur çekirdek korundu.
+Sürüm sabitleme, zamanlı bakım, özel paket listesi içe aktarma, winget önbellek temizleme ve değişiklik öncesi geri yükleme noktası eklendi; kaldırma hataları giderildi. POSIX salt-okunur çekirdek korundu.
 
 ## Bu sürümde
 
-- **Canlı indirme göstergesi:** Uygulama güncellemesi indirilirken üst çubukta ve Ayarlar › Uygulama güncelleyici kartında yüzde, indirilen/toplam boyut ve ilerleme çubuğu gösterilir. İlerleme olayları en çok 100 ms’de bir iletilir; %100 her zaman bildirilir.
-- **Hazır kitler:** Oyun, Ofis, Güvenlik, Geliştirme, Medya ve Sistem kitleri eklendi. Bir kit seçildiğinde katalogdaki eksik uygulamalar sağdaki seçim listesine eklenir; kurulum yine açık onayınıza bağlıdır.
-- **Güvenli güncelleme kaynağı:** Manifest ve binary indirmelerinde HTTPS zorunluluğu, yönlendirme/host doğrulaması, dosya boyutu ve SHA-512 doğrulaması, sürüm ile release etiketi tutarlılığı ve özel/bozuk kaynakta resmi kaynağa tek seferlik güvenli düşüş eklendi.
-- **Güvenlik sertleştirmesi:** Kayıt defteri silme işleminde izinli kök ve anahtar biçimi sınırı, sürücü kurulumunda zorunlu yedek, kalıntı silmede sembolik bağlantı ve gerçek yol kontrolü, POSIX smoke testine güncelleme kanallarının red testleri eklendi.
-- **Çeviri ve yayın akışı:** Eksik kalan onarım/kategori metinlerinin İngilizce karşılıkları tamamlandı. Yayın script’leri sabit özetler yerine gerçek platform çıktılarını okuyor; macOS/Linux release’leri tek “Latest” etiketinde birleşiyor.
-- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek, salt-okunur tarama varsayılanı ve POSIX’te read-only çekirdek aynı. macOS/Linux’ta yazma işlemleri ve self-update kapalı; telemetri, uzak komut ve CLI/headless mod yok.
+- **Sürüm sabitleme:** Güncellemeler sekmesindeki **Sürüm sabitleme** kartı winget pin listesini gösterir; kimlik girilerek paket mevcut sürümünde sabitlenir veya sabitleme kaldırılır. Her iki işlem de açık onay ister; sabitlenen paketler winget güncellemelerinde atlanır.
+- **Zamanlı bakım:** Dört temizlik planına ek olarak **Güncelleme denetimi** ve **Haftalık paket yedeği** planları eklendi. Güncelleme taraması saat/gün ayarında çalışır ve kurulum yapmaz; paket yedeği seçilen günde alınır ve eski yedekler saklama sınırına göre azaltılır. Görevler uygulama açıkken çalışır.
+- **Özel paket listesi:** Yazılım Yedeği sekmesinden **Liste dosyası seç** ile bir JSON listesi okunabilir; dosya yalnızca dosya seçme penceresinden veya uygulamanın yedek klasöründen kabul edilir. İşaretlenen kimlikler `winget import` ile kurulur; program verileri yedeklenmez.
+- **winget önbelleği:** Disk Temizleme’ye yeniden indirilebilir **winget Kurulum Önbelleği** kategorisi eklendi. Yalnızca geçici önbellek klasörleri taranır; `Links` ve `Packages` klasörlerine dokunulmaz. Aylık derin temizlik planı bu kategoriyi de içerir.
+- **Geri yükleme noktası:** Ayarlar’daki **Değişiklik öncesi geri yükleme noktası** varsayılan olarak açıktır. Kaldırma, güncelleme ve sürücü kurulumundan önce Sistem Koruması noktası denenir; oluşturulamazsa işlem iptal edilir. Kapatırsanız yalnızca mevcut yedekler kullanılır.
+- **Kaldırma düzeltmesi:** Kayıt defterinden gelen ve kimliği boş olan uygulamalar artık reddedilmez; winget bu uygulamaları `--name --exact` ile arayıp kaldırır. Tekil ve toplu kaldırmada açık onay ve daha anlaşılır hata mesajı gösterilir.
+- **Yedek saklama sınırı:** Yeni paket listesi yedeğinden sonra tutulacak dosya sayısı Ayarlar’dan 1–50 arasında ayarlanabilir (varsayılan 10); eski yedekler otomatik silinir.
+- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek, salt-okunur tarama varsayılanı ve POSIX’te read-only çekirdek aynı. Yeni sabitleme ve dosya seçme IPC kanalları macOS/Linux’ta reddedilir; self-update kapalıdır. Telemetri, uzak komut ve CLI/headless mod yoktur.
 
 ## Platform kapsamı
 
-- **Windows 10/11 x64:** Tam kapsam; winget tabanlı yazılım yönetimi ve onaylı/yedekli sistem değişiklikleri.
+- **Windows 10/11 x64:** Tam kapsam; winget tabanlı yazılım yönetimi, sürüm sabitleme, zamanlı bakım ve onaylı/yedekli sistem değişiklikleri.
 - **macOS 13+ · arm64/x64:** Salt-okunur çekirdek ve POSIX Denetimi paneli. İmzasız dağıtım nedeniyle Gatekeeper uyarısı normaldir.
 - **Linux x64:** Salt-okunur çekirdek, apt/dnf/pacman/flatpak/snap arama-listeleme ve POSIX Denetimi paneli. AppImage ve `.deb` paketleri sunulur.
 
 ## Doğrulama
 
 - `npm run build` başarılı; TypeScript ve Vite derlemesi tamamlandı.
-- POSIX IPC smoke testleri macOS ve Linux workflow’lerinde çalışır; yazma kanallarının reddedildiğini doğrular.
+- POSIX IPC smoke testleri macOS ve Linux workflow’lerinde çalışır; yeni yazma kanalları dahil tüm yazma kanallarının reddedildiğini doğrular.
 - macOS özetleri `SHA256SUMS-macOS.txt`, Linux özetleri `SHA256SUMS-Linux.txt` dosyasındadır; Windows özetleri aşağıdaki tabloda yer alır.
 
 ## İndirme
@@ -29,7 +31,7 @@ Canlı güncelleme indirme göstergesi, hazır uygulama kitleri ve daha sıkı g
 
 | Windows dosyası | Boyut | SHA-256 |
 | --- | --- | --- |
-| `Pars.Sistem.Yoneticisi.Setup.1.8.0.exe` | {{SETUP_SIZE}} bayt | `{{SETUP_SHA256}}` |
+| `Pars.Sistem.Yoneticisi.Setup.2.0.0.exe` | {{SETUP_SIZE}} bayt | `{{SETUP_SHA256}}` |
 | `ParsSistemYoneticisi-Portable.exe` | {{PORTABLE_SIZE}} bayt | `{{PORTABLE_SHA256}}` |
 
 > İmzasız dağıtım olduğu için SmartScreen ve Gatekeeper uyarıları çıkabilir. İndirmeden önce release içindeki SHA-256 özetleriyle dosya bütünlüğünü doğrulayın.
