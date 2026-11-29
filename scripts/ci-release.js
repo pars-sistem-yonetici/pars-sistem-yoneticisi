@@ -81,10 +81,22 @@ function versionText(text) {
   // gibi noktali dosya adinda geciyor. Sonraki karakter ".exe" oldugunda
   // da eslesmeye izin vererek hicbir eski surumun yayinda kalmamasini sagla.
   const versionLookahead = String.raw`(?=\.exe\b|(?![.\d]))`;
-  return text
+  // Kaynak derleme sürümleri tarihsel bilgidir; genel değiştirme onları bozmasın.
+  const protectedParts = [];
+  let result = text.replace(
+    /Windows paketlerinin iç sürümü \d+\.\d+\.\d+, macOS paketleri \d+\.\d+\.\d+, Linux paketleri \d+\.\d+\.\d+ kaynak derlemelerindendir; \d+\.\d+\.\d+ birleşik dağıtım etiketidir\./g,
+    (full) => {
+      protectedParts.push(full);
+      return `\u0000KORUNAN${protectedParts.length - 1}\u0000`;
+    },
+  );
+  // Workflow yalnızca platform bazlı özet dosyaları üretiyor.
+  result = result.replace(/SHA256SUMS-\d+\.\d+\.\d+\.txt/g, 'SHA256SUMS-macOS.txt');
+  result = result
     .replace(new RegExp(String.raw`(Setup[ .])\d+\.\d+\.\d+(\.exe)`, 'g'), (_full, prefix, ext) => `${prefix}${version}${ext}`)
     .replace(new RegExp(String.raw`(%[0-9A-Fa-f]{2})\d+\.\d+\.\d+` + versionLookahead, 'g'), (_full, encoded) => `${encoded}${version}`)
     .replace(new RegExp(String.raw`(?<![\d.%])\d+\.\d+\.\d+` + versionLookahead, 'g'), version);
+  return result.replace(/\u0000KORUNAN(\d+)\u0000/g, (_full, index) => protectedParts[Number(index)]);
 }
 
 /** release/ klasöründeki SHA256SUMS dosyalarını dosya adına göre okur. */
@@ -118,6 +130,7 @@ function templateText(text) {
     '{{SETUP_SHA512}}': setupSha512,
     '{{SETUP_SIZE}}': String(setupSize),
     '{{PORTABLE_SIZE}}': String(portableSize),
+    '{{RELEASE_URL}}': `https://github.com/${owner}/${repo}/releases/tag/${version}`,
     '{{MACOS_ARM64_DMG_SHA}}': sumFor(macSums, /arm64.*\.dmg$/i),
     '{{MACOS_ARM64_ZIP_SHA}}': sumFor(macSums, /arm64.*\.zip$/i),
     '{{MACOS_X64_DMG_SHA}}': sumFor(macSums, /x64.*\.dmg$/i),
@@ -154,6 +167,8 @@ if (fs.existsSync(notesFile)) {
     .map((item) => item.trim())
     .find((item) => item && !item.startsWith('#') && !item.startsWith('>'));
   if (line) notes = line.replace(/\*\*/g, '').slice(0, 240);
+  // Release gövdesi de gerçek sürüm/özetlerle doldurulur; yer tutucu kalmasın.
+  replacer(notesFile, (text) => templateText(versionText(text)));
 }
 
 const manifest = {

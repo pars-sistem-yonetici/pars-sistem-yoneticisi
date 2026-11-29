@@ -156,7 +156,7 @@ async function main() {
     url: fileName,
   };
 
-  const portable = args.website ? findPortableExe() : '';
+  const portable = findPortableExe();
   if (portable) {
     manifest.portableFileName = path.basename(portable);
     manifest.portableSha256 = await hashFile(portable, 'sha256');
@@ -165,6 +165,19 @@ async function main() {
   }
 
   const json = `${JSON.stringify(manifest, null, 2)}\n`;
+
+  // Site manifesti yerel klasöre değil GitHub Releases'a işaret eder;
+  // docs/ ve website/ birebir aynı olacak şekilde birlikte yazılır.
+  let websiteJson = '';
+  if (args.website) {
+    const releaseBase = `https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/${version}/`;
+    const websiteManifest = {
+      ...manifest,
+      url: releaseBase + fileName.replace(/ /g, '.'),
+      ...(manifest.portableUrl ? { portableUrl: releaseBase + manifest.portableUrl } : {}),
+    };
+    websiteJson = `${JSON.stringify(websiteManifest, null, 2)}\n`;
+  }
 
   const outDir = path.resolve(root, args.out);
   await fsp.mkdir(outDir, { recursive: true });
@@ -181,11 +194,13 @@ async function main() {
   }
 
   if (args.website) {
-    const webDir = path.join(root, 'website', 'downloads');
-    await fsp.mkdir(webDir, { recursive: true });
-    await fsp.copyFile(exe, path.join(webDir, fileName));
-    if (portable) await fsp.copyFile(portable, path.join(webDir, path.basename(portable)));
-    await fsp.writeFile(path.join(webDir, 'latest.json'), json, 'utf8');
+    for (const dirName of ['website', 'docs']) {
+      const webDir = path.join(root, dirName, 'downloads');
+      await fsp.mkdir(webDir, { recursive: true });
+      await fsp.copyFile(exe, path.join(webDir, fileName));
+      if (portable) await fsp.copyFile(portable, path.join(webDir, path.basename(portable)));
+      await fsp.writeFile(path.join(webDir, 'latest.json'), websiteJson, 'utf8');
+    }
   }
 
   console.log('Güncelleme yayını hazırlandı.');
@@ -200,7 +215,7 @@ async function main() {
   if (portable) console.log(`  Portable: ${manifest.portableFileName} · ${manifest.portableSize} bayt`);
   if (args.embed) console.log('  build/updates/latest.json da güncellendi (sonraki paketlemede gömülür).');
   if (args.website) {
-    console.log('  website/downloads/latest.json ve exe kopyaları güncellendi.');
+    console.log('  website/ ve docs/ downloads/latest.json ile exe kopyaları güncellendi.');
     console.log('  Uygulamada güncelleme kaynağını https://<siteniz>/downloads yapabilirsiniz.');
   }
   console.log('');

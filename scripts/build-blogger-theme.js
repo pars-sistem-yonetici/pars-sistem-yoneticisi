@@ -62,6 +62,43 @@ function assetName(url, fallback) {
 }
 
 const releaseBase = `https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/${manifest.version}/`;
+const releaseDir = path.join(root, 'release');
+
+/** release/ içindeki SHA256SUMS dosyalarını dosya adına göre okur. */
+function checksumMap(name) {
+  const result = {};
+  const file = path.join(releaseDir, name);
+  if (!fs.existsSync(file)) return result;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = line.trim().match(/^([0-9a-f]{64})\s+\*?(.+)$/i);
+    if (match) result[path.basename(match[2].trim())] = match[1].toLowerCase();
+  }
+  return result;
+}
+
+function sumFor(map, pattern) {
+  const name = Object.keys(map).find((item) => pattern.test(item));
+  return name ? map[name] : '';
+}
+
+function requireValue(value, label) {
+  if (!value) throw new Error(`${label} için SHA-256 özeti bulunamadı; release/SHA256SUMS dosyalarını kontrol edin.`);
+  return value;
+}
+
+function fileSize(name) {
+  const file = path.join(releaseDir, name);
+  return fs.existsSync(file) ? fs.statSync(file).size : 0;
+}
+
+const macSums = checksumMap('SHA256SUMS-macOS.txt');
+const linuxSums = checksumMap('SHA256SUMS-Linux.txt');
+const macArm64Dmg = `Pars.Sistem.Yoneticisi-${manifest.version}-arm64.dmg`;
+const macArm64Zip = `Pars.Sistem.Yoneticisi-${manifest.version}-arm64.zip`;
+const macX64Dmg = `Pars.Sistem.Yoneticisi-${manifest.version}-x64.dmg`;
+const macX64Zip = `Pars.Sistem.Yoneticisi-${manifest.version}-x64.zip`;
+const linuxAppImage = `Pars.Sistem.Yoneticisi-${manifest.version}-x64.AppImage`;
+const linuxDeb = `Pars.Sistem.Yoneticisi-${manifest.version}-x64.deb`;
 
 const values = {
   VERSION: xml(manifest.version),
@@ -79,20 +116,20 @@ const values = {
   SHOT_UPDATES: xml(assetBase + 'screen-updates.png'),
   SHOT_LIBRARY: xml(assetBase + 'screen-library.png'),
   SHOT_CONTEXT: xml(assetBase + 'screen-context.png'),
-  MACOS_ARM64_DMG_URL: xml(releaseBase + `Pars.Sistem.Yoneticisi-${manifest.version}-arm64.dmg`),
-  MACOS_ARM64_DMG_SHA: '0f1bb0a96758f52ab1bee748eeee727699d8a3221a9919404dee498cdf52eb55',
-  MACOS_ARM64_ZIP_URL: xml(releaseBase + `Pars.Sistem.Yoneticisi-${manifest.version}-arm64.zip`),
-  MACOS_ARM64_ZIP_SHA: '22af969d9f76abead27bf1b45b918ea12f1fead95ab6be7a39120965e971a75e',
-  MACOS_X64_DMG_URL: xml(releaseBase + `Pars.Sistem.Yoneticisi-${manifest.version}-x64.dmg`),
-  MACOS_X64_DMG_SHA: '027cd67d5d86956b94d3de3861de65dabda4e9a71379f4292ea17c776df114ce',
-  MACOS_X64_ZIP_URL: xml(releaseBase + `Pars.Sistem.Yoneticisi-${manifest.version}-x64.zip`),
-  MACOS_X64_ZIP_SHA: '4b0421d42a6bf9fe13fa6841f42cee2f6c557a90787d1809e69a0c0b8f07f90e',
-  LINUX_APPIMAGE_URL: xml(manifest.linuxAppImageUrl),
-  LINUX_APPIMAGE_SHA: xml(manifest.linuxAppImageSha256),
-  LINUX_APPIMAGE_SIZE_MB: xml(megabytes(manifest.linuxAppImageSize)),
-  LINUX_DEB_URL: xml(manifest.linuxDebUrl),
-  LINUX_DEB_SHA: xml(manifest.linuxDebSha256),
-  LINUX_DEB_SIZE_MB: xml(megabytes(manifest.linuxDebSize)),
+  MACOS_ARM64_DMG_URL: xml(releaseBase + macArm64Dmg),
+  MACOS_ARM64_DMG_SHA: xml(requireValue(sumFor(macSums, /arm64.*\.dmg$/i), `${macArm64Dmg}`)),
+  MACOS_ARM64_ZIP_URL: xml(releaseBase + macArm64Zip),
+  MACOS_ARM64_ZIP_SHA: xml(requireValue(sumFor(macSums, /arm64.*\.zip$/i), `${macArm64Zip}`)),
+  MACOS_X64_DMG_URL: xml(releaseBase + macX64Dmg),
+  MACOS_X64_DMG_SHA: xml(requireValue(sumFor(macSums, /x64.*\.dmg$/i), `${macX64Dmg}`)),
+  MACOS_X64_ZIP_URL: xml(releaseBase + macX64Zip),
+  MACOS_X64_ZIP_SHA: xml(requireValue(sumFor(macSums, /x64.*\.zip$/i), `${macX64Zip}`)),
+  LINUX_APPIMAGE_URL: xml(releaseBase + linuxAppImage),
+  LINUX_APPIMAGE_SHA: xml(requireValue(sumFor(linuxSums, /x64.*\.AppImage$/i), `${linuxAppImage}`)),
+  LINUX_APPIMAGE_SIZE_MB: xml(megabytes(fileSize(linuxAppImage))),
+  LINUX_DEB_URL: xml(releaseBase + linuxDeb),
+  LINUX_DEB_SHA: xml(requireValue(sumFor(linuxSums, /x64\.deb$/i), `${linuxDeb}`)),
+  LINUX_DEB_SIZE_MB: xml(megabytes(fileSize(linuxDeb))),
 };
 
 const TEMPLATE = `<?xml version="1.0" encoding="UTF-8" ?>
