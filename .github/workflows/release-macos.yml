@@ -68,20 +68,18 @@ jobs:
         shell: bash
         run: shasum -a 256 release/*.dmg release/*.zip > release/SHA256SUMS-macOS.txt
 
-      - name: macOS dosyalarını release’a yükle
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" \
-              --title "Pars Sistem Yöneticisi $RELEASE_VERSION (macOS)" \
-              --notes-file RELEASE_NOTES_MACOS.md \
-              --latest=false
-          fi
-          gh release upload "$RELEASE_TAG" \
-            release/*.dmg \
-            release/*.zip \
-            release/SHA256SUMS-macOS.txt \
-            --clobber
+      - name: macOS release’ini oluştur ve dosyaları yükle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Pars Sistem Yöneticisi ${{ env.RELEASE_VERSION }} (macOS)
+          body_path: RELEASE_NOTES_MACOS.md
+          prerelease: false
+          draft: false
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            release/*.dmg
+            release/*.zip
+            release/SHA256SUMS-macOS.txt

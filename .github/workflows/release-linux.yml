@@ -72,20 +72,18 @@ jobs:
             "Pars.Sistem.Yoneticisi-${RELEASE_VERSION}-x64.deb" \
             > SHA256SUMS-Linux.txt
 
-      - name: Mevcut release'a Linux dosyalarını ekle
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" \
-              --title "Pars Sistem Yöneticisi $RELEASE_VERSION" \
-              --notes-file RELEASE_NOTES.md \
-              --latest=false
-          fi
-          gh release upload "$RELEASE_TAG" \
-            "release/Pars.Sistem.Yoneticisi-${RELEASE_VERSION}-x64.AppImage" \
-            "release/Pars.Sistem.Yoneticisi-${RELEASE_VERSION}-x64.deb" \
-            release/SHA256SUMS-Linux.txt \
-            --clobber
+      - name: Linux release’ini oluştur ve dosyaları ekle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Pars Sistem Yöneticisi ${{ env.RELEASE_VERSION }}
+          body_path: RELEASE_NOTES.md
+          prerelease: false
+          draft: false
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            release/Pars.Sistem.Yoneticisi-${{ env.RELEASE_VERSION }}-x64.AppImage
+            release/Pars.Sistem.Yoneticisi-${{ env.RELEASE_VERSION }}-x64.deb
+            release/SHA256SUMS-Linux.txt

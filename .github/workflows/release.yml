@@ -54,9 +54,6 @@ jobs:
       - name: Kurulum ve portable exe üret
         run: npx electron-builder --publish never
 
-      - name: Blogger çıktısını yenile
-        run: npm run build:blogger
-
       - name: macOS ve Linux SHA-256 özetlerini al
         shell: pwsh
         env:
@@ -70,6 +67,9 @@ jobs:
       - name: Manifest ve site dosyalarını hazırla
         shell: pwsh
         run: node scripts/ci-release.js --version ${{ env.RELEASE_VERSION }}
+
+      - name: Blogger çıktısını yenile
+        run: npm run build:blogger
 
       - name: Blogger temasını üret
         shell: pwsh
