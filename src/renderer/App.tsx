@@ -73,6 +73,7 @@ import type {
   TweakCategory,
   UpdateDownloadResult,
   UpdateProgress,
+  WingetPin,
 } from '../shared/types';
 
 const api: AppApi = window.api;
@@ -106,6 +107,8 @@ const SCHEDULE_INFO: Record<ScheduleKind, { description: string; icon: string }>
   'daily-light': { description: 'Her gün geçici dosyalar, önbellekler ve DNS temizliği.', icon: 'CalendarClock' },
   'monthly-deep': { description: 'Ayda bir kez Windows Update indirmeleri dahil derin temizlik.', icon: 'CalendarClock' },
   custom: { description: 'Belirlediğiniz aralıkla tekrarlanan özel temizlik.', icon: 'CalendarClock' },
+  'update-check': { description: 'Belirtilen saatte tüm kaynaklarda güncelleme taraması yapar; kurulum için ayrıca onay gerekir.', icon: 'RefreshCw' },
+  'package-backup': { description: 'Belirtilen günde winget paket listesini yedekler; eski yedekler saklama sınırına göre azaltılır.', icon: 'CalendarClock' },
 };
 
 const ALL_MALWARE_ENGINES: Array<{ id: MalwareEngine; label: string }> = [
@@ -650,6 +653,8 @@ export default function App() {
   const [drivesLoading, setDrivesLoading] = useState(true);
 
   const [updates, setUpdates] = useState<Package[]>([]);
+  const [pins, setPins] = useState<WingetPin[]>([]);
+  const [pinIdent, setPinIdent] = useState('');
   const [updateSource, setUpdateSource] = useState<'all' | PackageSource>('all');
   const [selectedUpdates, setSelectedUpdates] = useState<Set<string>>(new Set());
   const [apps, setApps] = useState<InstalledApp[]>([]);
@@ -909,6 +914,13 @@ export default function App() {
     }
   }, [notify]);
 
+  /** Kaldırma/güncelleme/sürücü değişikliklerinden önce isteğe bağlı geri yükleme noktası alır. */
+  async function ensureRestorePoint(): Promise<void> {
+    if (!CAN_INSTALL || settings?.restorePointBeforeChanges === false) return;
+    const result = await api.repairRun('restore-point');
+    if (!result.ok) throw new Error(tf('Geri yükleme noktası oluşturulamadı, işlem iptal edildi: {message}', { message: result.message }));
+  }
+
   useEffect(() => {
     if (tab !== 'posixaudit' || posixAuditReport) return;
     void run(t('POSIX denetimi hazırlanıyor'), async () => {
@@ -1031,7 +1043,7 @@ export default function App() {
     const content = format === 'json'
       ? JSON.stringify({
         generatedAt: new Date().toISOString(),
-        version: '1.9.0',
+        version: '2.0.0',
         engines: malwareEngines.map(engineLabel),
         scanned: malwareResult?.scanned ?? {},
         totalFindings: malwareResult?.findings.length ?? 0,
@@ -1257,6 +1269,14 @@ export default function App() {
     setUpdates(list);
     setSelectedUpdates(new Set());
   }, [updateSource, managerStatus]);
+
+  const refreshPins = useCallback(async () => {
+    setPins(await api.wingetPins());
+  }, []);
+
+  useEffect(() => {
+    if (CAN_INSTALL && tab === 'updates') void refreshPins().catch(() => undefined);
+  }, [tab, refreshPins]);
 
   const refreshApps = useCallback(async () => {
     const list = await api.installedApps();
@@ -1955,7 +1975,7 @@ export default function App() {
     const pkg: Package = { name: app.name, ident: app.ident, version: app.version, available: '', source: '' };
     const silent = settings?.silentInstall ?? true;
     const code = await api.wingetUninstall(pkg, silent);
-    if (code !== 0) notify('error', tf('{name} kaldırılamadı (kod {code}). Yönetici izni gerekebilir.', { name: app.name, code }));
+    if (code !== 0) notify('error', tf('{name} kaldırılamadı (kod {code}). Uygulama winget kataloğunda yoksa adla kaldırma denendi; yönetici izni gerekebilir.', { name: app.name, code }));
     else notify('ok', tf('{name} kaldırıldı.', { name: app.name }));
     return code;
   }
@@ -1977,13 +1997,24 @@ export default function App() {
   }
 
   async function uninstallApp(app: InstalledApp) {
-    let removed = false;
-    await run(tf('{name} kaldırılıyor', { name: app.name }), async () => {
-      const code = await uninstallOne(app);
-      await refreshAfterUninstall([app]);
-      removed = code === 0;
+    setConfirm({
+      title: tf('{name} kaldırılsın mı?', { name: app.name }),
+      message: tf('winget, {name} uygulamasını kimliği veya adıyla bulup kaldıracak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. İşlem sonrası kalıntı taraması sorulabilir.', { name: app.name }),
+      warning: t('Bu işlem geri alınamaz. Kaldırılan uygulamalar Microsoft Store veya üretici web sitesi üzerinden yeniden yüklenebilir.'),
+      options: [
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Kaldır'), value: 'remove', kind: 'danger' },
+      ],
+      onChoose: (value) => {
+        if (value !== 'remove') return;
+        void run(tf('{name} kaldırılıyor', { name: app.name }), async () => {
+          await ensureRestorePoint();
+          const code = await uninstallOne(app);
+          await refreshAfterUninstall([app]);
+          if (code === 0) askLeftoverScan([app]);
+        });
+      },
     });
-    if (removed) askLeftoverScan([app]);
   }
 
   async function upgradePackages(items: Package[]) {
@@ -1994,6 +2025,7 @@ export default function App() {
     setUpdateQueueProgress(null);
     setUpdatingQueue(true);
     try {
+      await ensureRestorePoint();
       const results = await api.updateQueue(items, silent, requestId);
       const ok = results.filter((result) => result.ok).length;
       notify(ok === results.length ? 'ok' : 'error', tf('{ok}/{total} güncelleme tamamlandı.', { ok, total: results.length }));
@@ -2013,6 +2045,50 @@ export default function App() {
   function cancelUpdateQueue() {
     api.updateQueueCancel(updateQueueRequestId.current);
     notify('info', t('Güncelleme kuyruğu iptal ediliyor…'));
+  }
+
+  function requestPin() {
+    const ident = pinIdent.trim();
+    if (!ident) {
+      notify('error', t('Paket kimliği gerekli.'));
+      return;
+    }
+    setConfirm({
+      title: tf('{ident} sabitlensin mi?', { ident }),
+      message: t('Paket mevcut sürümünde sabitlenir ve winget güncellemelerinde atlanır.'),
+      options: [
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Sabitle'), value: 'pin', kind: 'danger' },
+      ],
+      onChoose: (value) => {
+        if (value !== 'pin') return;
+        void run(tf('{ident} sabitleniyor', { ident }), async () => {
+          const code = await api.wingetPinAdd(ident);
+          if (code !== 0) throw new Error(tf('winget pin add kod {code}.', { code }));
+          setPinIdent('');
+          await refreshPins();
+        }, tf('{ident} sabitlendi.', { ident }));
+      },
+    });
+  }
+
+  function requestUnpin(pin: WingetPin) {
+    setConfirm({
+      title: tf('{ident} sabitlemesi kaldırılsın mı?', { ident: pin.ident }),
+      message: t('Paket yeniden winget güncellemelerine dahil edilir.'),
+      options: [
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Sabitlemeyi kaldır'), value: 'unpin', kind: 'danger' },
+      ],
+      onChoose: (value) => {
+        if (value !== 'unpin') return;
+        void run(tf('{ident} sabitlemesi kaldırılıyor', { ident: pin.ident }), async () => {
+          const code = await api.wingetPinRemove(pin.ident);
+          if (code !== 0) throw new Error(tf('winget pin remove kod {code}.', { code }));
+          await refreshPins();
+        }, tf('{ident} sabitlemesi kaldırıldı.', { ident: pin.ident }));
+      },
+    });
   }
 
   const activeProgress = updatingQueue ? updateQueueProgress : installQueue;
@@ -2232,7 +2308,7 @@ export default function App() {
           </div>
           <div className="sidebar-foot">
             <span className="dot" style={{ background: 'var(--accent)' }} />
-            {t('Sistem Bakım Merkezi · v1.9.0')}
+            {t('Sistem Bakım Merkezi · v2.0.0')}
           </div>
         </div>
       </aside>
@@ -2371,6 +2447,38 @@ export default function App() {
                 statuses={managerStatus} t={t}
                 title={t('Güncelleme kaynağı')} titleIcon="RefreshCw"
               />
+              {CAN_INSTALL && (
+                <div className="card">
+                  <div className="card-top">
+                    <h3 style={{ margin: 0 }}><UiIcon label="Sürüm sabitleme" />{t('Sürüm sabitleme')}</h3>
+                    <span className="badge">{pins.length}</span>
+                  </div>
+                  <p className="muted small">{t('Sabitlenen paketler winget güncellemelerinde atlanır. Kimlik winget kataloğundaki biçimde olmalıdır.')}</p>
+                  <div className="toolbar-actions">
+                    <input className="search" placeholder={t('Paket kimliği (örn. Microsoft.Edge)')} value={pinIdent} onChange={(event) => setPinIdent(event.target.value)} />
+                    <button className="btn" disabled={!pinIdent.trim()} onClick={requestPin}><UiIcon label="Sabitle" />{t('Sabitle')}</button>
+                    <button className="btn" onClick={() => void run(t('Sabitlemeler yenileniyor'), refreshPins)}><UiIcon label="Yenile" />{t('Yenile')}</button>
+                  </div>
+                  {pins.length ? (
+                    <div className="table-wrap">
+                      <table>
+                        <thead><tr><th>{t('Uygulama')}</th><th>{t('Kimlik')}</th><th>{t('Sabitlenen sürüm')}</th><th>{t('Tür')}</th><th className="col-actions">{t('İşlem')}</th></tr></thead>
+                        <tbody>
+                          {pins.map((pin) => (
+                            <tr key={pin.ident}>
+                              <td>{pin.name}</td>
+                              <td className="mono">{pin.ident}</td>
+                              <td className="mono">{pin.pinnedVersion || pin.version || '—'}</td>
+                              <td>{t(pin.blocking ? 'Güncellemeyi engelle' : 'Sürümü koru')}</td>
+                              <td><button className="btn btn-danger-ghost" onClick={() => requestUnpin(pin)}>{t('Kaldır')}</button></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : <p className="muted small">{t('Sabitlenmiş paket yok.')}</p>}
+                </div>
+              )}
               {updates.length ? (
                 <div className="table-wrap">
                   <table>
@@ -2422,11 +2530,12 @@ export default function App() {
                       const chosen = apps.filter((app) => selectedApps.has(appKey(app)));
                       setConfirm({
                         title: t('Uygulamaları kaldır'),
-                        message: tf('{count} uygulama winget ile kaldırılacak. Kaldırma sonrası kalıntı taraması sorulacak.', { count: chosen.length }),
+                        message: tf('{count} uygulama winget ile kaldırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırma sonrası kalıntı taraması sorulacak.', { count: chosen.length }),
                         options: [{ label: t('İptal'), value: 'cancel' }, { label: t('Kaldır'), value: 'remove', kind: 'danger' }],
                         onChoose: (value) => {
                           if (value !== 'remove') return;
                           void run(tf('{count} uygulama kaldırılıyor', { count: chosen.length }), async () => {
+                            await ensureRestorePoint();
                             const removed: InstalledApp[] = [];
                             for (const app of chosen) {
                               if (await uninstallOne(app) === 0) removed.push(app);
@@ -2930,6 +3039,7 @@ export default function App() {
                     onClick={() => {
                       const chosen = driverScan?.updates.filter((item) => selectedDrivers.has(item.id)) ?? [];
                       void run(tf('{count} sürücü güncelleniyor', { count: chosen.length }), async () => {
+                        await ensureRestorePoint();
                         const results = await api.driversInstall(chosen.map((item) => item.id), driverBackupBefore);
                         const ok = results.filter((result) => result.ok).length;
                         notify(ok ? 'ok' : 'error', tf('{ok}/{total} güncelleme tamamlandı.', { ok, total: results.length }));
@@ -3298,7 +3408,7 @@ export default function App() {
               <div className="toolbar">
                 <div>
                   <h2><UiIcon label="Zamanlanmış temizlik" />{t('Zamanlanmış temizlik')}</h2>
-                  <p className="muted">{t('Dört hazır temizlik planını etkinleştirin; görevler uygulama açıkken belirtilen saatte çalışır. Geri dönüşüm kutusu hiçbir plana dahil edilmez.')}</p>
+                  <p className="muted">{t('Temizlik, güncelleme taraması ve paket yedeği planlarını etkinleştirin; görevler uygulama açıkken belirtilen saatte çalışır. Geri dönüşüm kutusu hiçbir temizlik planına dahil edilmez, güncellemeler zamanlanmış taramada otomatik kurulmaz.')}</p>
                 </div>
                 <div className="toolbar-actions">
                   <button className="btn" onClick={() => void run(t('Zamanlamalar yenileniyor'), async () => setSchedules(await api.scheduleList()))}><UiIcon label="Yenile" />{t('Yenile')}</button>
@@ -3324,7 +3434,7 @@ export default function App() {
                       <div><strong>{t('Saat')}</strong></div>
                       <input type="time" value={task.time} onChange={(event) => updateSchedule(task.id, { time: event.target.value })} />
                     </div>
-                    {task.kind === 'weekly-full' && (
+                    {(task.kind === 'weekly-full' || task.kind === 'package-backup') && (
                       <div className="setting-row compact">
                         <div><strong>{t('Haftanın günü')}</strong></div>
                         <select value={task.dayOfWeek ?? 0} onChange={(event) => updateSchedule(task.id, { dayOfWeek: Number(event.target.value) })}>
@@ -3662,6 +3772,12 @@ export default function App() {
                       onChange={(value) => { setSettings((prev) => prev ? { ...prev, autoLeftoverScan: value } : prev); void api.setSettings({ autoLeftoverScan: value }); }}
                     />
                     <Toggle
+                      label={t('Değişiklik öncesi geri yükleme noktası')}
+                      hint={t('Kaldırma, güncelleme ve sürücü kurulumundan önce Sistem Koruması geri yükleme noktası oluşturulur. Başarısız olursa işlem iptal edilir; kapatırsanız yalnızca mevcut yedekler kullanılır.')}
+                      checked={settings.restorePointBeforeChanges}
+                      onChange={(value) => patchSettings({ restorePointBeforeChanges: value })}
+                    />
+                    <Toggle
                       label={t('Sessiz kurulum/güncelleme')}
                       hint={t('Mümkün olduğunda kurulum sihirbazlarını göstermeden tamamlar.')}
                       checked={settings.silentInstall}
@@ -3991,12 +4107,35 @@ export default function App() {
                     setPackageBackups(await api.packageBackupList());
                   })}><UiIcon label="Yeni yedek oluştur" />{t('Yeni yedek oluştur')}</button>
                   <button className="btn" disabled={!packageBackups?.folder} onClick={() => packageBackups && void api.openPath(packageBackups.folder)}><UiIcon label="Yedek klasörünü aç" />{t('Yedek klasörünü aç')}</button>
+                  <button className="btn" onClick={() => void run(t('Liste dosyası okunuyor'), async () => {
+                    const picked = await api.pickPackageList();
+                    if (!picked.length) return;
+                    const entries = await api.packageReadBackup(picked[0]);
+                    setPackageFile(picked[0]);
+                    setPackageEntries(entries);
+                    setSelectedPackages(new Set(entries.map((entry) => entry.id)));
+                  })}><UiIcon label="Liste dosyası seç" />{t('Liste dosyası seç')}</button>
+                  <label className="retention-control">
+                    {t('Saklanacak yedek sayısı')}
+                    <input
+                      className="search"
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={settings?.backupRetention ?? 10}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        if (Number.isFinite(value) && value >= 1 && value <= 50) patchSettings({ backupRetention: Math.floor(value) });
+                      }}
+                    />
+                  </label>
                 </div>
               </div>
               <div className="notice">
                 <div>
                   <b>{t('Yedek nasıl çalışır?')}</b>
                   <p className="muted">{t('Dışa aktarma winget export JSON dosyası üretir. Geri yüklemede yalnızca işaretlediğiniz kimlikler geçici bir dosyaya yazılır ve winget import ile kurulur; program verileri yedeklenmez.')}</p>
+                  <p className="muted">{t('Yeni yedek oluşturulduğunda yalnızca en yeni dosyalar korunur; eski yedekler silinir.')}</p>
                 </div>
               </div>
               <div className="card">
