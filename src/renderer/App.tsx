@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { categoryIcon, Glyph, UiIcon } from './uiIcons';
-import { CATALOG, CATEGORIES, favicon, recKey, type RecommendedSoftware } from '../shared/catalog';
+import { CATALOG, CATEGORIES, KITS, favicon, kitItems, recKey, type RecommendedSoftware } from '../shared/catalog';
 import { catalogText } from '../shared/catalogI18n';
 import { APP_LINKS, DEFAULT_UPDATE_SOURCE } from '../shared/constants';
 import { translate, translateFormat, translateMalwareDetail, translateMalwareTitle } from '../shared/i18n';
@@ -618,6 +618,7 @@ export default function App() {
   const [appUpdate, setAppUpdate] = useState<AppUpdateInfo | null>(null);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
+  const [updateDownloading, setUpdateDownloading] = useState(false);
   const [downloadedUpdate, setDownloadedUpdate] = useState<UpdateDownloadResult | null>(null);
   const [updateSourceInput, setUpdateSourceInput] = useState('');
   const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -785,6 +786,8 @@ export default function App() {
     if (progress.requestId !== updateQueueRequestId.current) return;
     setUpdateQueueProgress(progress);
   }), []);
+
+  useEffect(() => api.onUpdateProgress((progress) => setUpdateProgress(progress)), []);
 
   useEffect(() => {
     if (!updatingQueue && !installing) return;
@@ -1028,7 +1031,7 @@ export default function App() {
     const content = format === 'json'
       ? JSON.stringify({
         generatedAt: new Date().toISOString(),
-        version: '1.8.0',
+        version: '1.9.0',
         engines: malwareEngines.map(engineLabel),
         scanned: malwareResult?.scanned ?? {},
         totalFindings: malwareResult?.findings.length ?? 0,
@@ -1099,7 +1102,9 @@ export default function App() {
     try {
       const result = await api.appUpdateCheck();
       setAppUpdate(result);
-      if (announce) notify(result.available ? 'ok' : 'info', result.message);
+      // Başlangıç kontrolünde sessizce "güncel" sanılmasın: kaynak hatası görünür olsun.
+      if (result.error) notify('error', result.message);
+      else if (announce) notify(result.available ? 'ok' : 'info', result.message);
       return result;
     } catch (error) {
       notify('error', tf('Güncelleme kontrolü başarısız: {message}', { message: (error as Error).message }));
@@ -1121,6 +1126,7 @@ export default function App() {
   const downloadAppUpdate = useCallback(async (info: AppUpdateInfo) => {
     setUpdateBusy(true);
     setUpdateProgress(null);
+    setUpdateDownloading(true);
     setDownloadedUpdate(null);
     try {
       const result = await api.appUpdateDownload(info);
@@ -1144,6 +1150,8 @@ export default function App() {
     } catch (error) {
       notify('error', (error as Error).message);
     } finally {
+      setUpdateDownloading(false);
+      setUpdateProgress(null);
       setUpdateBusy(false);
     }
   }, [installAppUpdate, notify, t]);
@@ -1468,6 +1476,16 @@ export default function App() {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      return next;
+    });
+  }
+
+  function addKitToSelection(kit: (typeof KITS)[number]) {
+    const keys = kitItems(kit).map(recKey);
+    setSelectedRec((prev) => {
+      if (keys.every((key) => prev.has(key))) return prev;
+      const next = new Set(prev);
+      keys.forEach((key) => next.add(key));
       return next;
     });
   }
@@ -2214,7 +2232,7 @@ export default function App() {
           </div>
           <div className="sidebar-foot">
             <span className="dot" style={{ background: 'var(--accent)' }} />
-            {t('Sistem Bakım Merkezi · v1.8.0')}
+            {t('Sistem Bakım Merkezi · v1.9.0')}
           </div>
         </div>
       </aside>
@@ -2239,8 +2257,28 @@ export default function App() {
               <b>{missingEssentials.length}</b> {t('önerilen eksik')}
             </span>
             <span><b>{regIssues.length || regStats?.broken || 0}</b> {t('kayıt sorunu')}</span>
+            {updateDownloading && (
+              <div className="update-download" role="status" aria-live="polite">
+                <div className="update-download-head">
+                  <UiIcon icon="Download" />
+                  <b>{t('Güncelleme indiriliyor')}</b>
+                  <strong className="mono">{updateProgress?.percent ?? 0}%</strong>
+                </div>
+                <div className="update-download-track" aria-hidden="true">
+                  <i style={{ width: `${updateProgress?.percent ?? 0}%` }} />
+                </div>
+                <small className="mono">
+                  {updateProgress
+                    ? tf('{downloaded} / {total}', {
+                      downloaded: sizeText(updateProgress.downloaded),
+                      total: updateProgress.total ? sizeText(updateProgress.total) : '—',
+                    })
+                    : t('Bağlanıyor...')}
+                </small>
+              </div>
+            )}
             {appUpdate?.available && (
-              <button className="update-chip" onClick={() => promptAppUpdate(appUpdate)}><UiIcon label="Yeni sürüm" />
+              <button className="update-chip" disabled={updateBusy} onClick={() => promptAppUpdate(appUpdate)}><UiIcon label="Yeni sürüm" />
                 {t('Yeni sürüm')} {appUpdate.latestVersion}
               </button>
             )}
@@ -2999,7 +3037,7 @@ export default function App() {
               <div className="toolbar">
                 <div>
                   <h2><UiIcon label="Uygulama Kütüphanesi" />{t('Uygulama Kütüphanesi')}</h2>
-                  <p className="muted">{t('Kutucuğa tıklayarak uygulamayı seçin; sağdaki listeden kurulumu yönetin.')}</p>
+                  <p className="muted">{t('Hazır kitlerle toplu seçim yapabilir veya kutucuğa tıklayarak uygulamayı seçebilirsiniz; sağdaki listeden kurulumu yönetin.')}</p>
                 </div>
                 <div className="toolbar-actions">
                   <input className="search" placeholder={t('Yazılım ara…')} value={recQuery} onChange={(event) => setRecQuery(event.target.value)} />
@@ -3013,6 +3051,40 @@ export default function App() {
                 value={recCategory} onChange={setRecCategory}
                 categories={['Tümü', ...CATEGORIES]} t={(text) => catalogText(t(text), lang)}
               />
+              <section className="kit-section" aria-labelledby="kit-heading">
+                <div className="kit-head">
+                  <h3 id="kit-heading"><UiIcon icon="Boxes" />{t('Hazır kitler')}</h3>
+                  <p className="muted">{t('Bir kit seçildiğinde uygulamaları sağdaki listeye ekler; kurulum için onayınız istenir.')}</p>
+                </div>
+                <div className="kit-grid">
+                  {KITS.map((kit) => {
+                    const items = kitItems(kit);
+                    const added = items.length > 0 && items.every((item) => selectedRec.has(recKey(item)));
+                    return (
+                      <button
+                        key={kit.id}
+                        type="button"
+                        className={`kit-card ${added ? 'added' : ''}`}
+                        aria-pressed={added}
+                        disabled={added}
+                        aria-label={added ? t('Eklendi') : tf('{kit} kitini seçime ekle', { kit: t(kit.name) })}
+                        onClick={() => addKitToSelection(kit)}
+                      >
+                        <span className="kit-icon"><UiIcon icon={kit.icon} size={22} /></span>
+                        <span className="kit-copy">
+                          <b>{t(kit.name)}</b>
+                          <small>{t(kit.description)}</small>
+                          <em>{tf('{count} uygulama', { count: items.length })}</em>
+                        </span>
+                        <span className="kit-action">
+                          <UiIcon icon={added ? 'Check' : 'Plus'} />
+                          {added ? t('Eklendi') : t('Ekle')}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
               <div className="library-layout">
                 <div className="software-grid library-grid">
                   {groupedRecommended.map(({ category, items }) => (
@@ -3648,23 +3720,32 @@ export default function App() {
                   <div><dt>{t('Son sürüm')}</dt><dd className="mono">{appUpdate?.latestVersion || '—'}</dd></div>
                   <div>
                     <dt>{t('Durum')}</dt>
-                    <dd>{appUpdate ? (appUpdate.available ? t('Yeni sürüm var') : t('Güncel')) : '—'}</dd>
+                    <dd>{appUpdate ? (appUpdate.error ? t('Kontrol başarısız') : appUpdate.available ? t('Yeni sürüm var') : t('Güncel')) : '—'}</dd>
                   </div>
                 </dl>
                 {appUpdate?.notes && <p className="muted small">{appUpdate.notes}</p>}
-                {appUpdate && <p className="muted small">{appUpdate.message}</p>}
+                {appUpdate && <p className={appUpdate.error ? 'update-error small' : 'muted small'}>{appUpdate.message}</p>}
                 {updateBusy && (
                   <div className="update-progress">
-                    <div className="update-progress-track">
+                    <div
+                      className="update-progress-track"
+                      role="progressbar"
+                      aria-label={updateDownloading ? t('Güncelleme indiriliyor') : t('Kontrol ediliyor...')}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={updateProgress?.percent ?? 0}
+                    >
                       <span style={{ width: `${updateProgress?.percent ?? 0}%` }} />
                     </div>
                     <small className="muted">
-                      {updateProgress?.percent
-                        ? tf('%{percent} · {downloaded} / {total}', {
-                          percent: updateProgress.percent,
-                          downloaded: sizeText(updateProgress.downloaded),
-                          total: updateProgress.total ? sizeText(updateProgress.total) : '—',
-                        })
+                      {updateDownloading
+                        ? (updateProgress
+                          ? tf('%{percent} · {downloaded} / {total}', {
+                            percent: updateProgress.percent,
+                            downloaded: sizeText(updateProgress.downloaded),
+                            total: updateProgress.total ? sizeText(updateProgress.total) : '—',
+                          })
+                          : t('İndiriliyor...'))
                         : t('Kontrol ediliyor...')}
                     </small>
                   </div>
@@ -3672,7 +3753,7 @@ export default function App() {
                 <div className="setting-row">
                   <div>
                     <strong>{t('Güncelleme kaynağı')}</strong>
-                    <small>{t('Boş bırakılırsa varsayılan güncelleme kaynağı (GitHub Pages) kullanılır. http(s) adresi veya yerel klasör de yazabilirsiniz.')}</small>
+                    <small>{t('Boş bırakılırsa varsayılan güncelleme kaynağı (GitHub Pages) kullanılır. HTTPS adresi veya yerel klasör yazabilirsiniz; HTTP adresleri güvenlik nedeniyle reddedilir.')}</small>
                   </div>
                   <input
                     className="search"
