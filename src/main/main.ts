@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } from 'electron';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -194,17 +194,9 @@ function setupTray(): void {
   }
 }
 
-/** Windows temasını izleyen seçenek için pencere arka planını çözümler. */
-function resolvedTheme(theme: Theme): 'default' | 'windows11' | 'fluent' {
-  if (theme === 'auto') return nativeTheme.shouldUseDarkColors ? 'default' : 'windows11';
-  return theme;
-}
-
+/** Tema seçenekleri yalnızca açık tema ve Fluent Amber olduğu için arka plan sabittir. */
 function themeBackground(theme: Theme): string {
-  const resolved = resolvedTheme(theme);
-  if (resolved === 'windows11') return '#f3f3f3';
-  if (resolved === 'fluent') return '#0e1013';
-  return '#171719';
+  return theme === 'fluent' ? '#0e1013' : '#f3f3f3';
 }
 
 function createWindow(): void {
@@ -858,9 +850,6 @@ if (!singleInstance) {
     void applyStartupSettings();
     setupTray();
     createWindow();
-    nativeTheme.on('updated', () => {
-      if (settingsService.getSettings().theme === 'auto') mainWindow?.setBackgroundColor(themeBackground('auto'));
-    });
     if (capabilities.allowWriteActions) {
       stopScheduler = schedulerService.startScheduler(logger(m('zamanlama', 'scheduling')));
     }
