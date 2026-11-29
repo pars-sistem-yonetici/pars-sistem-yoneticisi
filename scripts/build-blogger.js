@@ -147,8 +147,13 @@ const siteAssets = 'https://pars-sistem-yonetici.github.io/pars-sistem-yoneticis
 html = html.replace(/src="assets\/([^"]+)"/g, (_full, name) => `src="${siteAssets}${name}"`);
 html = html.replace(/href="download\.html/g, 'href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html');
 
-const output = path.join(web, 'blogger.html');
-fs.writeFileSync(output, html, 'utf8');
-console.log(`Blogger tek dosyalık sürümü oluşturuldu: ${output}`);
+// docs/ ve website/ birebir aynı kalmalı; çıktı her iki dizine de yazılır.
+for (const dir of ['website', 'docs']) {
+  const targetDir = path.join(root, dir);
+  if (!fs.existsSync(targetDir)) continue;
+  const output = path.join(targetDir, 'blogger.html');
+  fs.writeFileSync(output, html, 'utf8');
+  console.log(`Blogger tek dosyalık sürümü oluşturuldu: ${output}`);
+}
 console.log(`Boyut: ${Buffer.byteLength(html, 'utf8')} bayt`);
 console.log('Yer tutucular: {{SETUP_URL}}, {{PORTABLE_URL}}, {{LATEST_JSON_URL}}');
