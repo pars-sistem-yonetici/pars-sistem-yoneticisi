@@ -1,13 +1,13 @@
 {
-  "version": "2.0.0",
-  "notes": "Sürüm sabitleme, zamanlı bakım, özel paket listesi içe aktarma, winget önbellek temizleme ve değişiklik öncesi geri yükleme noktası eklendi; kaldırma hataları giderildi. POSIX salt-okunur çekirdek korundu.",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.0.exe",
-  "sha512": "2f0d6b68cbbf8fca8e2f4aa00e4ffdbad6f3bb4478ecb248718db58458359e0b22514fffb8b6a00494839ac32f7f7a3b48abb4512c42cf0eec2643ac1c91bd72",
-  "sha256": "b61f56a72751cd94a232c697525702914d7cb17aaae7480b2fd16b7b755887ce",
-  "size": 85511612,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/Pars.Sistem.Yoneticisi.Setup.2.0.0.exe",
+  "version": "2.0.1",
+  "notes": "Disk Temizleme’de kategoriler artık sabit ve sayfa açılır açılmaz görünür; Koyu Mod ve Sistem teması seçenekleri kaldırıldı. 2.0.0’daki sürüm sabitleme, zamanlı bakım, özel paket listesi, winget önbelleği ve geri yükleme noktası özellikleri",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.1.exe",
+  "sha512": "27bd011ba0a6e93face327336b28cc07970d9a862deb986c7c890618cac7f284e170ee0a2e7fbe863421f5d78d15400e46cdea977217adbac2f94cde7fdc2e9c",
+  "sha256": "2109c92d3a6c142fda23bd7755deaeedb82abb83a581a14990e120aa7d7cbd99",
+  "size": 85511473,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.1/Pars.Sistem.Yoneticisi.Setup.2.0.1.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "d45685e99dcdf68601967e25fe762ee0a02b0de50d11aa44792260635aedba76",
-  "portableSize": 85297499,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.0/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "19188cf3b46988a7d8124353386c3b25c7b2153a46e0e6a5d84095f9f7192ec9",
+  "portableSize": 85297348,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.1/ParsSistemYoneticisi-Portable.exe"
 }
