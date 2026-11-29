@@ -1,6 +1,6 @@
-# Pars Sistem Yöneticisi 2.0.0 — macOS
+# Pars Sistem Yöneticisi 2.0.1 — macOS
 
-2.0.0 macOS için salt-okunur çekirdeği ve **POSIX Denetimi** panelini korur. Windows’a özgü sürüm sabitleme, özel paket listesi seçimi, geri yükleme noktası ve winget önbellek temizlemesi macOS’e taşınmamıştır; genel “Latest” etiketi birleşik release’dedir.
+2.0.1 macOS için salt-okunur çekirdeği ve **POSIX Denetimi** panelini korur. **Koyu Mod** ve **Sistem** teması seçenekleri kaldırıldı; **Açık Mod** ve **Fluent Amber** kalır. Windows’a özgü sürüm sabitleme, özel paket listesi seçimi, geri yükleme noktası ve winget önbellek temizlemesi macOS’e taşınmamıştır; genel “Latest” etiketi birleşik release’dedir.
 
 ## Bu sürümde
 
@@ -8,7 +8,7 @@
 - **Salt-okunur malware denetimi:** signatures, heuristics, scripts, integrity, persistence, hosts ve browser motorları sürer; Defender motoru macOS’te gösterilmez.
 - **Paket tarama:** Homebrew (`brew outdated --json=v2`) ve npm; kurulum/güncelleme/kaldırma komutları çalıştırılmaz.
 - **Windows’a özgü sekmeler:** Kayıt defteri, UAC, kabuk menüsü, hizmet, güvenlik duvarı, sürücü ve zamanlama sekmeleri gizlidir ve IPC katmanında reddedilir. 2.0.0’da eklenen pin ekleme/kaldırma ve özel liste seçme kanalları da POSIX’te açıkça reddedilir; smoke testleri bu reddi doğrular.
-- **Fluent Amber teması:** Dördüncü tema macOS’te de kullanılabilir; tercih `settings.json` içinde saklanır.
+- **Fluent Amber teması:** Açık Mod ile birlikte macOS’te de kullanılabilir; tercih `settings.json` içinde saklanır. Eski `default` / `auto` ayarları Açık Mod’a normalize edilir; sistemin koyu modu arka planı değiştirmez.
 - **Self-update kapalıdır:** Uygulama kendisini macOS’te güncellemez.
 
 ## İndirme

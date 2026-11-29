@@ -1,17 +1,13 @@
-# Pars Sistem Yöneticisi 2.0.0
+# Pars Sistem Yöneticisi 2.0.1
 
-Sürüm sabitleme, zamanlı bakım, özel paket listesi içe aktarma, winget önbellek temizleme ve değişiklik öncesi geri yükleme noktası eklendi; kaldırma hataları giderildi. POSIX salt-okunur çekirdek korundu.
+Disk Temizleme’de kategoriler artık sabit ve sayfa açılır açılmaz görünür; Koyu Mod ve Sistem teması seçenekleri kaldırıldı. 2.0.0’daki sürüm sabitleme, zamanlı bakım, özel paket listesi, winget önbelleği ve geri yükleme noktası özellikleri korundu. POSIX salt-okunur çekirdek değişmedi.
 
 ## Bu sürümde
 
-- **Sürüm sabitleme:** Güncellemeler sekmesindeki **Sürüm sabitleme** kartı winget pin listesini gösterir; kimlik girilerek paket mevcut sürümünde sabitlenir veya sabitleme kaldırılır. Her iki işlem de açık onay ister; sabitlenen paketler winget güncellemelerinde atlanır.
-- **Zamanlı bakım:** Dört temizlik planına ek olarak **Güncelleme denetimi** ve **Haftalık paket yedeği** planları eklendi. Güncelleme taraması saat/gün ayarında çalışır ve kurulum yapmaz; paket yedeği seçilen günde alınır ve eski yedekler saklama sınırına göre azaltılır. Görevler uygulama açıkken çalışır.
-- **Özel paket listesi:** Yazılım Yedeği sekmesinden **Liste dosyası seç** ile bir JSON listesi okunabilir; dosya yalnızca dosya seçme penceresinden veya uygulamanın yedek klasöründen kabul edilir. İşaretlenen kimlikler `winget import` ile kurulur; program verileri yedeklenmez.
-- **winget önbelleği:** Disk Temizleme’ye yeniden indirilebilir **winget Kurulum Önbelleği** kategorisi eklendi. Yalnızca geçici önbellek klasörleri taranır; `Links` ve `Packages` klasörlerine dokunulmaz. Aylık derin temizlik planı bu kategoriyi de içerir.
-- **Geri yükleme noktası:** Ayarlar’daki **Değişiklik öncesi geri yükleme noktası** varsayılan olarak açıktır. Kaldırma, güncelleme ve sürücü kurulumundan önce Sistem Koruması noktası denenir; oluşturulamazsa işlem iptal edilir. Kapatırsanız yalnızca mevcut yedekler kullanılır.
-- **Kaldırma düzeltmesi:** Kayıt defterinden gelen ve kimliği boş olan uygulamalar artık reddedilmez; winget bu uygulamaları `--name --exact` ile arayıp kaldırır. Tekil ve toplu kaldırmada açık onay ve daha anlaşılır hata mesajı gösterilir.
-- **Yedek saklama sınırı:** Yeni paket listesi yedeğinden sonra tutulacak dosya sayısı Ayarlar’dan 1–50 arasında ayarlanabilir (varsayılan 10); eski yedekler otomatik silinir.
-- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek, salt-okunur tarama varsayılanı ve POSIX’te read-only çekirdek aynı. Yeni sabitleme ve dosya seçme IPC kanalları macOS/Linux’ta reddedilir; self-update kapalıdır. Telemetri, uzak komut ve CLI/headless mod yoktur.
+- **Sabit disk kategorileri:** Disk Temizleme sayfası açıldığında tüm kategoriler anında listelenir. **Tara** yalnızca boyut ve dosya sayılarını günceller; kategori listesini değiştirmez. Seçim değiştiğinde inceleme/özet görünümü aynı kaynaktan anında güncellenir.
+- **Tema sadeleştirmesi:** Tema menüsünden **Koyu Mod** ve **Sistem** (otomatik) seçenekleri kaldırıldı; **Açık Mod** ve **Fluent Amber** kalır. Eski `default` / `auto` kayıtları açılışta Açık Mod’a normalize edilir; sistemin koyu modu artık pencere arka planını değiştirmez.
+- **2.0.0 özellikleri korundu:** winget sürüm sabitleme, güncelleme denetimi ve haftalık paket yedeği planları, özel paket listesi içe aktarma, winget kurulum önbelleği temizleme, değişiklik öncesi geri yükleme noktası ve kaldırma hatalarının giderilmesi sürüyor.
+- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek, salt-okunur tarama varsayılanı ve POSIX’te read-only çekirdek aynı. macOS/Linux’ta yazma kanalları ve self-update kapalıdır. Telemetri, uzak komut ve CLI/headless mod yoktur.
 
 ## Platform kapsamı
 
@@ -22,7 +18,7 @@ Sürüm sabitleme, zamanlı bakım, özel paket listesi içe aktarma, winget ön
 ## Doğrulama
 
 - `npm run build` başarılı; TypeScript ve Vite derlemesi tamamlandı.
-- POSIX IPC smoke testleri macOS ve Linux workflow’lerinde çalışır; yeni yazma kanalları dahil tüm yazma kanallarının reddedildiğini doğrular.
+- POSIX IPC smoke testleri macOS ve Linux workflow’lerinde çalışır; tüm yazma kanallarının reddedildiğini doğrular.
 - macOS özetleri `SHA256SUMS-macOS.txt`, Linux özetleri `SHA256SUMS-Linux.txt` dosyasındadır; Windows özetleri aşağıdaki tabloda yer alır.
 
 ## İndirme
@@ -31,7 +27,7 @@ Sürüm sabitleme, zamanlı bakım, özel paket listesi içe aktarma, winget ön
 
 | Windows dosyası | Boyut | SHA-256 |
 | --- | --- | --- |
-| `Pars.Sistem.Yoneticisi.Setup.2.0.0.exe` | {{SETUP_SIZE}} bayt | `{{SETUP_SHA256}}` |
+| `Pars.Sistem.Yoneticisi.Setup.2.0.1.exe` | {{SETUP_SIZE}} bayt | `{{SETUP_SHA256}}` |
 | `ParsSistemYoneticisi-Portable.exe` | {{PORTABLE_SIZE}} bayt | `{{PORTABLE_SHA256}}` |
 
 > İmzasız dağıtım olduğu için SmartScreen ve Gatekeeper uyarıları çıkabilir. İndirmeden önce release içindeki SHA-256 özetleriyle dosya bütünlüğünü doğrulayın.
