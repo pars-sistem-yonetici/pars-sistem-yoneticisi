@@ -1,6 +1,6 @@
 {
   "version": "1.8.0",
-  "notes": "Kudu’nun macOS ve Linux denetimleri salt-okunur denetim paneli olarak eklendi; Fluent Amber teması dördüncü tema seçeneği olarak sunuldu. Windows davranışı korunurken POSIX tarafına yazma, silme, süreç kapatma, bulut ve daemon özellikleri t",
+  "notes": "macOS ve Linux denetimleri salt-okunur denetim paneli olarak eklendi; Fluent Amber teması dördüncü tema seçeneği olarak sunuldu. Windows davranışı korunurken POSIX tarafına yazma, silme, süreç kapatma, bulut ve daemon özellikleri t",
   "fileName": "Pars Sistem Yoneticisi Setup 1.8.0.exe",
   "sha512": "7f0209cb56379bca92d404c86c0ce17750b22f32bf9009024739c9d03e53fd1414718c2dee97f7b3115af900340ec5a74305cc5453e97a6b44367c056e3f71ce",
   "sha256": "c0985ca5f6124ed5dfc6323d1d3414d683b4e4f64bcf302de1357400d01be5d8",
@@ -11,3 +11,4 @@
   "portableSize": 85288409,
   "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.8.0/ParsSistemYoneticisi-Portable.exe"
 }
+
