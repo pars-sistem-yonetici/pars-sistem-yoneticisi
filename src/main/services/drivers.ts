@@ -172,7 +172,7 @@ export async function scanDrivers(onLine?: LogFn): Promise<DriverScanResult> {
   return result;
 }
 
-function actionScript(mode: 'download' | 'install', idFile: string, doBackup: boolean, destination: string): string {
+function actionScript(mode: 'download' | 'install', idFile: string, destination: string): string {
   return String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 ${ADMIN_CHECK}
@@ -189,13 +189,20 @@ if ('${mode}' -eq 'install' -and -not $isAdmin) {
   [pscustomobject]@{ results = @($results) } | ConvertTo-Json -Depth 4 -Compress
   exit
 }
-if ('${mode}' -eq 'install' -and ${doBackup ? '$true' : '$false'}) {
+if ('${mode}' -eq 'install') {
   $destination = ${psLiteral(destination)}
   try {
     New-Item -ItemType Directory -Force -Path $destination | Out-Null
     & dism /online /export-driver /destination:$destination | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Output 'UYARI: Sürücü yedeği alınamadı.' } else { Write-Output ('Yedek: ' + $destination) }
-  } catch { Write-Output 'UYARI: Sürücü yedeği alınamadı.' }
+    if ($LASTEXITCODE -ne 0) { throw 'DISM yedekleme başarısız.' }
+    Write-Output ('Yedek: ' + $destination)
+  } catch {
+    foreach ($id in $ids) {
+      $results += [pscustomobject]@{ id = [string]$id; title = [string]$id; ok = $false; message = 'Zorunlu sürücü yedeği alınamadı; kurulum yapılmadı.'; rebootRequired = $false }
+    }
+    [pscustomobject]@{ results = @($results) } | ConvertTo-Json -Depth 4 -Compress
+    exit
+  }
 }
 try {
   $session = New-Object -ComObject Microsoft.Update.Session
@@ -262,7 +269,6 @@ try {
 async function runAction(
   mode: 'download' | 'install',
   ids: string[],
-  backup: boolean,
   onLine?: LogFn,
 ): Promise<DriverActionResult[]> {
   if (!ids.length) return [];
@@ -270,7 +276,7 @@ async function runAction(
   const destination = backupPath();
   try {
     const result = await powershellJson<{ results?: DriverActionResult[] }>(
-      actionScript(mode, idFile, backup, destination),
+      actionScript(mode, idFile, destination),
       translatedDriverLog(onLine),
       20 * 60 * 1000,
     );
@@ -283,11 +289,12 @@ async function runAction(
 }
 
 export function downloadDrivers(ids: string[], onLine?: LogFn): Promise<DriverActionResult[]> {
-  return runAction('download', ids, false, onLine);
+  return runAction('download', ids, onLine);
 }
 
-export function installDrivers(ids: string[], backup: boolean, onLine?: LogFn): Promise<DriverActionResult[]> {
-  return runAction('install', ids, backup, onLine);
+// Kurulum modunda yedek zorunludur; IPC uyumluluğu için backup argümanı korunur ama yok sayılır.
+export function installDrivers(ids: string[], _backup: boolean, onLine?: LogFn): Promise<DriverActionResult[]> {
+  return runAction('install', ids, onLine);
 }
 
 export async function backupDrivers(onLine?: LogFn): Promise<DriverBackupResult> {

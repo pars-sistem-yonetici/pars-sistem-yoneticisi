@@ -327,6 +327,22 @@ export async function deleteLeftovers(items: Leftover[], mode: 'recycle' | 'perm
       results[index] = { path: item.path, ok: false, message: m('İçinde hariç tutulan öğe var; klasör atlandı.', 'Contains an excluded item; folder skipped.') };
       continue;
     }
+    // Gerçek dosya/adres kontrolü: junction/symlink korumalı bir dizine işaret edemez.
+    try {
+      const stats = fs.lstatSync(item.path);
+      if (stats.isSymbolicLink()) {
+        results[index] = { path: item.path, ok: false, message: m('Sembolik bağlantı; atlandı.', 'Symbolic link; skipped.') };
+        continue;
+      }
+      const real = fs.realpathSync(item.path);
+      if (isProtectedPath(real) || isRuntimePath(real) || isExcludedPath(real)) {
+        results[index] = { path: item.path, ok: false, message: m('Korumalı yol; atlandı.', 'Protected path; skipped.') };
+        continue;
+      }
+    } catch {
+      results[index] = { path: item.path, ok: false, message: m('Dosya bulunamadı; atlandı.', 'File not found; skipped.') };
+      continue;
+    }
     pending.push({ index, item });
   }
 

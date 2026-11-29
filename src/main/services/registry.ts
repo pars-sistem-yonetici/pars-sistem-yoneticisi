@@ -727,8 +727,22 @@ $ErrorActionPreference = 'SilentlyContinue'
 $issues = Get-Content -Raw -LiteralPath ${psLiteral(tempFile)} | ConvertFrom-Json
 $results = New-Object System.Collections.Generic.List[object]
 $allowed = @('uninstall', 'app-paths')
+$allowedRoots = @(
+  'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+  'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+  'Software\Microsoft\Windows\CurrentVersion\Uninstall',
+  'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths',
+  'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths',
+  'Software\Microsoft\Windows\CurrentVersion\App Paths'
+)
 foreach ($issue in $issues) {
-  if ((-not $issue.fixable) -or ($allowed -notcontains [string]$issue.category)) {
+  $root = [string]$issue.rootPath
+  $key = [string]$issue.key
+  if (($allowed -notcontains [string]$issue.category) -or ($allowedRoots -notcontains $root) -or ($key -notmatch '^[A-Za-z0-9][A-Za-z0-9 _.\-()+,@%!#~]{0,254}$')) {
+    $results.Add([pscustomobject]@{ issue = $issue; ok = $false; message = 'Bu bulgu yalnızca rapor amaçlı veya izinli kök dışında; silinmedi.' })
+    continue
+  }
+  if (-not $issue.fixable) {
     $results.Add([pscustomobject]@{ issue = $issue; ok = $false; message = 'Bu bulgu yalnızca rapor amaçlı; silinmedi.' })
     continue
   }
