@@ -104,6 +104,8 @@ async function ipcCheck(): Promise<void> {
   await mustReject('malware:quarantine-delete yazma reddi', 'malware:quarantine-delete', ['x']);
   await mustReject('malware:delete-files yazma reddi', 'malware:delete-files', malwareWriteTarget);
   await mustReject('update:check yazma reddi', 'update:check');
+  await mustReject('update:download yazma reddi', 'update:download', { available: true });
+  await mustReject('update:install yazma reddi', 'update:install', '/tmp/ornek.exe');
   await mustReject('schedule:save yazma reddi', 'schedule:save', []);
   await mustReject('prereq:scan yazma reddi', 'prereq:scan');
 }
