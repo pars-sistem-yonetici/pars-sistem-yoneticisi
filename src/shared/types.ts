@@ -6,6 +6,15 @@ export interface Package {
   source: string;
 }
 
+/** winget pin listesi: sürüm dondurulmuş veya yükseltme engellenmiş paketler. */
+export interface WingetPin {
+  name: string;
+  ident: string;
+  version: string;
+  pinnedVersion: string;
+  blocking: boolean;
+}
+
 export type PackageSource = 'winget' | 'choco' | 'npm' | 'scoop' | 'brew' | 'apt' | 'dnf' | 'pacman' | 'flatpak' | 'snap';
 
 export const TAB_IDS = [
@@ -267,6 +276,10 @@ export interface Settings {
   /** Boşsa exe yanındaki updates\latest.json kullanılır. http(s) URL veya yerel klasör olabilir. */
   updateSource: string;
   updateCheckOnStartup: boolean;
+  /** Yeni yedekten sonra tutulacak en yeni paket listesi dosyası sayısı (1-50). */
+  backupRetention: number;
+  /** Kaldırma, güncelleme ve sürücü değişikliklerinden önce geri yükleme noktası denenir. */
+  restorePointBeforeChanges: boolean;
   /** Bu klasörlerdeki dosyalar tarama, temizleme ve silme işlemlerinden tamamen çıkarılır. */
   excludedFolders: string[];
   /** Örn. ['.iso', '.zip']; bu uzantılı dosyalar hiçbir işleme tabi tutulmaz. */
@@ -360,7 +373,7 @@ export interface MalwareActionResult extends DeleteResult {
   storedPath?: string;
 }
 
-export type ScheduleKind = 'weekly-full' | 'daily-light' | 'monthly-deep' | 'custom';
+export type ScheduleKind = 'weekly-full' | 'daily-light' | 'monthly-deep' | 'custom' | 'update-check' | 'package-backup';
 
 export interface ScheduleTask {
   id: string;
@@ -879,6 +892,9 @@ export interface AppApi {
   wingetUpgradeAll: (silent: boolean) => Promise<number>;
   wingetUninstall: (pkg: Package, silent: boolean) => Promise<number>;
   wingetDownload: (ident: string) => Promise<DownloadResult>;
+  wingetPins: () => Promise<WingetPin[]>;
+  wingetPinAdd: (ident: string) => Promise<number>;
+  wingetPinRemove: (ident: string) => Promise<number>;
   installedApps: () => Promise<InstalledApp[]>;
   scanLeftovers: (name: string, ident: string) => Promise<Leftover[]>;
   scanLeftoversBatch: (targets: LeftoverScanTarget[], requestId?: string) => Promise<AppLeftovers[]>;
@@ -947,6 +963,7 @@ export interface AppApi {
   packageBackupList: () => Promise<PackageBackupOverview>;
   packageExport: () => Promise<PackageBackupResult>;
   packageReadBackup: (filePath: string) => Promise<PackageBackupEntry[]>;
+  pickPackageList: () => Promise<string[]>;
   packageImport: (filePath: string, idents: string[]) => Promise<PackageImportResult>;
   fileScan: (options: FileScanOptions) => Promise<FileScanResult>;
   fileDelete: (paths: string[], referenceRoots: string[], mode: 'recycle' | 'permanent') => Promise<DeleteResult[]>;
