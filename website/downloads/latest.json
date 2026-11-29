@@ -1,14 +1,13 @@
 {
-  "version": "1.8.0",
-  "notes": "macOS ve Linux denetimleri salt-okunur denetim paneli olarak eklendi; Fluent Amber teması dördüncü tema seçeneği olarak sunuldu. Windows davranışı korunurken POSIX tarafına yazma, silme, süreç kapatma, bulut ve daemon özellikleri t",
-  "fileName": "Pars Sistem Yoneticisi Setup 1.8.0.exe",
-  "sha512": "7f0209cb56379bca92d404c86c0ce17750b22f32bf9009024739c9d03e53fd1414718c2dee97f7b3115af900340ec5a74305cc5453e97a6b44367c056e3f71ce",
-  "sha256": "c0985ca5f6124ed5dfc6323d1d3414d683b4e4f64bcf302de1357400d01be5d8",
-  "size": 85502538,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.8.0/Pars.Sistem.Yoneticisi.Setup.1.8.0.exe",
+  "version": "1.9.0",
+  "notes": "Canlı güncelleme indirme göstergesi, hazır uygulama kitleri ve daha sıkı güncelleme kaynağı doğrulaması eklendi. Windows davranışı ve POSIX salt-okunur çekirdek korundu.",
+  "fileName": "Pars Sistem Yoneticisi Setup 1.9.0.exe",
+  "sha512": "b395ad1925fd276ae0ce98cbabbda3cbdbc46584fbe485e29ac0ad269bb28635201e3526e30336b25b864a6c10f590515fcb8fb93c4be4faaa7e1ee856889579",
+  "sha256": "14877bdabc52053e16a9f2a8bb61c59f769bb257ac00333ee09978c40e1e4fb9",
+  "size": 85507676,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/Pars.Sistem.Yoneticisi.Setup.1.9.0.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "2d6ea01330b432787cab0d73642e7013afb1352bf6c516dfdc1bc7ffa2614b94",
-  "portableSize": 85288409,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.8.0/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "37f1ceb676ef08304ca85e92514be5974a74637836f619cb6a2aae873035adab",
+  "portableSize": 85293554,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/1.9.0/ParsSistemYoneticisi-Portable.exe"
 }
-
