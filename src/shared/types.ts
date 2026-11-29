@@ -233,7 +233,7 @@ export type { ManagedPolicyFixId } from './managedPolicy';
 
 /** 'tr' ve 'en' tam çevirili; diğer kodlar Electron dil paketlerinden/ek çeviri dosyalarından gelir. */
 export type Language = string;
-export type Theme = 'default' | 'windows11' | 'fluent' | 'auto';
+export type Theme = 'windows11' | 'fluent';
 export type WindowAction = 'minimize' | 'maximize' | 'close' | 'close-to-tray';
 /** Kapat düğmesine basıldığında ne yapılacağı. 'ask' her seferinde sorar. */
 export type CloseBehavior = 'ask' | 'tray' | 'quit';

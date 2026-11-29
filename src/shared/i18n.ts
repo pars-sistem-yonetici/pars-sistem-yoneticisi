@@ -5,7 +5,7 @@ export const EN: Record<string, string> = {
   // Ortak
   'Pars Sistem Yöneticisi': 'Pars System Manager',
   'Sistem Bakım Merkezi': 'System Maintenance Center',
-  'Sistem Bakım Merkezi · v2.0.0': 'System Maintenance Center · v2.0.0',
+  'Sistem Bakım Merkezi · v2.0.1': 'System Maintenance Center · v2.0.1',
   'Sistem bakım ve yazılım yönetimi paneli': 'System maintenance and software management panel',
   'Homebrew durumu': 'Homebrew status',
   'Paket yöneticisi durumu': 'Package manager status',
@@ -239,7 +239,7 @@ export const EN: Record<string, string> = {
 
   // Disk temizleme
   'Disk temizleme': 'Disk cleanup',
-  'Kategorileri tarayıp seçtiklerinizi temizleyin. Kilitli dosyalar atlanır; klasörlerin kendisi silinmez.': 'Scan categories and clean the ones you select. Locked files are skipped; folders themselves are not deleted.',
+  'Kategoriler sabittir; Tara yalnızca boyutları günceller. Seçtiklerinizi temizleyin; kilitli dosyalar atlanır ve klasörlerin kendisi silinmez.': 'Categories are fixed; Scan only refreshes sizes. Clean the ones you select; locked files are skipped and folders themselves are not deleted.',
   'Disk taranıyor': 'Scanning disk',
   'Disk temizleme onayı': 'Disk cleanup confirmation',
   '{names} kategorisi temizlenecek.\n\nBu işlem kalıcıdır. Geri Dönüşüm Kutusu seçiliyse kutu boşaltılacaktır.': 'The following categories will be cleaned: {names}\n\nThis is permanent. If Recycle Bin is selected, it will be emptied.',
@@ -356,7 +356,6 @@ export const EN: Record<string, string> = {
   'Pencereyi geri yükle': 'Restore window',
   'Tema': 'Theme',
   'Temayı değiştir': 'Change theme',
-  'Koyu Mod': 'Dark mode',
   'Açık Mod': 'Light mode',
   'Fluent Amber': 'Fluent Amber',
   'Windows temasına göre': 'Follow Windows theme',
