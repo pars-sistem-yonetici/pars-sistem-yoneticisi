@@ -355,7 +355,8 @@ const UPDATE_SOURCE_OPTIONS: readonly ('all' | PackageSource)[] = ['all', ...cap
 /** POSIX'te salt-okunur çekirdek dışındaki kanallar renderer'dan gelse bile reddedilir. */
 const UNSUPPORTED_ON_POSIX = new Set([
   'winget:source-update', 'winget:install', 'winget:upgrade', 'winget:upgrade-all', 'winget:uninstall',
-  'winget:download', 'winget:list', 'winget:updates', 'install:queue', 'update:queue',
+  'winget:download', 'winget:list', 'winget:updates', 'winget:pin-list', 'winget:pin-add', 'winget:pin-remove',
+  'install:queue', 'update:queue',
   'apps:installed', 'apps:leftovers', 'apps:leftovers-batch', 'leftovers:cancel', 'apps:delete-leftovers',
   'bloatware:scan', 'bloatware:remove', 'disk:targets', 'disk:scan', 'disk:clean', 'disk:cleanup-log-path', 'disk:log-path',
   'registry:scan', 'registry:delete', 'registry:backup-path', 'registry:export',
@@ -367,7 +368,7 @@ const UNSUPPORTED_ON_POSIX = new Set([
   'managedPolicy:apply', 'repair:run', 'repair:backup-folder', 'autoruns:scan', 'autoruns:set',
   'privacy:list', 'privacy:set', 'tweaks:list', 'tweaks:set', 'tweaks:backup-folder', 'profile:list',
   'profile:apply', 'dns:providers', 'dns:current', 'dns:benchmark', 'dns:switch', 'dns:reset',
-  'package:backup-folder', 'package:backup-list', 'package:read-backup', 'package:import', 'package:export',
+  'package:backup-folder', 'package:backup-list', 'package:read-backup', 'package:pick-list', 'package:import', 'package:export',
   'files:delete', 'update:check', 'update:download', 'update:install',
   'malware:quarantine', 'malware:quarantine-list', 'malware:quarantine-restore',
   'malware:quarantine-delete', 'malware:delete-files',
@@ -385,6 +386,9 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'winget:upgrade-all': [bool],
   'winget:uninstall': [wingetPkg, bool],
   'winget:download': [ident],
+  'winget:pin-list': [],
+  'winget:pin-add': [ident],
+  'winget:pin-remove': [ident],
   'updates:list': [oneOf(UPDATE_SOURCE_OPTIONS)],
   'install:queue': [arr(installItem, 200), bool, optionalRequestId],
   'install:cancel': [str({ max: 64 })],
@@ -425,6 +429,7 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'shell:open-path': [openPath],
   'shell:open-external': [externalUrl],
   'package:read-backup': [filePath],
+  'package:pick-list': [],
   'package:import': [filePath, arr(ident, 500)],
   'files:scan': [fileScanOptions],
   'files:delete': [pathList, pathList, oneOf(['recycle', 'permanent'] as const)],
@@ -528,6 +533,9 @@ export function registerIpc(): void {
   register('winget:upgrade-all', (_event, silent: boolean) => winget.upgradeAll(silent, logger(m('güncelleme', 'update'))));
   register('winget:uninstall', (_event, pkg: Package, silent: boolean) => winget.uninstall(pkg, silent, logger(m('kaldırma', 'uninstall'))));
   register('winget:download', async (_event, ident: string): Promise<DownloadResult> => winget.download(ident, logger(m('indirme', 'download'))));
+  register('winget:pin-list', () => winget.listPins(logger('winget')));
+  register('winget:pin-add', (_event, ident: string) => winget.addPin(ident, logger('winget')));
+  register('winget:pin-remove', (_event, ident: string) => winget.removePin(ident, logger('winget')));
   register('package-manager:status', () => installersService.managerStatus());
   register('network:speed', () => networkService.networkSpeed());
   register('install:queue', async (
@@ -746,6 +754,17 @@ export function registerIpc(): void {
     });
     if (result.canceled) return [];
     for (const folder of result.filePaths) sessionFolders.add(canonical(folder));
+    return result.filePaths;
+  });
+
+  register('package:pick-list', async () => {
+    const result = await dialog.showOpenDialog({
+      title: m('Paket listesi JSON dosyasını seçin', 'Select a package list JSON file'),
+      properties: ['openFile'],
+      filters: [{ name: m('JSON listesi', 'JSON list'), extensions: ['json'] }],
+    });
+    if (result.canceled) return [];
+    for (const file of result.filePaths) packagesService.registerExternalList(file);
     return result.filePaths;
   });
 

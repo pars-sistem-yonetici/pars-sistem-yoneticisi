@@ -107,6 +107,9 @@ async function ipcCheck(): Promise<void> {
   await mustReject('update:download yazma reddi', 'update:download', { available: true });
   await mustReject('update:install yazma reddi', 'update:install', '/tmp/ornek.exe');
   await mustReject('schedule:save yazma reddi', 'schedule:save', []);
+  await mustReject('winget:pin-add yazma reddi', 'winget:pin-add', 'Microsoft.Edge');
+  await mustReject('winget:pin-remove yazma reddi', 'winget:pin-remove', 'Microsoft.Edge');
+  await mustReject('package:pick-list yazma reddi', 'package:pick-list');
   await mustReject('prereq:scan yazma reddi', 'prereq:scan');
 }
 

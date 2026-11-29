@@ -121,7 +121,8 @@ export const searchQuery: Validator = str({
 
 export const wingetPkg: Validator = shape({
   name: { validate: str({ max: 512, pattern: /^[^\s-/][^\r\n]*$/ }) },
-  ident: { validate: str({ max: 128 }) },
+  // Boş kimlik, winget servisinin --name --exact ile hedeflemesini sağlar (kayıt defterinden gelen kurulu uygulamalar).
+  ident: { validate: str({ allowEmpty: true, max: 128 }) },
   version: { validate: str({ allowEmpty: true, max: 128 }) },
   available: { validate: str({ allowEmpty: true, max: 128 }) },
   source: { validate: str({ allowEmpty: true, max: 128 }) },
@@ -151,7 +152,7 @@ export const regIssue: Validator = shape({
 
 export const scheduleTask: Validator = shape({
   id: { validate: str({ max: 128 }) },
-  kind: { validate: oneOf(['weekly-full', 'daily-light', 'monthly-deep', 'custom'] as const) },
+  kind: { validate: oneOf(['weekly-full', 'daily-light', 'monthly-deep', 'custom', 'update-check', 'package-backup'] as const) },
   name: { validate: str({ max: 256 }) },
   enabled: { validate: bool },
   time: { validate: str({ pattern: /^([01]\d|2[0-3]):[0-5]\d$/, max: 5 }) },
@@ -235,6 +236,8 @@ export const settingsPatch: Validator = shape({
   closeBehavior: { validate: oneOf(['ask', 'tray', 'quit'] as const), optional: true },
   updateSource: { validate: str({ allowEmpty: true, max: 2048 }), optional: true },
   updateCheckOnStartup: { validate: bool, optional: true },
+  backupRetention: { validate: num, optional: true },
+  restorePointBeforeChanges: { validate: bool, optional: true },
   excludedFolders: { validate: arr(str({ max: 4096 }), 500), optional: true },
   excludedExtensions: { validate: arr(str({ min: 1, max: 32 }), 500), optional: true },
 }, true);
