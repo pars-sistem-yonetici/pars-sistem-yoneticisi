@@ -824,28 +824,15 @@ export default function App() {
     void api.scheduleList().then(setSchedules).catch(() => undefined);
   }, []);
 
-  const [systemDark, setSystemDark] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches,
-  );
-
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const update = () => setSystemDark(media.matches);
-    media.addEventListener?.('change', update);
-    return () => media.removeEventListener?.('change', update);
-  }, []);
-
-  const currentTheme: Theme = settings?.theme ?? 'default';
-  const appliedTheme: 'default' | 'windows11' | 'fluent' = currentTheme === 'auto'
-    ? (systemDark ? 'default' : 'windows11')
-    : currentTheme;
+  const currentTheme: Theme = settings?.theme ?? 'windows11';
+  const appliedTheme: Theme = currentTheme;
 
   useEffect(() => {
     document.documentElement.dataset.theme = appliedTheme;
   }, [appliedTheme]);
 
   function applyTheme(value: Theme) {
-    document.documentElement.dataset.theme = value === 'auto' ? (systemDark ? 'default' : 'windows11') : value;
+    document.documentElement.dataset.theme = value;
     setSettings((prev) => prev ? { ...prev, theme: value } : prev);
     setThemeMenuOpen(false);
     void api.setSettings({ theme: value }).catch((error: Error) => notify('error', error.message));
@@ -894,6 +881,15 @@ export default function App() {
       setDrives(list);
       setRecycleDrives(new Set(list));
     }).catch(() => undefined);
+  }, []);
+
+  // Sabit temizleme kategorileri sayfa açılmadan yüklenir; Tara yalnızca boyutları günceller.
+  useEffect(() => {
+    let active = true;
+    void api.diskTargets().then((items) => {
+      if (active) setDiskTargets(items);
+    }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -1043,7 +1039,7 @@ export default function App() {
     const content = format === 'json'
       ? JSON.stringify({
         generatedAt: new Date().toISOString(),
-        version: '2.0.0',
+        version: '2.0.1',
         engines: malwareEngines.map(engineLabel),
         scanned: malwareResult?.scanned ?? {},
         totalFindings: malwareResult?.findings.length ?? 0,
@@ -2121,19 +2117,10 @@ export default function App() {
               aria-haspopup="menu"
               onClick={() => setThemeMenuOpen((open) => !open)}
             >
-              <Glyph name={currentTheme === 'auto' ? 'SunMoon' : currentTheme === 'windows11' ? 'Sun' : currentTheme === 'fluent' ? 'Sparkles' : 'Moon'} size={15} />
+              <Glyph name={currentTheme === 'fluent' ? 'Sparkles' : 'Sun'} size={15} />
             </button>
             {themeMenuOpen && (
               <div className="theme-menu" role="menu">
-                <button
-                  role="menuitemradio"
-                  aria-checked={currentTheme === 'default'}
-                  className={currentTheme === 'default' ? 'active' : ''}
-                  onClick={() => applyTheme('default')}
-                >
-                  <span className="theme-icon" aria-hidden="true"><Glyph name="Moon" size={14} /></span>
-                  {t('Koyu Mod')}
-                </button>
                 <button
                   role="menuitemradio"
                   aria-checked={currentTheme === 'windows11'}
@@ -2151,15 +2138,6 @@ export default function App() {
                 >
                   <span className="theme-icon" aria-hidden="true"><Glyph name="Sparkles" size={14} /></span>
                   {t('Fluent Amber')}
-                </button>
-                <button
-                  role="menuitemradio"
-                  aria-checked={currentTheme === 'auto'}
-                  className={currentTheme === 'auto' ? 'active' : ''}
-                  onClick={() => applyTheme('auto')}
-                >
-                  <span className="theme-icon" aria-hidden="true"><Glyph name="SunMoon" size={14} /></span>
-                  {t('Sistem')}
                 </button>
               </div>
             )}
@@ -2308,7 +2286,7 @@ export default function App() {
           </div>
           <div className="sidebar-foot">
             <span className="dot" style={{ background: 'var(--accent)' }} />
-            {t('Sistem Bakım Merkezi · v2.0.0')}
+            {t('Sistem Bakım Merkezi · v2.0.1')}
           </div>
         </div>
       </aside>
@@ -2945,7 +2923,7 @@ export default function App() {
               <div className="toolbar">
                 <div>
                   <h2><UiIcon label="Disk temizleme" />{t('Disk temizleme')}</h2>
-                  <p className="muted">{t('Kategorileri tarayıp seçtiklerinizi temizleyin. Kilitli dosyalar atlanır; klasörlerin kendisi silinmez.')}</p>
+                  <p className="muted">{t('Kategoriler sabittir; Tara yalnızca boyutları günceller. Seçtiklerinizi temizleyin; kilitli dosyalar atlanır ve klasörlerin kendisi silinmez.')}</p>
                 </div>
                 <div className="toolbar-actions">
                   <button className="btn" onClick={() => void run(t('Disk taranıyor'), async () => { setDiskTargets(await api.diskScan()); })}><UiIcon label="Tara" />{t('Tara')}</button>
@@ -3751,10 +3729,8 @@ export default function App() {
                     value={settings.theme}
                     onChange={(event) => applyTheme(event.target.value as Theme)}
                   >
-                    <option value="default">{t('Koyu Mod')}</option>
                     <option value="windows11">{t('Açık Mod')}</option>
                     <option value="fluent">{t('Fluent Amber')}</option>
-                    <option value="auto">{t('Sistem')}</option>
                   </select>
                 </div>
                 <Toggle
