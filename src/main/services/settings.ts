@@ -10,7 +10,7 @@ const capabilities = getCapabilities(detectPlatform(process.platform));
 
 const DEFAULTS: Settings = {
   language: 'tr',
-  theme: 'default',
+  theme: 'windows11',
   wingetVersion: '',
   wingetAvailable: false,
   autoUpdateScan: true,
@@ -51,9 +51,9 @@ export function getSettings(): Settings {
     cache.closeBehavior = ['ask', 'tray', 'quit'].includes(String(parsed.closeBehavior))
       ? parsed.closeBehavior as Settings['closeBehavior']
       : 'ask';
-    cache.theme = ['default', 'windows11', 'fluent', 'auto'].includes(String(parsed.theme))
+    cache.theme = ['windows11', 'fluent'].includes(String(parsed.theme))
       ? parsed.theme as Settings['theme']
-      : 'default';
+      : 'windows11';
     cache.updateCheckOnStartup = parsed.updateCheckOnStartup !== false;
     cache.backupRetention = normalizeRetention(parsed.backupRetention);
     cache.restorePointBeforeChanges = parsed.restorePointBeforeChanges !== false;
@@ -79,9 +79,9 @@ export function setSettings(patch: Partial<Settings>): Settings {
       : 'ask';
   }
   if (patch.theme !== undefined) {
-    cache.theme = ['default', 'windows11', 'fluent', 'auto'].includes(String(patch.theme))
+    cache.theme = ['windows11', 'fluent'].includes(String(patch.theme))
       ? patch.theme as Settings['theme']
-      : 'default';
+      : 'windows11';
   }
   if (patch.updateCheckOnStartup !== undefined) cache.updateCheckOnStartup = patch.updateCheckOnStartup !== false;
   if (patch.backupRetention !== undefined) cache.backupRetention = normalizeRetention(patch.backupRetention);
