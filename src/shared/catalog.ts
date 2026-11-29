@@ -13,6 +13,16 @@ export interface RecommendedSoftware {
   source?: PackageSource;
 }
 
+/** Kütüphanede tek tıkla seçilebilen ön tanımlı uygulama grupları. */
+export interface SoftwareKit {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  /** recKey(...) biçiminde katalog anahtarları. */
+  keys: string[];
+}
+
 /** Simple Icons vektör logosu (sürüm sabitlenmiştir; kartlarda keskin görünür). */
 const brandIcon = (slug: string): string => `https://cdn.jsdelivr.net/npm/simple-icons@16.38.1/icons/${slug}.svg`;
 
@@ -312,6 +322,112 @@ export const CATEGORIES = [
 /** Aynı kimlik farklı kaynaklarda bulunabileceği için seçim anahtarı kaynağı da içerir. */
 export function recKey(item: RecommendedSoftware): string {
   return `${item.source || 'winget'}:${item.ident}`;
+}
+
+/** Yalnızca katalogda doğrulanmış kimliklerden oluşan hazır kitler. */
+export const KITS: SoftwareKit[] = [
+  {
+    id: 'oyun',
+    name: 'Oyun Kiti',
+    description: 'Oyun platformları, DirectX ve C++ çalışma zamanları',
+    icon: 'Gamepad2',
+    keys: [
+      'winget:Valve.Steam',
+      'winget:EpicGames.EpicGamesLauncher',
+      'winget:GOG.Galaxy',
+      'winget:Microsoft.DirectX',
+      'winget:Microsoft.VCRedist.2015+.x64',
+      'winget:Microsoft.VCRedist.2015+.x86',
+      'winget:Discord.Discord',
+      'winget:Logitech.GHUB',
+    ],
+  },
+  {
+    id: 'ofis',
+    name: 'Ofis Kiti',
+    description: 'Ofis, PDF, e-kitap, not ve görev araçları',
+    icon: 'Library',
+    keys: [
+      'winget:TheDocumentFoundation.LibreOffice',
+      'winget:SumatraPDF.SumatraPDF',
+      'winget:calibre.calibre',
+      'winget:Anki.Anki',
+      'winget:DigitalScholar.Zotero',
+      'winget:Doist.Todoist',
+      'winget:Freeplane.Freeplane',
+      'winget:Greenshot.Greenshot',
+    ],
+  },
+  {
+    id: 'guvenlik',
+    name: 'Güvenlik Kiti',
+    description: 'Kötü amaçlı yazılım, şifre, şifreleme ve VPN araçları',
+    icon: 'ShieldCheck',
+    keys: [
+      'winget:Malwarebytes.Malwarebytes',
+      'winget:KeePassXCTeam.KeePassXC',
+      'winget:IDRIX.VeraCrypt',
+      'winget:GnuPG.GnuPG',
+      'winget:AdGuard.AdGuard',
+      'winget:OpenVPNTechnologies.OpenVPNConnect',
+    ],
+  },
+  {
+    id: 'gelistirme',
+    name: 'Geliştirme Kiti',
+    description: 'Git, kod editörü, çalışma zamanları ve veritabanı aracı',
+    icon: 'Code2',
+    keys: [
+      'winget:Git.Git',
+      'winget:Microsoft.VisualStudioCode',
+      'winget:OpenJS.NodeJS.LTS',
+      'winget:Python.Python.3.13',
+      'winget:Docker.DockerDesktop',
+      'winget:Postman.Postman',
+      'winget:Microsoft.OpenJDK.21',
+      'winget:DBeaver.DBeaver.Community',
+    ],
+  },
+  {
+    id: 'medya',
+    name: 'Medya Kiti',
+    description: 'Oynatıcı, ses/video düzenleme ve görsel araçlar',
+    icon: 'Clapperboard',
+    keys: [
+      'winget:VideoLAN.VLC',
+      'winget:XBMCFoundation.Kodi',
+      'winget:Audacity.Audacity',
+      'winget:Gyan.FFmpeg',
+      'winget:HandBrake.HandBrake',
+      'winget:OBSProject.OBSStudio',
+      'winget:GIMP.GIMP',
+      'winget:BlenderFoundation.Blender',
+    ],
+  },
+  {
+    id: 'sistem',
+    name: 'Sistem Kiti',
+    description: 'Arşivleme, terminal, dosya arama ve donanım tanılama',
+    icon: 'Wrench',
+    keys: [
+      'winget:7zip.7zip',
+      'winget:Microsoft.WindowsTerminal',
+      'winget:Microsoft.PowerToys',
+      'winget:voidtools.Everything',
+      'winget:CrystalDewWorld.CrystalDiskInfo',
+      'winget:CPUID.HWMonitor',
+      'winget:CPUID.CPU-Z',
+      'winget:Microsoft.Sysinternals.ProcessExplorer',
+    ],
+  },
+];
+
+/** Kit anahtarlarını katalog öğelerine çevirir; katalogdan silinenler atlanır. */
+export function kitItems(kit: SoftwareKit): RecommendedSoftware[] {
+  const byKey = new Map(CATALOG.map((item) => [recKey(item), item]));
+  return kit.keys
+    .map((key) => byKey.get(key))
+    .filter((item): item is RecommendedSoftware => Boolean(item));
 }
 
 /**

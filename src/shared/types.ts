@@ -504,6 +504,8 @@ export interface AppUpdateInfo {
   source: string;
   portable: boolean;
   message: string;
+  /** Kontrol sırasında manifest/kaynak hatası oluştuysa true. */
+  error: boolean;
 }
 
 export interface UpdateProgress {
