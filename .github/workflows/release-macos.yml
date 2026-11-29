@@ -1,7 +1,8 @@
 name: Sürüm yayınla (macOS)
 
 # 1.5–1.9 aralığı için macOS derlemesi. Windows workflow'undan bağımsızdır:
-# Windows exe/site işlerini tetiklemez, yalnızca imzasız DMG + ZIP yayınlar.
+# Windows exe/site işlerini tetiklemez; imzasız DMG + ZIP dosyalarını birleşik
+# release'e ekler ve Latest etiketini bu sürüme bağlar.
 on:
   workflow_dispatch:
     inputs:

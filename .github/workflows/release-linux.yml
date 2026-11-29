@@ -1,7 +1,7 @@
 name: Sürüm yayınla (Linux)
 
-# Birleşik 1.7.0 release'ine yalnızca Linux asset'leri ekler.
-# Release başlığını, gövdesini, diğer platform dosyalarını veya Latest durumunu değiştirmez.
+# Birleşik sürüm release'ine Linux asset'lerini ekler ve Latest etiketini bu sürüme bağlar.
+# Windows/macOS dosyalarına dokunmaz; onlar aynı etikete kendi workflow'leriyle eklenir.
 on:
   workflow_dispatch:
     inputs:
