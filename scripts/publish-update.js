@@ -166,16 +166,20 @@ async function main() {
 
   const json = `${JSON.stringify(manifest, null, 2)}\n`;
 
-  // Site manifesti yerel klasöre değil GitHub Releases'a işaret eder;
+  // Gömülü ve site manifestleri yerel dosyaya değil GitHub Releases'a işaret eder;
+  // böylece sürüm etiketi her iki dosyada da doğrulanabilir.
+  const releaseBase = `https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/${version}/`;
+  const releaseAssetName = fileName.replace(/ /g, '.');
+  const releaseManifest = {
+    ...manifest,
+    url: releaseBase + releaseAssetName,
+    ...(manifest.portableUrl ? { portableUrl: releaseBase + manifest.portableUrl } : {}),
+  };
+
   // docs/ ve website/ birebir aynı olacak şekilde birlikte yazılır.
   let websiteJson = '';
   if (args.website) {
-    const releaseBase = `https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/${version}/`;
-    const websiteManifest = {
-      ...manifest,
-      url: releaseBase + fileName.replace(/ /g, '.'),
-      ...(manifest.portableUrl ? { portableUrl: releaseBase + manifest.portableUrl } : {}),
-    };
+    const websiteManifest = releaseManifest;
     websiteJson = `${JSON.stringify(websiteManifest, null, 2)}\n`;
   }
 
@@ -190,7 +194,7 @@ async function main() {
   if (args.embed) {
     const embedDir = path.join(root, 'build', 'updates');
     await fsp.mkdir(embedDir, { recursive: true });
-    await fsp.writeFile(path.join(embedDir, 'latest.json'), json, 'utf8');
+    await fsp.writeFile(path.join(embedDir, 'latest.json'), `${JSON.stringify(releaseManifest, null, 2)}\n`, 'utf8');
   }
 
   if (args.website) {
