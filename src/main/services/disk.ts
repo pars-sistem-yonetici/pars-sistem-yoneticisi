@@ -116,6 +116,12 @@ export function targets(): CleanTarget[] {
       description: m('npm, NuGet ve pip önbellekleri. Paketler gerektiğinde yeniden indirilir; proje klasörleri dahil edilmez.', 'npm, NuGet and pip caches. Packages can be downloaded again if needed; project folders are not included.'),
       dirs: developerCacheDirs(local, home), files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false,
     },
+    {
+      key: 'winget_cache', name: m('winget Kurulum Önbelleği', 'winget Installer Cache'),
+      description: m('winget’in yeniden indirilebilir geçici kurulum dosyaları. Kullanımda olan dosyalar atlanır; Links ve Packages klasörlerine dokunulmaz.', 'Re-downloadable temporary winget installer files. Files in use are skipped; Links and Packages folders are untouched.'),
+      dirs: [path.join(temp, 'WinGet', 'cache'), path.join(local, 'Microsoft', 'WinGet', 'Cache')],
+      files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false,
+    },
     { key: 'dns', name: m('DNS Önbelleği', 'DNS Cache'), description: m('Çözülmüş alan adı kayıtlarını temizler (ipconfig /flushdns).', 'Clears resolved domain name records (ipconfig /flushdns).'), dirs: [], files: [], action: 'flushdns', needsAdmin: false, size: 0, count: 0, available: true },
     { key: 'recycle', name: m('Geri Dönüşüm Kutusu', 'Recycle Bin'), description: m('Silinmiş dosyaları kalıcı olarak kaldırır. GERİ ALINAMAZ!', 'Permanently removes deleted files. CANNOT BE UNDONE!'), dirs: [], files: [], action: 'recycle', needsAdmin: false, size: 0, count: 0, available: true },
   ];

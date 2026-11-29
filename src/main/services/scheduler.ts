@@ -2,10 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import * as diskService from './disk';
+import * as packagesService from './packages';
+import * as updatesService from './updates';
 import type { LogFn } from '../util';
 import { m, mf } from '../i18n-main';
 
-export type ScheduleKind = 'weekly-full' | 'daily-light' | 'monthly-deep' | 'custom';
+export type ScheduleKind = 'weekly-full' | 'daily-light' | 'monthly-deep' | 'custom' | 'update-check' | 'package-backup';
 
 export interface ScheduleTask {
   id: string;
@@ -32,13 +34,17 @@ const DEFAULTS: ScheduleTask[] = [
   { id: 'daily-light', kind: 'daily-light', name: m('Günlük hafif temizlik', 'Daily light cleanup'), enabled: false, time: '03:30' },
   { id: 'monthly-deep', kind: 'monthly-deep', name: m('Aylık derin temizlik', 'Monthly deep cleanup'), enabled: false, time: '04:00', dayOfMonth: 1 },
   { id: 'custom', kind: 'custom', name: m('Özel temizlik', 'Custom cleanup'), enabled: false, time: '04:30', intervalDays: 7 },
+  { id: 'update-check', kind: 'update-check', name: m('Güncelleme denetimi', 'Update check'), enabled: false, time: '09:00' },
+  { id: 'package-backup', kind: 'package-backup', name: m('Haftalık paket yedeği', 'Weekly package backup'), enabled: false, time: '09:30', dayOfWeek: 1 },
 ];
 
 const KEYS_BY_KIND: Record<ScheduleKind, readonly string[]> = {
   'daily-light': ['user_temp', 'internet_cache', 'dns', 'thumbnails'],
   'weekly-full': ['user_temp', 'windows_temp', 'thumbnails', 'error_reports', 'internet_cache', 'dns'],
-  'monthly-deep': ['user_temp', 'windows_temp', 'thumbnails', 'windows_update', 'error_reports', 'internet_cache', 'dns'],
+  'monthly-deep': ['user_temp', 'windows_temp', 'thumbnails', 'windows_update', 'error_reports', 'internet_cache', 'dns', 'winget_cache'],
   custom: ['user_temp', 'windows_temp', 'thumbnails', 'error_reports', 'internet_cache', 'dns'],
+  'update-check': [],
+  'package-backup': [],
 };
 
 let cache: ScheduleTask[] | null = null;
@@ -55,7 +61,8 @@ function asObject(value: unknown): Record<string, unknown> {
 }
 
 function isScheduleKind(value: unknown): value is ScheduleKind {
-  return value === 'weekly-full' || value === 'daily-light' || value === 'monthly-deep' || value === 'custom';
+  return value === 'weekly-full' || value === 'daily-light' || value === 'monthly-deep'
+    || value === 'custom' || value === 'update-check' || value === 'package-backup';
 }
 
 function clampInt(value: number, min: number, max: number): number {
@@ -99,8 +106,8 @@ function normalizeTask(raw: unknown, fallback: ScheduleTask): ScheduleTask {
     time: normalizeTime(typeof record.time === 'string' ? record.time : fallback.time, fallback.time),
   };
 
-  if (kind === 'weekly-full') {
-    task.dayOfWeek = clampInt(numberField(record, 'dayOfWeek', fallback.dayOfWeek ?? 0), 0, 6);
+  if (kind === 'weekly-full' || kind === 'package-backup') {
+    task.dayOfWeek = clampInt(numberField(record, 'dayOfWeek', fallback.dayOfWeek ?? (kind === 'package-backup' ? 1 : 0)), 0, 6);
   } else if (kind === 'monthly-deep') {
     task.dayOfMonth = clampInt(numberField(record, 'dayOfMonth', fallback.dayOfMonth ?? 1), 1, 28);
   } else if (kind === 'custom') {
@@ -135,8 +142,8 @@ function addMonthsClamped(date: Date, months: number, day: number): Date {
 function scheduledAt(task: ScheduleTask, now: Date): Date {
   const [hour, minute] = timeParts(task.time);
 
-  if (task.kind === 'weekly-full') {
-    const targetDay = clampInt(task.dayOfWeek ?? 0, 0, 6);
+  if (task.kind === 'weekly-full' || task.kind === 'package-backup') {
+    const targetDay = clampInt(task.dayOfWeek ?? (task.kind === 'package-backup' ? 1 : 0), 0, 6);
     const diff = (now.getDay() - targetDay + 7) % 7;
     return atTime(addDays(now, -diff), hour, minute);
   }
@@ -154,7 +161,7 @@ function scheduledAt(task: ScheduleTask, now: Date): Date {
 }
 
 function advance(task: ScheduleTask, date: Date): Date {
-  if (task.kind === 'weekly-full') return addDays(date, 7);
+  if (task.kind === 'weekly-full' || task.kind === 'package-backup') return addDays(date, 7);
   if (task.kind === 'monthly-deep') {
     return addMonthsClamped(date, 1, clampInt(task.dayOfMonth ?? 1, 1, 28));
   }
@@ -276,6 +283,26 @@ function markRun(task: ScheduleTask): void {
 export async function runSchedule(task: ScheduleTask, onLine?: LogFn): Promise<ScheduleRunResult> {
   onLine?.(mf('Zamanlı görev başlatıldı: {name}', 'Scheduled task started: {name}', { name: task.name }));
   try {
+    if (task.kind === 'update-check') {
+      const found = await updatesService.listAllUpdates(onLine);
+      markRun(task);
+      const message = mf(
+        '{name} tamamlandı: {count} güncelleme bulundu. Kurulum için onay gereklidir.',
+        '{name} completed: {count} update(s) found. Installation still requires approval.',
+        { name: task.name, count: found.length },
+      );
+      onLine?.(message);
+      return { taskId: task.id, ran: true, message };
+    }
+    if (task.kind === 'package-backup') {
+      const result = await packagesService.exportPackages(onLine);
+      markRun(task);
+      const message = result.ok
+        ? mf('{name} tamamlandı: {detail}', '{name} completed: {detail}', { name: task.name, detail: result.message })
+        : mf('{name} başarısız: {detail}', '{name} failed: {detail}', { name: task.name, detail: result.message });
+      onLine?.(message);
+      return { taskId: task.id, ran: result.ok, message };
+    }
     const wanted = KEYS_BY_KIND[task.kind] ?? KEYS_BY_KIND.custom;
     const available = diskService.targets();
     const items = available.filter((target) => (

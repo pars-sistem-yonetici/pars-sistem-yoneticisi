@@ -1,4 +1,4 @@
-import type { Package } from '../../shared/types';
+import type { Package, WingetPin } from '../../shared/types';
 import { LogFn, runCommand } from '../util';
 import { m, mf } from '../i18n-main';
 
@@ -206,6 +206,82 @@ export async function uninstall(pkg: Package, silent: boolean, onLine?: LogFn): 
 
 export async function updateSources(onLine?: LogFn): Promise<number> {
   const result = await run(['source', 'update', ...QUIET], onLine, 10 * 60 * 1000);
+  return result.code;
+}
+
+function pinsFromJson(text: string): WingetPin[] {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end < start) throw new Error(m('JSON yok', 'No JSON'));
+  const data = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+  const rows = (data.Pins || []) as Record<string, unknown>[];
+  return rows
+    .map((row) => ({
+      name: String(row.Name || row.PackageName || row.PackageIdentifier || ''),
+      ident: String(row.PackageIdentifier || row.Id || ''),
+      version: String(row.Version || ''),
+      pinnedVersion: String(row.PinnedVersion || row.Version || ''),
+      blocking: /block/i.test(String(row.PinType || '')),
+    }))
+    .filter((pin) => pin.ident.length > 0);
+}
+
+function pinsFromTable(text: string): WingetPin[] {
+  const lines = text.split(/\r?\n/);
+  const headerIndex = lines.findIndex((line) => /\bName\b/i.test(line) && /\bId\b/i.test(line));
+  if (headerIndex < 0) return [];
+  const header = lines[headerIndex];
+  const labels = ['name', 'id', 'version', 'pinned', 'type'];
+  const positions = new Map<string, number>();
+  for (const match of header.matchAll(/\S+/g)) positions.set(match[0].toLowerCase(), match.index ?? 0);
+  if (!positions.has('name') || !positions.has('id')) return [];
+  const starts = labels.map((label) => positions.get(label)).filter((value): value is number => value !== undefined);
+  const spans = starts.map((start, index) => ({ start, end: index + 1 < starts.length ? starts[index + 1] : undefined }));
+  const result: WingetPin[] = [];
+  for (const line of lines.slice(headerIndex + 1)) {
+    if (!line.trim() || /^[\s-]+$/.test(line)) continue;
+    const cells = spans.map(({ start, end }) => line.slice(start, end).trim());
+    while (cells.length < 5) cells.push('');
+    const [name, ident, version, pinned, type] = cells;
+    if (!ident || !ident.includes('.')) continue;
+    if (/^(no pin|the following)/i.test(ident)) continue;
+    result.push({
+      name: name || ident,
+      ident,
+      version,
+      pinnedVersion: pinned || version,
+      blocking: /block/i.test(type),
+    });
+  }
+  return result;
+}
+
+export async function listPins(onLine?: LogFn): Promise<WingetPin[]> {
+  const json = await run(['pin', 'list', '--output', 'json', ...QUIET], undefined, 5 * 60 * 1000);
+  if (json.text.trimStart().startsWith('{')) {
+    try {
+      return pinsFromJson(json.text);
+    } catch {
+      // Bozuk JSON -> tablo ayrıştırıcısına düş.
+    }
+  }
+  const result = await run(['pin', 'list', ...QUIET], onLine, 5 * 60 * 1000);
+  return pinsFromTable(result.text);
+}
+
+export async function addPin(ident: string, onLine?: LogFn): Promise<number> {
+  const result = await run(
+    ['pin', 'add', '--id', requireIdent(ident, m('Sabitleme', 'Pinning')), '--exact', '--block', '--accept-source-agreements', ...QUIET],
+    onLine,
+  );
+  return result.code;
+}
+
+export async function removePin(ident: string, onLine?: LogFn): Promise<number> {
+  const result = await run(
+    ['pin', 'remove', '--id', requireIdent(ident, m('Sabitleme kaldırma', 'Unpinning')), '--exact', ...QUIET],
+    onLine,
+  );
   return result.code;
 }
 

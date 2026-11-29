@@ -3,6 +3,7 @@ import path from 'path';
 import { app } from 'electron';
 import type { PackageBackupEntry, PackageBackupFile, PackageBackupOverview, PackageBackupResult, PackageImportResult } from '../../shared/types';
 import { LogFn, runCommand } from '../util';
+import { getSettings } from './settings';
 import { m, mf } from '../i18n-main';
 
 /** Yedeklerin uygulama veri klasöründe, exe yanında değil, tutulur. */
@@ -20,6 +21,25 @@ function stamp(): string {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+}
+
+/** Yalnızca dosya seçme dialog'undan gelen JSON listeleri geçici olarak okunabilir. */
+const externalLists = new Set<string>();
+
+function canonicalList(filePath: string): string {
+  try { return fs.realpathSync(filePath); } catch { return path.resolve(filePath); }
+}
+
+export function registerExternalList(filePath: string): void {
+  const target = canonicalList(filePath);
+  if (target.toLowerCase().endsWith('.json') && fs.existsSync(target)) externalLists.add(target);
+}
+
+function allowedList(filePath: string): boolean {
+  const target = canonicalList(filePath);
+  if (externalLists.has(target)) return true;
+  const folder = canonicalList(backupFolder());
+  return target.startsWith(`${folder}${path.sep}`) && target.toLowerCase().endsWith('.json');
 }
 
 interface WingetExport {
@@ -79,10 +99,31 @@ export function listBackups(): PackageBackupOverview {
 }
 
 export function readBackup(filePath: string): PackageBackupEntry[] {
-  const folder = path.resolve(backupFolder());
-  const target = path.resolve(filePath);
-  if (!target.startsWith(`${folder}${path.sep}`)) throw new Error(m('Yedek dosyası yalnızca uygulama yedek klasöründen okunabilir.', 'Backup files can only be read from the application backup folder.'));
-  return readExport(target);
+  if (!allowedList(filePath)) throw new Error(m('Paket listesi yalnızca uygulama yedek klasöründen veya dosya seçme penceresinden okunabilir.', 'Package lists can only be read from the application backup folder or the file picker.'));
+  return readExport(canonicalList(filePath));
+}
+
+/** Yalnızca uygulamanın yedek klasöründeki eski JSON dosyalarını azaltır; en yeni `limit` dosya kalır. */
+export function pruneBackups(limit: number): number {
+  const folder = backupFolder();
+  let removed = 0;
+  try {
+    const files = fs.readdirSync(folder)
+      .filter((name) => name.toLowerCase().endsWith('.json'))
+      .map((name) => path.join(folder, name))
+      .filter((full) => {
+        try { return fs.statSync(full).isFile(); } catch { return false; }
+      })
+      .sort((a, b) => {
+        try { return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs; } catch { return 0; }
+      });
+    for (const full of files.slice(Math.max(1, limit))) {
+      try { fs.unlinkSync(full); removed += 1; } catch { /* kilitli dosya korunur */ }
+    }
+  } catch {
+    // Klasör yoksa yapılacak bir şey yok.
+  }
+  return removed;
 }
 
 export async function exportPackages(onLine?: LogFn): Promise<PackageBackupResult> {
@@ -119,6 +160,7 @@ export async function exportPackages(onLine?: LogFn): Promise<PackageBackupResul
         message: m('winget boş bir liste döndürdü; yedek oluşturulmadı.', 'winget returned an empty list; no backup was created.'),
       };
     }
+    pruneBackups(getSettings().backupRetention);
     return {
       ok: true,
       path: target,
@@ -132,9 +174,8 @@ export async function exportPackages(onLine?: LogFn): Promise<PackageBackupResul
 }
 
 export async function importPackages(filePath: string, idents: string[], onLine?: LogFn): Promise<PackageImportResult> {
-  const folder = path.resolve(backupFolder());
-  const source = path.resolve(filePath);
-  if (!source.startsWith(`${folder}${path.sep}`)) throw new Error(m('Yedek dosyası yalnızca uygulama yedek klasöründen okunabilir.', 'Backup files can only be read from the application backup folder.'));
+  if (!allowedList(filePath)) throw new Error(m('Paket listesi yalnızca uygulama yedek klasöründen veya dosya seçme penceresinden okunabilir.', 'Package lists can only be read from the application backup folder or the file picker.'));
+  const source = canonicalList(filePath);
   const entries = readExport(source).filter((item) => idents.includes(item.id));
   if (!entries.length) throw new Error(m('Geri yüklenecek paket seçilmedi.', 'No packages were selected for reinstallation.'));
 

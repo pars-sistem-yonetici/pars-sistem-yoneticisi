@@ -23,11 +23,18 @@ const DEFAULTS: Settings = {
   closeBehavior: 'ask',
   updateSource: DEFAULT_UPDATE_SOURCE,
   updateCheckOnStartup: true,
+  backupRetention: 10,
+  restorePointBeforeChanges: true,
   excludedFolders: [],
   excludedExtensions: [],
 };
 
 let cache: Settings | null = null;
+
+function normalizeRetention(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(50, Math.max(1, Math.floor(parsed))) : 10;
+}
 
 function file(): string {
   return path.join(app.getPath('userData'), 'settings.json');
@@ -44,7 +51,12 @@ export function getSettings(): Settings {
     cache.closeBehavior = ['ask', 'tray', 'quit'].includes(String(parsed.closeBehavior))
       ? parsed.closeBehavior as Settings['closeBehavior']
       : 'ask';
+    cache.theme = ['default', 'windows11', 'fluent', 'auto'].includes(String(parsed.theme))
+      ? parsed.theme as Settings['theme']
+      : 'default';
     cache.updateCheckOnStartup = parsed.updateCheckOnStartup !== false;
+    cache.backupRetention = normalizeRetention(parsed.backupRetention);
+    cache.restorePointBeforeChanges = parsed.restorePointBeforeChanges !== false;
     cache.enterpriseSilentPrereqs = parsed.enterpriseSilentPrereqs === true;
     cache.excludedFolders = Array.isArray(parsed.excludedFolders) ? parsed.excludedFolders.filter((item) => typeof item === 'string') : [];
     cache.excludedExtensions = Array.isArray(parsed.excludedExtensions) ? parsed.excludedExtensions.filter((item) => typeof item === 'string') : [];
@@ -66,7 +78,14 @@ export function setSettings(patch: Partial<Settings>): Settings {
       ? patch.closeBehavior as Settings['closeBehavior']
       : 'ask';
   }
+  if (patch.theme !== undefined) {
+    cache.theme = ['default', 'windows11', 'fluent', 'auto'].includes(String(patch.theme))
+      ? patch.theme as Settings['theme']
+      : 'default';
+  }
   if (patch.updateCheckOnStartup !== undefined) cache.updateCheckOnStartup = patch.updateCheckOnStartup !== false;
+  if (patch.backupRetention !== undefined) cache.backupRetention = normalizeRetention(patch.backupRetention);
+  if (patch.restorePointBeforeChanges !== undefined) cache.restorePointBeforeChanges = patch.restorePointBeforeChanges !== false;
   if (patch.enterpriseSilentPrereqs !== undefined) cache.enterpriseSilentPrereqs = patch.enterpriseSilentPrereqs === true;
   if (patch.excludedFolders !== undefined) cache.excludedFolders = Array.isArray(patch.excludedFolders) ? patch.excludedFolders.filter((item) => typeof item === 'string') : [];
   if (patch.excludedExtensions !== undefined) cache.excludedExtensions = Array.isArray(patch.excludedExtensions) ? patch.excludedExtensions.filter((item) => typeof item === 'string') : [];
