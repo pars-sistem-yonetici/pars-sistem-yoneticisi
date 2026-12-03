@@ -227,19 +227,19 @@ Bildirim biçimi:
 
 ```json
 {
-  "version": "2.0.1",
+  "version": "2.0.2",
   "notes": "Yeni özellikler ve düzeltmeler",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.1.exe",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.2.exe",
   "sha512": "<exe dosyasının base64 veya hex SHA-512 özeti>",
   "size": 83631421,
-  "url": "Pars Sistem Yoneticisi Setup 2.0.1.exe"
+  "url": "Pars Sistem Yoneticisi Setup 2.0.2.exe"
 }
 ```
 
 `url` bildirim dosyasına göreli olabilir; verilmezse `fileName` kullanılır. Özeti üretmek için:
 
 ```powershell
-certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.1.exe" SHA512
+certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.2.exe" SHA512
 ```
 
 Bu adımları otomatik yapan `npm run publish` komutu da vardır. `package.json` sürümünü okur,
@@ -648,10 +648,10 @@ address or local folder in **Settings → Update source**. Notification format:
 {
   "version": "1.3.0",
   "notes": "New features and fixes",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.1.exe",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.2.exe",
   "sha512": "<base64 or hex SHA-512 checksum of the exe>",
   "size": 83632376,
-  "url": "Pars Sistem Yoneticisi Setup 2.0.1.exe"
+  "url": "Pars Sistem Yoneticisi Setup 2.0.2.exe"
 }
 ```
 
@@ -659,7 +659,7 @@ address or local folder in **Settings → Update source**. Notification format:
 checksum:
 
 ```powershell
-certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.1.exe" SHA512
+certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.2.exe" SHA512
 ```
 
 `npm run publish` automates these steps. It reads the version from `package.json`, finds the setup exe
