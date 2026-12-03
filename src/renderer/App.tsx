@@ -1039,7 +1039,7 @@ export default function App() {
     const content = format === 'json'
       ? JSON.stringify({
         generatedAt: new Date().toISOString(),
-        version: '2.0.1',
+        version: '2.0.2',
         engines: malwareEngines.map(engineLabel),
         scanned: malwareResult?.scanned ?? {},
         totalFindings: malwareResult?.findings.length ?? 0,
@@ -1445,11 +1445,6 @@ export default function App() {
       `${item.device} ${item.manufacturer} ${item.provider} ${item.version} ${item.deviceClass}`
         .toLocaleLowerCase('tr-TR').includes(query));
   }, [driverQuery, driverScan]);
-
-  const missingEssentials = useMemo(
-    () => CATALOG.filter((item) => item.essential && !installedIds.has(item.ident)),
-    [installedIds],
-  );
 
   const filteredRecommended = useMemo(() => {
     const locale = lang === 'tr' ? 'tr-TR' : 'en';
@@ -1968,12 +1963,15 @@ export default function App() {
   }
 
   async function uninstallOne(app: InstalledApp): Promise<number> {
-    const pkg: Package = { name: app.name, ident: app.ident, version: app.version, available: '', source: '' };
-    const silent = settings?.silentInstall ?? true;
-    const code = await api.wingetUninstall(pkg, silent);
-    if (code !== 0) notify('error', tf('{name} kaldırılamadı (kod {code}). Uygulama winget kataloğunda yoksa adla kaldırma denendi; yönetici izni gerekebilir.', { name: app.name, code }));
-    else notify('ok', tf('{name} kaldırıldı.', { name: app.name }));
-    return code;
+    const result = await api.uninstallApp({
+      name: app.name,
+      ident: app.ident,
+      version: app.version,
+      installLocation: app.installLocation,
+    });
+    if (result.ok) notify('ok', result.message);
+    else notify('error', result.message);
+    return result.ok ? 0 : result.code;
   }
 
   function askLeftoverScan(apps: InstalledApp[]) {
@@ -1995,7 +1993,7 @@ export default function App() {
   async function uninstallApp(app: InstalledApp) {
     setConfirm({
       title: tf('{name} kaldırılsın mı?', { name: app.name }),
-      message: tf('winget, {name} uygulamasını kimliği veya adıyla bulup kaldıracak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. İşlem sonrası kalıntı taraması sorulabilir.', { name: app.name }),
+      message: tf('{name} uygulamasının kendi kaldırıcısı çalıştırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırıcı penceresi açılabilir; işlem sonrası kalıntı taraması sorulabilir.', { name: app.name }),
       warning: t('Bu işlem geri alınamaz. Kaldırılan uygulamalar Microsoft Store veya üretici web sitesi üzerinden yeniden yüklenebilir.'),
       options: [
         { label: t('Vazgeç'), value: 'cancel' },
@@ -2286,7 +2284,7 @@ export default function App() {
           </div>
           <div className="sidebar-foot">
             <span className="dot" style={{ background: 'var(--accent)' }} />
-            {t('Sistem Bakım Merkezi · v2.0.1')}
+            {t('Sistem Bakım Merkezi · v2.0.2')}
           </div>
         </div>
       </aside>
@@ -2307,9 +2305,6 @@ export default function App() {
           <div className="top-stats">
             <span><b>{updates.length}</b> {t('güncelleme')}</span>
             <span><b>{driverScan?.updates.length ?? 0}</b> {t('sürücü güncellemesi')}</span>
-            <span title={t('Kurulu olmayan önerilen sistem bileşenleri. Uygulamanın çalışması için zorunlu değildir.')}>
-              <b>{missingEssentials.length}</b> {t('önerilen eksik')}
-            </span>
             <span><b>{regIssues.length || regStats?.broken || 0}</b> {t('kayıt sorunu')}</span>
             {updateDownloading && (
               <div className="update-download" role="status" aria-live="polite">
@@ -2376,7 +2371,7 @@ export default function App() {
               </div>
               <div className="card welcome">
                 <h2><UiIcon label="Hoş geldiniz" />{t('Hoş geldiniz')}</h2>
-                <p>{t('Bu panel winget tabanlı güncelleme, kaldırma ve kurulum; disk temizleme; bozuk kayıt defteri girdisi tarama ve güvenli temizleme işlemlerini tek arayüzde toplar. Tüm silme işlemleri onay gerektirir; kayıt defteri silmeden önce .reg yedeği alınır.')}</p>
+                <p>{t('Bu panel winget tabanlı güncelleme ve kurulum, uygulamaların kendi kaldırıcılarıyla kaldırma; disk temizleme; bozuk kayıt defteri girdisi tarama ve güvenli temizleme işlemlerini tek arayüzde toplar. Tüm silme işlemleri onay gerektirir; kayıt defteri silmeden önce .reg yedeği alınır.')}</p>
                 <div className="quick-actions">
                   <button className="btn btn-primary" onClick={() => setTab('updates')}><UiIcon label="Güncellemeleri göster" />{t('Güncellemeleri göster')}</button>
                   <button className="btn" onClick={() => setTab('disk')}><UiIcon label="Diski temizle" />{t('Diski temizle')}</button>
@@ -2508,7 +2503,7 @@ export default function App() {
                       const chosen = apps.filter((app) => selectedApps.has(appKey(app)));
                       setConfirm({
                         title: t('Uygulamaları kaldır'),
-                        message: tf('{count} uygulama winget ile kaldırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırma sonrası kalıntı taraması sorulacak.', { count: chosen.length }),
+                        message: tf('{count} uygulama kendi kaldırıcılarıyla kaldırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırıcı pencereleri açılabilir; kaldırma sonrası kalıntı taraması sorulacak.', { count: chosen.length }),
                         options: [{ label: t('İptal'), value: 'cancel' }, { label: t('Kaldır'), value: 'remove', kind: 'danger' }],
                         onChoose: (value) => {
                           if (value !== 'remove') return;
