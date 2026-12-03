@@ -5,7 +5,7 @@ import path from 'path';
 import { detectPlatform, getCapabilities } from '../shared/platform';
 import { DNS_PROVIDER_IDS, PROFILE_IDS, REG_SCAN_SCOPES, REPAIR_KINDS } from '../shared/types';
 import type {
-  CleanTarget, DownloadResult, InstallItem, LogEntry, MalwareEngine, MalwareScanProgress, Package, PackageSource, RegIssue, RegScanScope, ScheduleTask, Theme, WindowAction,
+  AppUninstallResult, CleanTarget, DownloadResult, InstallItem, InstalledAppRef, LogEntry, MalwareEngine, MalwareScanProgress, Package, PackageSource, RegIssue, RegScanScope, ScheduleTask, Theme, WindowAction,
 } from '../shared/types';
 import * as appsService from './services/apps';
 import * as brewService from './services/brew';
@@ -41,11 +41,12 @@ import * as systemService from './services/system';
 import * as systemPosixService from './services/system-posix';
 import * as posixAuditService from './services/posix-audit';
 import * as tweaksService from './services/tweaks';
+import * as uninstallService from './services/uninstall';
 import * as updaterService from './services/updater';
 import * as winget from './services/winget';
 import * as updatesService from './services/updates';
 import {
-  arr, autorunItem, bloatwareItem, bool, filePath, fileScanOptions, ident, installItem, IpcValidationError, isInside,
+  arr, autorunItem, bloatwareItem, bool, filePath, fileScanOptions, ident, installItem, installedAppRef, IpcValidationError, isInside,
   leftover, leftoverScanTarget, malwareTarget, oneOf, pathList, privacyTweak, regIssue,
   scheduleTask, searchQuery, settingsPatch, startupItem, str, updateInfo,
   Validator, wingetPkg,
@@ -349,7 +350,7 @@ const UNSUPPORTED_ON_POSIX = new Set([
   'winget:source-update', 'winget:install', 'winget:upgrade', 'winget:upgrade-all', 'winget:uninstall',
   'winget:download', 'winget:list', 'winget:updates', 'winget:pin-list', 'winget:pin-add', 'winget:pin-remove',
   'install:queue', 'update:queue',
-  'apps:installed', 'apps:leftovers', 'apps:leftovers-batch', 'leftovers:cancel', 'apps:delete-leftovers',
+  'apps:installed', 'apps:uninstall', 'apps:leftovers', 'apps:leftovers-batch', 'leftovers:cancel', 'apps:delete-leftovers',
   'bloatware:scan', 'bloatware:remove', 'disk:targets', 'disk:scan', 'disk:clean', 'disk:cleanup-log-path', 'disk:log-path',
   'registry:scan', 'registry:delete', 'registry:backup-path', 'registry:export',
   'startup:list', 'startup:timings', 'startup:set', 'firewall:scan', 'firewall:set', 'firewall:delete',
@@ -386,6 +387,7 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'install:cancel': [str({ max: 64 })],
   'update:queue': [arr(wingetPkg, 200), bool, optionalRequestId],
   'update:queue-cancel': [str({ max: 64 })],
+  'apps:uninstall': [installedAppRef],
   'apps:leftovers': [str({ max: 256 }), str({ max: 128 })],
   'apps:leftovers-batch': [arr(leftoverScanTarget, 200), optionalRequestId],
   'leftovers:cancel': [str({ max: 64 })],
@@ -585,6 +587,43 @@ export function registerIpc(): void {
       ));
     }
     return appsService.installedApps(packages);
+  });
+  register('apps:uninstall', async (_event, app: InstalledAppRef): Promise<AppUninstallResult> => {
+    const silent = settingsService.getSettings().silentInstall;
+    const scope = m('kaldırma', 'uninstall');
+    const result = await uninstallService.uninstall(app, silent, logger(scope));
+    if (result.method !== 'none') return result;
+
+    // Kayıt defterinde kaldırıcı yoksa son çare winget; olan uygulamalarda üretici kaldırıcısı kullanılır.
+    try {
+      const code = await winget.uninstall({
+        name: app.name,
+        ident: app.ident,
+        version: app.version,
+        available: '',
+        source: '',
+      }, silent, logger(scope));
+      return {
+        ok: code === 0,
+        code,
+        method: 'winget',
+        usedQuiet: false,
+        message: code === 0
+          ? mf('{name} kaldırıldı.', '{name} was removed.', { name: app.name })
+          : mf('{name} kaldırılamadı (kod {code}).', '{name} could not be removed (code {code}).', { name: app.name, code }),
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        code: -1,
+        method: 'winget',
+        usedQuiet: false,
+        message: mf('{name} kaldırılamadı: {message}', '{name} could not be removed: {message}', {
+          name: app.name,
+          message: (error as Error).message,
+        }),
+      };
+    }
   });
   register('apps:leftovers', (_event, name: string, ident: string) => leftoversService.scanLeftovers(name, ident));
   register('apps:leftovers-batch', async (

@@ -96,6 +96,7 @@ async function ipcCheck(): Promise<void> {
   await mustReject('malware:scan defender reddi', 'malware:scan', ['defender'], 'smoke-defender');
   await mustReject('updates:list winget reddi', 'updates:list', 'winget');
   await mustReject('winget:install yazma reddi', 'winget:install', 'curl', true);
+  await mustReject('apps:uninstall yazma reddi', 'apps:uninstall', { name: 'x', ident: '', version: '', installLocation: '' });
   await mustReject('registry:scan yazma reddi', 'registry:scan');
   await mustReject('files:delete yazma reddi', 'files:delete', [], [], 'permanent');
   const malwareWriteTarget = [{ id: 'x', path: '/tmp/ornek.exe', engine: 'signatures', title: 'test' }];

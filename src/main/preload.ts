@@ -36,6 +36,7 @@ const api: AppApi = {
   wingetUpgrade: (pkg, silent) => ipcRenderer.invoke('winget:upgrade', pkg, silent),
   wingetUpgradeAll: (silent) => ipcRenderer.invoke('winget:upgrade-all', silent),
   wingetUninstall: (pkg, silent) => ipcRenderer.invoke('winget:uninstall', pkg, silent),
+  uninstallApp: (app) => ipcRenderer.invoke('apps:uninstall', app),
   wingetDownload: (ident) => ipcRenderer.invoke('winget:download', ident),
   wingetPins: () => ipcRenderer.invoke('winget:pin-list'),
   wingetPinAdd: (ident) => ipcRenderer.invoke('winget:pin-add', ident),

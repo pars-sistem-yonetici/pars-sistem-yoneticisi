@@ -194,6 +194,14 @@ export const installItem: Validator = shape({
   source: { validate: oneOf(['winget', 'choco', 'npm', 'scoop', 'brew', 'apt', 'dnf', 'pacman', 'flatpak', 'snap'] as const) },
 }, true);
 
+/** Kurulu uygulama kaldırma isteği: kaldırma komutu renderer'dan değil, kayıt defterinden okunur. */
+export const installedAppRef: Validator = shape({
+  name: { validate: str({ max: 512, pattern: /^[^\r\n]+$/ }) },
+  ident: { validate: str({ allowEmpty: true, max: 128 }) },
+  version: { validate: str({ allowEmpty: true, max: 128 }) },
+  installLocation: { validate: str({ allowEmpty: true, max: 2048 }) },
+}, true);
+
 export const bloatwareItem: Validator = shape({
   id: { validate: str({ max: 512 }) },
   name: { validate: str({ max: 512 }) },
