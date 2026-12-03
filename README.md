@@ -15,18 +15,17 @@ TypeScript + Electron + React karşılığıdır; eski `YazilimYoneticisi/` klas
 
 **Dil / Language:** [🇹🇷 Türkçe](#turkce) · [🇬🇧 English](#english)
 
-## 🆕 2.0.1 birleşik sürümü
+## 🆕 2.0.2 birleşik sürümü
 
-- **Sürüm sabitleme:** Güncellemeler sekmesinden winget pin listesi görüntülenir; paketler açık onayla sabitlenir veya serbest bırakılır. Sabitlenen paketler winget güncellemelerinde atlanır.
-- **Zamanlı bakım:** Temizlik planlarına ek olarak güncelleme denetimi ve haftalık paket yedeği eklendi. Güncelleme taraması kurulum yapmaz; yedek saklama sınırı 1–50 arasında ayarlanabilir.
-- **Özel paket listesi:** Yazılım Yedeği sekmesinde bir JSON listesi dosya seçme penceresinden okunabilir; yalnızca işaretlenen kimlikler `winget import` ile kurulur.
-- **Geri yükleme noktası:** Kaldırma, güncelleme ve sürücü kurulumundan önce varsayılan olarak Sistem Koruması noktası alınır; oluşturulamazsa işlem durur.
-- **winget önbelleği ve kaldırma düzeltmesi:** Yeniden indirilebilir winget önbelleği Disk Temizleme’ye eklendi. Kimliği boş kayıt defteri uygulamaları artık `--name --exact` ile kaldırılabilir; hata mesajları netleşti.
-- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek ve salt-okunur POSIX çekirdeği değişmedi; yeni yazma kanalları macOS/Linux’ta reddedilir.
+- **Uygulama Kütüphanesi genişletildi:** Patch My PC’nin yayımladığı liste esas alınarak 48 yeni uygulama eklendi; katalog 249’dan 297 kayda çıktı. Yeni winget kimliklerinin tamamı paket kaynağında doğrulandı.
+- **Üretici kaldırıcıları:** Kaldırma komutu renderer’dan alınmaz; ana süreç `UninstallString` ve `QuietUninstallString` değerlerini kayıt defterinden yeniden okur. Sessiz kaldırma açıksa sessiz komut tercih edilir, üretici kaldırıcısı yoksa winget yedek yol kullanılır.
+- **Arayüz temizliği:** Üst çubuktaki “önerilen eksik” sayacı kaldırıldı; katalog arama, kategori/kaynak filtreleri ve seçimli kurulum akışı korunur.
+- **Doğrulama:** TypeScript/Vite derlemesi, 297 kayıt için kurulum doğrulayıcısı, kaldırma servis/IPC smoke testleri ve POSIX yazma reddi kontrolleri uygulanır.
+- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek ve salt-okunur POSIX çekirdeği değişmedi; yazma kanalları macOS/Linux’ta reddedilir.
 
 ## 🆕 1.8.0 birleşik sürümü
 
-- **Tek release, üç platform:** Windows kurulum/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip` ve Linux `x64` AppImage + `.deb` aynı [1.8.0 release’inde](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.8.0) toplanır. Güncel release 2.0.1 olduğundan 1.8.0 geçmiş sürüm olarak korunur.
+- **Tek release, üç platform:** Windows kurulum/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip` ve Linux `x64` AppImage + `.deb` aynı [1.8.0 release’inde](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.8.0) toplanır. Güncel release 2.0.2 olduğundan 1.8.0 geçmiş sürüm olarak korunur.
 - **POSIX Denetimi:** macOS/Linux denetimleri için salt-okunur bir denetim paneli eklendi. Başlangıç öğeleri, hizmetler, ağ bağlantıları, tarayıcı süreçleri, gizlilik ayarları, imza/ClamAV kontrolleri, temizlik adayları ve çöp kutusu metadata’sı tek panelde raporlanır; ayar değiştirilmez, dosya silinmez, süreç kapatılmaz.
 - **Tema sadeleştirmesi:** **Açık Mod** ve **Fluent Amber** temaları kalır; Koyu Mod ve Sistem (otomatik) seçenekleri kaldırıldı. Eski `default` / `auto` ayarları Açık Mod’a normalize edilir; **Ayarlar → Tema** üzerinden geçiş yapılabilir.
 - **Kapsam sınırı:** macOS ve Linux’ta yazma işlemleri, self-update, bulut/daemon modu, telemetri ve uzak komut kapalıdır. Windows’ta yönetici onayı, açık kullanıcı onayı ve zorunlu yedek modeli değişmedi.
@@ -391,18 +390,17 @@ for Windows, macOS and Linux. On Windows it includes winget-based write features
 a read-only core. It is the TypeScript + Electron + React counterpart of the original Python
 application; the legacy `YazilimYoneticisi/` folder is left untouched.
 
-## 🆕 2.0.1 unified release
+## 🆕 2.0.2 unified release
 
-- **Version pinning:** The Updates tab lists winget pins; packages can be pinned or unpinned only after explicit confirmation. Pinned packages are skipped by winget updates.
-- **Scheduled maintenance:** Update checks and a weekly package backup join the cleanup plans. Scheduled checks never install updates; backup retention is configurable from 1 to 50 files.
-- **Custom package lists:** A JSON list can be opened through the file picker on the Software Backup tab; only selected IDs are imported with `winget import`.
-- **Restore point:** A System Protection point is attempted before removals, updates and driver installations; the operation stops if it cannot be created.
-- **winget cache and uninstall fix:** Re-downloadable winget cache files are available in Disk Cleanup. Apps with an empty ID from the registry are now removed with `--name --exact`, with clearer errors.
-- **Security model unchanged:** Admin approval, explicit user consent, mandatory backups and the read-only POSIX core remain; the new write channels are denied on macOS and Linux.
+- **Expanded Application Library:** 48 applications were added using Patch My PC’s published list as a reference, growing the catalog from 249 to 297 entries. Every new winget ID was verified against the package source.
+- **Manufacturer uninstallers:** Uninstall commands are no longer accepted from the renderer. The main process re-reads `UninstallString` and `QuietUninstallString` from the registry, prefers the quiet command when silent removal is enabled, and uses winget only when no manufacturer uninstaller exists.
+- **UI cleanup:** The “missing recommended” counter was removed from the top bar; catalog search, category/source filters and selective installation remain unchanged.
+- **Verification:** TypeScript/Vite builds, install validation for all 297 entries, uninstall service/IPC smoke tests and POSIX write-denial checks are applied.
+- **Security model unchanged:** Admin approval, explicit user consent, mandatory backups and the read-only POSIX core remain; write channels are denied on macOS and Linux.
 
 ## 🆕 1.7.0 unified release
 
-- **One release, three platforms:** Windows installer/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip`, and Linux `x64` AppImage + `.deb` were collected in the [1.7.0 release](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.7.0). The latest unified release is 2.0.1; older releases remain in history.
+- **One release, three platforms:** Windows installer/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip`, and Linux `x64` AppImage + `.deb` were collected in the [1.7.0 release](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.7.0). The latest unified release is 2.0.2; older releases remain in history.
 - **Internal versions:** Windows files are built from `1.7.0`, macOS from `1.5.0` and Linux from `1.6.0` sources; `1.7.0` is the unified distribution label.
 - **Linux scope:** apt, dnf, pacman, flatpak and snap are used read-only for search/listing; write actions and self-update are disabled.
 - **Verification:** `SHA256SUMS-1.7.0.txt` (Windows + macOS), `SHA256SUMS-Linux.txt` (Linux) and `INDIRME_LINKLERI.md` list every package.
