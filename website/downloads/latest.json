@@ -1,13 +1,13 @@
 {
-  "version": "2.0.1",
-  "notes": "Disk Temizleme’de kategoriler artık sabit ve sayfa açılır açılmaz görünür; Koyu Mod ve Sistem teması seçenekleri kaldırıldı. 2.0.0’daki sürüm sabitleme, zamanlı bakım, özel paket listesi, winget önbelleği ve geri yükleme noktası özellikleri",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.1.exe",
-  "sha512": "27bd011ba0a6e93face327336b28cc07970d9a862deb986c7c890618cac7f284e170ee0a2e7fbe863421f5d78d15400e46cdea977217adbac2f94cde7fdc2e9c",
-  "sha256": "2109c92d3a6c142fda23bd7755deaeedb82abb83a581a14990e120aa7d7cbd99",
-  "size": 85511473,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.1/Pars.Sistem.Yoneticisi.Setup.2.0.1.exe",
+  "version": "2.0.2",
+  "notes": "Uygulama Kütüphanesi Patch My PC’nin yayımladığı uygulama listesi esas alınarak 249’dan 297 kayda genişletildi. Kaldırma akışı artık komutu arayüzden almak yerine üreticinin kayıt defterindeki kaldırıcısını ana süreçte yeniden okuyup çalışt",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.2.exe",
+  "sha512": "3e0ef5011f39f8d02700ddf41461e3269d8ac4035a387f04c07ee73057d1552474d8c9422ac1ca69b7517905ed698760069d8e2df63cb19eb71ddd9db4f135bc",
+  "sha256": "853e7e5b21f4a5b543798f794cbdc328e76ca642e7aa3bf9399c66883a238553",
+  "size": 85519013,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.2/Pars.Sistem.Yoneticisi.Setup.2.0.2.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "19188cf3b46988a7d8124353386c3b25c7b2153a46e0e6a5d84095f9f7192ec9",
-  "portableSize": 85297348,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.1/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "7a4eb5feab88e2a3dc41adff387821cf4dec21df2db6c7614bbe5cfde3e5071e",
+  "portableSize": 85304893,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.2/ParsSistemYoneticisi-Portable.exe"
 }
