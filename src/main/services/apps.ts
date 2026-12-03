@@ -64,6 +64,7 @@ function Add-Apps($hive, $viewName) {
         installLocation = (Clean ([string]$sub.GetValue('InstallLocation')))
         displayIcon = (Clean ([string]$sub.GetValue('DisplayIcon')))
         uninstallString = (Clean ([string]$sub.GetValue('UninstallString')))
+        quietUninstallString = (Clean ([string]$sub.GetValue('QuietUninstallString')))
         icon = $iconB64
         size = ([int64]$sub.GetValue('EstimatedSize')) * 1024
       })
