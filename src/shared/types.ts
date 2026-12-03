@@ -83,7 +83,25 @@ export interface InstalledApp {
   installLocation: string;
   displayIcon: string;
   uninstallString: string;
+  quietUninstallString: string;
   icon?: string;
+}
+
+/** Renderer'dan ana sürece kaldırma isteği; komut ana süreçte kayıt defterinden yeniden okunur. */
+export interface InstalledAppRef {
+  name: string;
+  ident: string;
+  version: string;
+  installLocation: string;
+}
+
+export interface AppUninstallResult {
+  ok: boolean;
+  code: number;
+  message: string;
+  method: 'uninstaller' | 'winget' | 'none';
+  /** true ise üreticinin QuietUninstallString değeri kullanıldı. */
+  usedQuiet: boolean;
 }
 
 export interface SystemSnapshot {
@@ -891,6 +909,7 @@ export interface AppApi {
   updateQueueCancel: (requestId: string) => void;
   wingetUpgradeAll: (silent: boolean) => Promise<number>;
   wingetUninstall: (pkg: Package, silent: boolean) => Promise<number>;
+  uninstallApp: (app: InstalledAppRef) => Promise<AppUninstallResult>;
   wingetDownload: (ident: string) => Promise<DownloadResult>;
   wingetPins: () => Promise<WingetPin[]>;
   wingetPinAdd: (ident: string) => Promise<number>;

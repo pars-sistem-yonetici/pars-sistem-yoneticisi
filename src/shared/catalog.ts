@@ -78,6 +78,19 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'HWiNFO', ident: 'REALiX.HWiNFO', category: 'Sistem & Çalışma Zamanı', description: 'Donanım tanılama ve izleme', homepage: 'https://www.hwinfo.com' },
   { name: 'Autoruns', ident: 'Microsoft.Sysinternals.Autoruns', category: 'Sistem & Çalışma Zamanı', description: 'Otomatik başlangıç girdileri', homepage: 'https://learn.microsoft.com' },
   { name: 'Process Monitor', ident: 'Microsoft.Sysinternals.ProcessMonitor', category: 'Sistem & Çalışma Zamanı', description: 'Süreç, dosya ve kayıt izleme', homepage: 'https://learn.microsoft.com' },
+  { name: 'BleachBit', ident: 'BleachBit.BleachBit', category: 'Sistem & Çalışma Zamanı', description: 'Geçici dosya ve gizlilik temizleme', homepage: 'https://www.bleachbit.org' },
+  { name: 'PeaZip', ident: 'Giorgiotani.Peazip', category: 'Sistem & Çalışma Zamanı', description: 'Açık kaynak arşiv yöneticisi', homepage: 'https://www.peazip.org' },
+  { name: 'BCUninstaller', ident: 'Klocman.BulkCrapUninstaller', category: 'Sistem & Çalışma Zamanı', description: 'Toplu uygulama kaldırma aracı', homepage: 'https://github.com/Klocman/Bulk-Crap-Uninstaller' },
+  { name: 'Geek Uninstaller', ident: 'GeekUninstaller.GeekUninstaller', category: 'Sistem & Çalışma Zamanı', description: 'Kalıntıları temizleyen kaldırıcı', homepage: 'https://www.geekuninstaller.com' },
+  { name: 'Revo Uninstaller', ident: 'RevoUninstaller.RevoUninstaller', category: 'Sistem & Çalışma Zamanı', description: 'Gelişmiş uygulama kaldırma', homepage: 'https://www.revouninstaller.com' },
+  { name: 'f.lux', ident: 'flux.flux', category: 'Sistem & Çalışma Zamanı', description: 'Ekran renk sıcaklığı ayarı', icon: brandIcon('flux'), homepage: 'https://justgetflux.com' },
+  { name: 'Auto Dark Mode', ident: 'ArminOsaj.AutoDarkMode', category: 'Sistem & Çalışma Zamanı', description: 'Otomatik açık/koyu tema geçişi', homepage: 'https://github.com/Armin1703/AutoDarkMode' },
+  { name: 'FanControl', ident: 'Rem0o.FanControl', category: 'Sistem & Çalışma Zamanı', description: 'Fan hızı ve sıcaklık kontrolü', homepage: 'https://github.com/Rem0o/FanControl.Releases' },
+  { name: 'AutoIt', ident: 'AutoIt.AutoIt', category: 'Sistem & Çalışma Zamanı', description: 'Windows otomasyon betik dili', icon: brandIcon('autoit'), homepage: 'https://www.autoitscript.com' },
+  { name: 'Eraser', ident: 'Eraser.Eraser', category: 'Sistem & Çalışma Zamanı', description: 'Dosyaları güvenle silme', icon: brandIcon('eraser'), homepage: 'https://eraser.heidi.ie' },
+  { name: 'FreeCommander XE', ident: 'MarekJasinski.FreeCommanderXE', category: 'Sistem & Çalışma Zamanı', description: 'Çift panelli dosya yöneticisi', homepage: 'https://www.freecommander.com' },
+  { name: 'Double Commander', ident: 'alexx2000.DoubleCommander', category: 'Sistem & Çalışma Zamanı', description: 'Çift panelli açık kaynak dosya yöneticisi', homepage: 'https://doublecmd.sourceforge.io' },
+  { name: 'balenaEtcher', ident: 'Balena.Etcher', category: 'Sistem & Çalışma Zamanı', description: 'USB disk görüntüsü yazma', homepage: 'https://etcher.balena.io' },
 
   // Güvenlik
   { name: 'Malwarebytes', ident: 'Malwarebytes.Malwarebytes', category: 'Güvenlik', description: 'Kötü amaçlı yazılım tarayıcısı', icon: brandIcon('malwarebytes'), homepage: 'https://www.malwarebytes.com' },
@@ -100,6 +113,12 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'Nmap', ident: 'Insecure.Nmap', category: 'Güvenlik', description: 'Ağ keşfi ve port taraması', homepage: 'https://nmap.org' },
   { name: 'Gpg4win', ident: 'GnuPG.Gpg4win', category: 'Güvenlik', description: 'Windows için GnuPG şifreleme', homepage: 'https://www.gpg4win.org' },
   { name: 'ESET NOD32 Antivirus', ident: 'ESET.Nod32', category: 'Güvenlik', description: 'Antivirüs koruması', homepage: 'https://www.eset.com' },
+  { name: 'AdwCleaner', ident: 'Malwarebytes.AdwCleaner', category: 'Güvenlik', description: 'Reklam yazılımı ve tarayıcı temizleme', homepage: 'https://www.malwarebytes.com/adwcleaner' },
+  { name: 'Emsisoft Emergency Kit', ident: 'Emsisoft.EmergencyKit', category: 'Güvenlik', description: 'Acil kötü amaçlı yazılım taraması', homepage: 'https://www.emsisoft.com/emergency-kit' },
+  { name: 'GlassWire', ident: 'GlassWire.GlassWire', category: 'Güvenlik', description: 'Ağ trafiği izleme ve güvenlik duvarı', homepage: 'https://www.glasswire.com' },
+  { name: 'Cryptomator', ident: 'Cryptomator.Cryptomator', category: 'Güvenlik', description: 'Bulut dosyalarını şifreleme', icon: brandIcon('cryptomator'), homepage: 'https://cryptomator.org' },
+  { name: 'Enpass', ident: 'Sinew.Enpass', category: 'Güvenlik', description: 'Çevrimdışı şifre kasası', icon: brandIcon('enpass'), homepage: 'https://www.enpass.io' },
+  { name: 'Fort Firewall', ident: 'NodirTemirkhodjaev.FortFirewall', category: 'Güvenlik', description: 'Açık kaynak güvenlik duvarı', homepage: 'https://github.com/tnodir/fort' },
 
   // Tarayıcı
   { name: 'Google Chrome', ident: 'Google.Chrome', category: 'Tarayıcı', description: 'Web tarayıcısı', icon: brandIcon('googlechrome'), homepage: 'https://www.google.com' },
@@ -117,6 +136,7 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'Brave Beta', ident: 'Brave.Brave.Beta', category: 'Tarayıcı', description: 'Brave test sürümü', icon: brandIcon('brave'), homepage: 'https://brave.com' },
   { name: 'LibreWolf', ident: 'LibreWolf.LibreWolf', category: 'Tarayıcı', description: 'Gizlilik odaklı Firefox', icon: brandIcon('librewolf'), homepage: 'https://librewolf.net' },
   { name: 'DuckDuckGo Browser', ident: 'DuckDuckGo.DesktopBrowser', category: 'Tarayıcı', description: 'Gizlilik odaklı tarayıcı', icon: brandIcon('duckduckgo'), homepage: 'https://duckduckgo.com' },
+  { name: 'Opera GX', ident: 'Opera.OperaGX', category: 'Tarayıcı', description: 'Oyuncular için web tarayıcısı', icon: brandIcon('operagx'), homepage: 'https://www.opera.com/gx' },
 
   // İletişim
   { name: 'Telegram Desktop', ident: 'Telegram.TelegramDesktop', category: 'İletişim', description: 'Mesajlaşma', icon: brandIcon('telegram'), homepage: 'https://telegram.org' },
@@ -133,6 +153,9 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'Viber', ident: 'Rakuten.Viber', category: 'İletişim', description: 'Mesajlaşma ve sesli arama', icon: brandIcon('viber'), homepage: 'https://www.viber.com' },
   { name: 'Wire', ident: 'wire.wire', category: 'İletişim', description: 'Güvenli ekip iletişimi', icon: brandIcon('wire'), homepage: 'https://wire.com' },
   { name: 'Zulip', ident: 'Zulip.Zulip', category: 'İletişim', description: 'Konu bazlı ekip sohbeti', icon: brandIcon('zulip'), homepage: 'https://zulip.com' },
+  { name: 'TeamSpeak 3 Client', ident: 'TeamSpeakSystems.TeamSpeakClient', category: 'İletişim', description: 'Sesli sohbet istemcisi', icon: brandIcon('teamspeak'), homepage: 'https://www.teamspeak.com' },
+  { name: 'eM Client', ident: 'eMClient.eMClient', category: 'İletişim', description: 'E-posta ve takvim istemcisi', homepage: 'https://www.emclient.com' },
+  { name: 'Dialpad Meetings', ident: 'Dialpad.DialpadMeetings', category: 'İletişim', description: 'Görüntülü toplantı istemcisi', homepage: 'https://www.dialpad.com' },
 
   // Verimlilik
   { name: 'LibreOffice', ident: 'TheDocumentFoundation.LibreOffice', category: 'Verimlilik', description: 'Ücretsiz ofis paketi', icon: brandIcon('libreoffice'), homepage: 'https://www.libreoffice.org' },
@@ -159,6 +182,15 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'Greenshot', ident: 'Greenshot.Greenshot', category: 'Verimlilik', description: 'Ekran görüntüsü aracı', homepage: 'https://getgreenshot.org' },
   { name: 'draw.io', ident: 'JGraph.Draw', category: 'Verimlilik', description: 'Diyagram ve akış şeması', icon: brandIcon('diagramsdotnet'), homepage: 'https://app.diagrams.net' },
   { name: 'Miro', ident: 'Miro.Miro', category: 'Verimlilik', description: 'Çevrimiçi beyin fırtınası', icon: brandIcon('miro'), homepage: 'https://miro.com' },
+  { name: 'PDF24 Creator', ident: 'geeksoftwareGmbH.PDF24Creator', category: 'Verimlilik', description: 'PDF oluşturma ve birleştirme', homepage: 'https://www.pdf24.org' },
+  { name: 'Evernote', ident: 'Evernote.Evernote', category: 'Verimlilik', description: 'Not ve belge yönetimi', icon: brandIcon('evernote'), homepage: 'https://evernote.com' },
+  { name: 'Clockify', ident: 'Clockify.Clockify', category: 'Verimlilik', description: 'Zaman takibi ve raporlama', icon: brandIcon('clockify'), homepage: 'https://clockify.me' },
+  { name: 'CopyQ', ident: 'hluk.CopyQ', category: 'Verimlilik', description: 'Pano geçmişi ve yönetimi', homepage: 'https://github.com/hluk/CopyQ' },
+  { name: 'Ditto', ident: 'Ditto.Ditto', category: 'Verimlilik', description: 'Pano geçmişi aracı', homepage: 'https://ditto-cp.sourceforge.io' },
+  { name: 'Google Earth Pro', ident: 'Google.EarthPro', category: 'Verimlilik', description: 'Uydu harita ve coğrafi görüntüleme', icon: brandIcon('googleearth'), homepage: 'https://www.google.com/earth' },
+  { name: 'Notepad3', ident: 'Rizonesoft.Notepad3', category: 'Verimlilik', description: 'Hafif metin düzenleyici', homepage: 'https://www.rizonesoft.com' },
+  { name: 'OpenOffice', ident: 'Apache.OpenOffice', category: 'Verimlilik', description: 'Açık kaynak ofis paketi', homepage: 'https://www.openoffice.org' },
+  { name: 'Claude', ident: 'Anthropic.Claude', category: 'Verimlilik', description: 'Yapay zekâ masaüstü asistanı', icon: brandIcon('claude'), homepage: 'https://claude.ai' },
 
   // Medya & Tasarım
   { name: 'VLC media player', ident: 'VideoLAN.VLC', category: 'Medya & Tasarım', description: 'Video ve ses oynatıcı', icon: brandIcon('vlcmediaplayer'), homepage: 'https://www.videolan.org' },
@@ -194,6 +226,13 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'Kdenlive', ident: 'KDE.Kdenlive', category: 'Medya & Tasarım', description: 'Video düzenleme stüdyosu', icon: brandIcon('kdenlive'), homepage: 'https://kdenlive.org' },
   { name: 'OpenShot', ident: 'OpenShot.OpenShot', category: 'Medya & Tasarım', description: 'Açık kaynak video editörü', homepage: 'https://www.openshot.org' },
   { name: 'Deluge', ident: 'DelugeTeam.Deluge', category: 'Medya & Tasarım', description: 'Hafif torrent istemcisi', icon: brandIcon('deluge'), homepage: 'https://deluge-torrent.org' },
+  { name: '4K Video Downloader', ident: 'OpenMedia.4KVideoDownloader', category: 'Medya & Tasarım', description: 'Video ve oynatma listesi indirici', homepage: 'https://www.4kdownload.com' },
+  { name: '4K Video Downloader+', ident: 'OpenMedia.4KVideoDownloaderPlus', category: 'Medya & Tasarım', description: 'Gelişmiş video indirici', homepage: 'https://www.4kdownload.com' },
+  { name: 'Free Download Manager', ident: 'SoftDeluxe.FreeDownloadManager', category: 'Medya & Tasarım', description: 'Hızlandırılmış dosya indirici', homepage: 'https://www.freedownloadmanager.org' },
+  { name: 'Cyberduck', ident: 'Iterate.Cyberduck', category: 'Medya & Tasarım', description: 'FTP/SFTP/cloud dosya istemcisi', homepage: 'https://cyberduck.io' },
+  { name: 'darktable', ident: 'darktable.darktable', category: 'Medya & Tasarım', description: 'Fotoğraf düzenleme ve RAW işleme', homepage: 'https://www.darktable.org' },
+  { name: 'Bandicam', ident: 'BandicamCompany.Bandicam', category: 'Medya & Tasarım', description: 'Ekran ve oyun kaydı', homepage: 'https://www.bandicam.com' },
+  { name: 'Deezer', ident: 'Deezer.Deezer', category: 'Medya & Tasarım', description: 'Müzik akışı istemcisi', icon: brandIcon('deezer'), homepage: 'https://www.deezer.com' },
 
   // Geliştirme
   { name: 'Git', ident: 'Git.Git', category: 'Geliştirme', description: 'Sürüm kontrol sistemi', icon: brandIcon('git'), homepage: 'https://git-scm.com' },
@@ -235,6 +274,14 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'Eclipse Temurin JDK 21', ident: 'EclipseAdoptium.Temurin.21.JDK', category: 'Geliştirme', description: 'Açık kaynak Java 21', icon: brandIcon('eclipseadoptium'), homepage: 'https://adoptium.net' },
   { name: 'MongoDB Compass', ident: 'MongoDB.Compass.Full', category: 'Geliştirme', description: 'MongoDB veritabanı aracı', icon: brandIcon('mongodb'), homepage: 'https://www.mongodb.com/products/compass' },
   { name: 'Terraform', ident: 'Hashicorp.Terraform', category: 'Geliştirme', description: 'Altyapı kodlama aracı', icon: brandIcon('terraform'), homepage: 'https://www.terraform.io' },
+  { name: 'GitHub CLI', ident: 'GitHub.cli', category: 'Geliştirme', description: 'GitHub komut satırı aracı', icon: brandIcon('github'), homepage: 'https://cli.github.com' },
+  { name: 'Brackets', ident: 'Adobe.Brackets', category: 'Geliştirme', description: 'Web geliştirme düzenleyicisi', homepage: 'https://brackets.io' },
+  { name: 'FreeCAD', ident: 'FreeCAD.FreeCAD', category: 'Geliştirme', description: '3D CAD modelleme', icon: brandIcon('freecad'), homepage: 'https://www.freecad.org' },
+  { name: 'Python 3.14', ident: 'Python.Python.3.14', category: 'Geliştirme', description: 'Python 3.14 yorumlayıcısı', icon: brandIcon('python'), homepage: 'https://www.python.org' },
+  { name: 'Amazon Corretto 21', ident: 'Amazon.Corretto.21.JDK', category: 'Geliştirme', description: 'Amazon Java 21 çalışma zamanı', homepage: 'https://aws.amazon.com/corretto' },
+  { name: 'Node.js 24', ident: 'OpenJS.NodeJS.24', category: 'Geliştirme', description: 'Node.js 24 çalışma zamanı', icon: brandIcon('nodedotjs'), homepage: 'https://nodejs.org' },
+  { name: 'TortoiseSVN', ident: 'TortoiseSVN.TortoiseSVN', category: 'Geliştirme', description: 'Windows Explorer SVN entegrasyonu', homepage: 'https://tortoisesvn.net' },
+  { name: 'Code::Blocks', ident: 'CodeBlocks.CodeBlocks', category: 'Geliştirme', description: 'C/C++ tümleşik geliştirme ortamı', icon: brandIcon('cplusplus'), homepage: 'https://www.codeblocks.org' },
 
   // Oyun
   { name: 'Steam', ident: 'Valve.Steam', category: 'Oyun', description: 'Oyun platformu', icon: brandIcon('steam'), homepage: 'https://store.steampowered.com' },
@@ -246,6 +293,7 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'Logitech G HUB', ident: 'Logitech.GHUB', category: 'Oyun', description: 'Oyun çevre birimi yazılımı', homepage: 'https://www.logitechg.com' },
   { name: 'Minecraft Launcher', ident: 'Mojang.MinecraftLauncher', category: 'Oyun', description: 'Minecraft oyun başlatıcısı', homepage: 'https://www.minecraft.net' },
   { name: 'itch', ident: 'ItchIo.Itch', category: 'Oyun', description: 'Bağımsız oyun platformu', icon: brandIcon('itchdotio'), homepage: 'https://itch.io' },
+  { name: 'DOSBox', ident: 'DOSBox.DOSBox', category: 'Oyun', description: 'Eski DOS oyunları için öykücü', homepage: 'https://www.dosbox.com' },
 
   // Chocolatey paketleri (kimlikler choco community repository biçimindedir).
   { name: 'Chocolatey', ident: 'chocolatey', category: 'Paket Yöneticileri', description: 'Windows paket yöneticisinin kendisi', source: 'choco', icon: brandIcon('chocolatey'), homepage: 'https://chocolatey.org' },
