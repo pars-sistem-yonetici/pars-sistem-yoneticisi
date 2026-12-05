@@ -17,6 +17,41 @@ export interface WingetPin {
 
 export type PackageSource = 'winget' | 'choco' | 'npm' | 'scoop' | 'brew' | 'apt' | 'dnf' | 'pacman' | 'flatpak' | 'snap';
 
+/** Uygulama içi güncelleme görünürlük kuralı; winget pin'inden bağımsızdır. */
+export interface IgnoredUpdateRule {
+  name: string;
+  ident: string;
+  source: string;
+  /** Boşsa paketin tüm sürümleri; doluysa yalnızca bu hedef sürüm yok sayılır. */
+  available: string;
+  ignoredAt: string;
+}
+
+/** Yeniden başlatma gerektiren başarılı paket işlemi; gerçek boot değişimine kadar saklanır. */
+export interface PendingRestart {
+  name: string;
+  ident: string;
+  source: string;
+  operation: 'install' | 'update' | 'uninstall';
+  code: number;
+  recordedAt: string;
+}
+
+/** winget show ve katalog bilgilerinden oluşan paket ayrıntısı. */
+export interface PackageDetails {
+  name: string;
+  ident: string;
+  source: string;
+  version: string;
+  available: string;
+  publisher: string;
+  description: string;
+  homepage: string;
+  downloadUrl: string;
+  installerType: string;
+  size?: number;
+}
+
 export const TAB_IDS = [
   'home', 'updates', 'apps', 'packages', 'bloatware', 'startup', 'firewall', 'malware', 'disk', 'duplicates',
   'analysis', 'repair', 'drivers', 'recommended', 'registry', 'schedule', 'search', 'autoruns', 'privacy',
@@ -198,6 +233,8 @@ export interface Leftover {
 export interface LeftoverScanTarget {
   name: string;
   ident: string;
+  /** Kaldırma sonrası kurulum klasörü ad bazlı eşleşmeden bağımsız da denetlenir. */
+  installLocation?: string;
 }
 
 export interface AppLeftovers extends LeftoverScanTarget {
@@ -896,6 +933,13 @@ export interface AppApi {
   wingetList: () => Promise<Package[]>;
   wingetUpdates: () => Promise<Package[]>;
   updateList: (source: 'all' | PackageSource) => Promise<Package[]>;
+  ignoredUpdates: () => Promise<IgnoredUpdateRule[]>;
+  ignoreUpdate: (rule: { name: string; ident: string; source: string; available?: string }) => Promise<IgnoredUpdateRule[]>;
+  unignoreUpdate: (rule: { ident: string; source: string; available?: string }) => Promise<IgnoredUpdateRule[]>;
+  pendingRestarts: () => Promise<PendingRestart[]>;
+  packageDetails: (pkg: Package) => Promise<PackageDetails>;
+  setTrayUpdateCount: (count: number) => Promise<void>;
+  onNavigateTab: (callback: (tab: TabId) => void) => () => void;
   wingetSearch: (query: string) => Promise<Package[]>;
   wingetInstall: (ident: string, silent: boolean) => Promise<number>;
   packageManagerStatus: () => Promise<PackageManagerStatus[]>;
