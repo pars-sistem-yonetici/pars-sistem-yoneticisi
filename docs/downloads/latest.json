@@ -1,13 +1,13 @@
 {
-  "version": "2.0.2",
-  "notes": "Uygulama Kütüphanesi Patch My PC’nin yayımladığı uygulama listesi esas alınarak 249’dan 297 kayda genişletildi. Kaldırma akışı artık komutu arayüzden almak yerine üreticinin kayıt defterindeki kaldırıcısını ana süreçte yeniden okuyup çalışt",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.2.exe",
-  "sha512": "3e0ef5011f39f8d02700ddf41461e3269d8ac4035a387f04c07ee73057d1552474d8c9422ac1ca69b7517905ed698760069d8e2df63cb19eb71ddd9db4f135bc",
-  "sha256": "853e7e5b21f4a5b543798f794cbdc328e76ca642e7aa3bf9399c66883a238553",
-  "size": 85519013,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.2/Pars.Sistem.Yoneticisi.Setup.2.0.2.exe",
+  "version": "2.0.3",
+  "notes": "UniGetUI karşılaştırmasındaki uygun iyileştirmeler uygulandı: kaldırma sonrası otomatik kalıntı taraması, kalıcı yeniden başlatma takibi, güncelleme yok sayma, paket ayrıntıları, başarısız işlemleri yeniden deneme, toplu iptal ve tepsi günc",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.3.exe",
+  "sha512": "a3d12bcb92ceb47669d1b3bbb87a21ff9d0216aec9da89aed9722e53da5ec5359979e79fa9618102ff3b09e1b9d9cdc9e89f1586228cc615269acbeaf2ccce98",
+  "sha256": "901350c43aa9da397a3c47c4a5f45eef1be6c8ba591c9dee8bbe8844d0fddd6e",
+  "size": 85525143,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.3/Pars.Sistem.Yoneticisi.Setup.2.0.3.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "7a4eb5feab88e2a3dc41adff387821cf4dec21df2db6c7614bbe5cfde3e5071e",
-  "portableSize": 85304893,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.2/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "0577bf90422495c7fb6860fa80b488a0201d144551e0fc008d471fc2e06718a0",
+  "portableSize": 85311020,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.3/ParsSistemYoneticisi-Portable.exe"
 }
