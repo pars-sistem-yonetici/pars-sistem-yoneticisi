@@ -49,9 +49,9 @@ Ayrıntılar için [RELEASE_NOTES.md](RELEASE_NOTES.md) dosyasına bakın.
 
 ## 🆕 1.1.0 yenilikleri
 
-- **Kurucuya winget kurulumu:** NSIS kurulumu `winget.exe` denetler; eksikse gömülü `install-winget.ps1` betiğiyle Microsoft.WinGet.Client üzerinden resmi kaynaktan sessizce kurar ve doğrular. `/S --updated` ile yapılan sessiz güncellemelerde de aynı akış çalışır; ek onay penceresi çıkmaz.
-- **Hata toleransı:** winget kurulamazsa uygulama kurulumu tamamlanır, NSIS günlüğüne uyarı yazılır ve “Gerekli bileşenler” panelinden yeniden denenebilir. Betik tekrar çalıştırıldığında winget varsa doğrudan `OK` döner.
-- **Site metinleri:** İndirme sayfası ve ana sayfa, kurucunun otomatik winget kurulumunu ve portable sürümdeki elle kurulum seçeneğini açıklıyor.
+- **Kurucuya tüm gerekli bileşenler gömülü:** NSIS kurulumu `winget.exe`, **Visual C++ 2015-2022 Redistributable**, **Chocolatey**, **Node.js/npm (LTS)**, **Scoop** denetler; eksik olanları Microsoft/nodejs.org/community.chocolatey.org/get.scoop.sh resmi kaynaklarından imza/SHA-256 doğrulamasıyla sessizce indirip kurar. `/S --updated` ile yapılan sessiz güncellemelerde de aynı akış çalışır; ek onay penceresi çıkmaz.
+- **Hata toleransı:** Bileşen kurulamazsa uygulama kurulumu tamamlanır, NSIS günlüğüne uyarı yazılır ve “Gerekli bileşenler” panelinden yeniden denenebilir. Betik tekrar çalıştırıldığında zaten kurulu olanlar atlanır.
+- **Site metinleri:** İndirme sayfası ve ana sayfa, kurucunun otomatik bileşen kurulumunu ve portable sürümdeki elle kurulum seçeneğini açıklıyor.
 - **1.0.9 ve önceki düzeltmeler korundu:** Alt bilgi dağıtımı, kütüphane kategori başlıkları, doğru NSIS anahtarları, eski istemci uyumu ve salt-okunur tarama sürüyor.
 - **Güvenlik modeli korundu:** Yönetici izni, açık onay, zorunlu yedek, salt-okunur tarama ve `deleteAppDataOnUninstall: false` değişmedi.
 
@@ -229,19 +229,19 @@ Bildirim biçimi:
 
 ```json
 {
-  "version": "2.0.3",
+  "version": "2.0.4",
   "notes": "Yeni özellikler ve düzeltmeler",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.3.exe",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.4.exe",
   "sha512": "<exe dosyasının base64 veya hex SHA-512 özeti>",
   "size": 83631421,
-  "url": "Pars Sistem Yoneticisi Setup 2.0.3.exe"
+  "url": "Pars Sistem Yoneticisi Setup 2.0.4.exe"
 }
 ```
 
 `url` bildirim dosyasına göreli olabilir; verilmezse `fileName` kullanılır. Özeti üretmek için:
 
 ```powershell
-certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.3.exe" SHA512
+certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.4.exe" SHA512
 ```
 
 Bu adımları otomatik yapan `npm run publish` komutu da vardır. `package.json` sürümünü okur,
@@ -652,10 +652,10 @@ address or local folder in **Settings → Update source**. Notification format:
 {
   "version": "1.3.0",
   "notes": "New features and fixes",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.3.exe",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.4.exe",
   "sha512": "<base64 or hex SHA-512 checksum of the exe>",
   "size": 83632376,
-  "url": "Pars Sistem Yoneticisi Setup 2.0.3.exe"
+  "url": "Pars Sistem Yoneticisi Setup 2.0.4.exe"
 }
 ```
 
@@ -663,7 +663,7 @@ address or local folder in **Settings → Update source**. Notification format:
 checksum:
 
 ```powershell
-certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.3.exe" SHA512
+certutil -hashfile ".\release\Pars Sistem Yoneticisi Setup 2.0.4.exe" SHA512
 ```
 
 `npm run publish` automates these steps. It reads the version from `package.json`, finds the setup exe
