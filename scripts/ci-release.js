@@ -145,6 +145,53 @@ function templateText(text) {
   return out;
 }
 
+// Onceki surumden kalan SHA-256 degerlerini de yeniler. Yer tutucular ilk yayinda
+// doldurulup docs/website ile birlikte main'e geri gonderildigi icin sonraki
+// surumlerde {{...}} kalmiyor ve templateText tek basina eski ozetleri koruyordu.
+// Secicilerden okunan eski ozetler, tum kopya dugmeleri/JSON-LD/Blogger metniyle
+// birlikte yenileriyle degistirilir.
+let hashPairsCache = null;
+function hashPairs() {
+  if (hashPairsCache) return hashPairsCache;
+  const macSums = checksumMap('SHA256SUMS-macOS.txt');
+  const linuxSums = checksumMap('SHA256SUMS-Linux.txt');
+  const wanted = [
+    ['data-setup-checksum', setupSha256],
+    ['data-portable-checksum', portableSha256],
+    ['data-macos-arm64-dmg-checksum', sumFor(macSums, /arm64.*\.dmg$/i)],
+    ['data-macos-arm64-zip-checksum', sumFor(macSums, /arm64.*\.zip$/i)],
+    ['data-macos-x64-dmg-checksum', sumFor(macSums, /x64.*\.dmg$/i)],
+    ['data-macos-x64-zip-checksum', sumFor(macSums, /x64.*\.zip$/i)],
+    ['data-linux-appimage-checksum', sumFor(linuxSums, /x64.*\.AppImage$/i)],
+    ['data-linux-deb-checksum', sumFor(linuxSums, /x64\.deb$/i)],
+  ];
+  const pairs = [];
+  for (const source of [path.join(webDir, 'download.html'), path.join(docsDir, 'download.html')]) {
+    if (!fs.existsSync(source)) continue;
+    const text = fs.readFileSync(source, 'utf8');
+    for (const [selector, value] of wanted) {
+      if (!value) continue;
+      const pattern = new RegExp(`${selector}>\\s*([0-9a-f]{64})\\s*<`, 'gi');
+      for (const match of text.matchAll(pattern)) {
+        const oldValue = match[1].toLowerCase();
+        if (oldValue !== value && !pairs.some((pair) => pair[0] === oldValue)) {
+          pairs.push([oldValue, value]);
+        }
+      }
+    }
+  }
+  hashPairsCache = pairs;
+  return pairs;
+}
+
+function hashText(text) {
+  let out = text;
+  for (const [oldValue, value] of hashPairs()) {
+    out = out.replace(new RegExp(oldValue, 'gi'), value);
+  }
+  return out;
+}
+
 // 1) Setup exe'yi GitHub asset adiyla kopyala (web arayuzu de ayni adi uretir).
 const setupSource = path.join(root, 'release', setupFriendlyName);
 const portableSource = path.join(root, 'release', portableAssetName);
@@ -168,7 +215,7 @@ if (fs.existsSync(notesFile)) {
     .find((item) => item && !item.startsWith('#') && !item.startsWith('>'));
   if (line) notes = line.replace(/\*\*/g, '').slice(0, 240);
   // Release gövdesi de gerçek sürüm/özetlerle doldurulur; yer tutucu kalmasın.
-  replacer(notesFile, (text) => templateText(versionText(text)));
+  replacer(notesFile, (text) => hashText(templateText(versionText(text))));
 }
 
 const manifest = {
@@ -195,7 +242,7 @@ for (const dir of [docsDir, webDir]) {
   for (const name of ['download.html', 'index.html', 'blogger.js', 'blogger.html']) {
     const file = path.join(dir, name);
     if (!fs.existsSync(file)) continue;
-    replacer(file, (text) => templateText(versionText(text)));
+    replacer(file, (text) => hashText(templateText(versionText(text))));
   }
 }
 
