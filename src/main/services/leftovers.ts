@@ -3,7 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { AppLeftovers, DeleteResult, Leftover, LeftoverScanTarget } from '../../shared/types';
-import { directorySize, isProtectedPath, isRuntimePath, normalizeName, powershellJson, psLiteral, removeTree } from '../util';
+import { directorySize, expandVars, isProtectedPath, isRuntimePath, normalizeName, powershellJson, psLiteral, removeTree } from '../util';
 import { m, mf } from '../i18n-main';
 import { exclusionReason, hasExcludedDescendant, isExcludedPath } from './exclusions';
 
@@ -201,6 +201,41 @@ function localizedExclusionReason(target: string): string {
   return m('Hariç tutulan klasör', 'Excluded folder');
 }
 
+/** Kayıttaki kurulum klasörü, adı anahtar kelimelere uymasa bile kalıntı olarak değerlendirilir. */
+function installLocationLeftover(target: LeftoverScanTarget, broadRoots: Array<{ dir: string }>): Leftover | null {
+  const raw = (target.installLocation || '').trim();
+  if (!raw) return null;
+  let resolved = '';
+  try {
+    const expanded = expandVars(raw);
+    if (!path.isAbsolute(expanded)) return null;
+    resolved = path.resolve(expanded);
+  } catch {
+    return null;
+  }
+  const root = path.parse(resolved).root;
+  const segments = resolved.slice(root.length).split(/[\\/]+/).filter(Boolean);
+  // C:\, C:\Program Files veya tarama köklerinin üst klasörü gibi geniş hedefler kabul edilmez.
+  if (segments.length < 2) return null;
+  const lower = resolved.toLocaleLowerCase('tr-TR');
+  for (const item of broadRoots) {
+    const broad = item.dir.toLocaleLowerCase('tr-TR');
+    if (lower === broad || broad.startsWith(`${lower}\\`)) return null;
+  }
+  if (isProtectedPath(resolved) || isRuntimePath(resolved) || isExcludedPath(resolved)) return null;
+  try {
+    if (!fs.statSync(resolved).isDirectory()) return null;
+  } catch {
+    return null;
+  }
+  return {
+    path: resolved,
+    kind: 'folder',
+    size: directorySize(resolved, 20_000, isExcludedPath),
+    reason: normalizeName(target.name),
+  };
+}
+
 /**
  * Birden çok uygulamanın kalıntılarını tek taramada bulur.
  * Her uygulama için en fazla 300 sonuç döner; iptal edilirse o ana kadarki sonuçlar döner.
@@ -217,6 +252,14 @@ export async function scanLeftoversBatch(targets: LeftoverScanTarget[], options:
     aborted: false,
   };
   const list = roots();
+  targets.forEach((target, index) => {
+    const item = installLocationLeftover(target, list);
+    if (!item) return;
+    const key = item.path.toLocaleLowerCase('tr-TR');
+    if (state.found[index].has(key)) return;
+    state.found[index].add(key);
+    state.results[index].push(item);
+  });
   for (let index = 0; index < list.length; index += 1) {
     if (state.full === state.infos.length || state.aborted) break;
     await walkBatch(list[index].dir, list[index].depth, state, options, index, list.length);

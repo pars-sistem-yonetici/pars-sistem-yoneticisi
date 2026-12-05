@@ -1,8 +1,9 @@
 import { getCapabilities } from '../../shared/platform';
-import type { InstallItem, InstallProgress, InstallResult, Package, PackageManagerStatus, PackageSource } from '../../shared/types';
+import type { InstallItem, InstallProgress, InstallResult, Package, PackageManagerStatus, PackageSource, PendingRestart } from '../../shared/types';
 import { m, mf } from '../i18n-main';
 import { LogFn, runCommand } from '../util';
 import * as brew from './brew';
+import { isRebootCode, recordPendingRestart } from './pending-restart';
 import * as linux from './linux-packages';
 import { probeManager } from './prereqs';
 import * as winget from './winget';
@@ -182,6 +183,7 @@ async function runQueue(
   requestId: string,
   onProgress: InstallProgressFn,
   cancelled: () => boolean,
+  operation: PendingRestart['operation'],
 ): Promise<InstallResult[]> {
   const results: InstallResult[] = [];
   const total = tasks.length;
@@ -217,7 +219,10 @@ async function runQueue(
 
     try {
       const code = await task.run(onLine);
-      const ok = code === 0;
+      const ok = code === 0 || isRebootCode(code);
+      if (isRebootCode(code)) {
+        recordPendingRestart({ name: task.name, ident: task.ident, source: task.source, operation, code });
+      }
       percent = 100;
       const message = ok ? task.doneText : mf('Çıkış kodu {code}', 'Exit code {code}', { code });
       emit('done', message, ok);
@@ -249,7 +254,7 @@ export async function installQueue(
     source: item.source,
     run: (onLine) => installOne(item, silent, onLine),
     doneText: m('Kurulum tamamlandı.', 'Installation completed.'),
-  })), requestId, onProgress, cancelled);
+  })), requestId, onProgress, cancelled, 'install');
 }
 
 function requireUpgradeItem(pkg: Package): Package {
@@ -320,5 +325,5 @@ export async function upgradeQueue(
     source: pkg.source as PackageSource,
     run: (onLine) => upgradeOne(pkg, silent, onLine),
     doneText: m('Güncelleme tamamlandı.', 'Update completed.'),
-  })), requestId, onProgress, cancelled);
+  })), requestId, onProgress, cancelled, 'update');
 }

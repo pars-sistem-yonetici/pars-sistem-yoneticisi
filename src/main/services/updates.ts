@@ -2,6 +2,7 @@ import { getCapabilities } from '../../shared/platform';
 import type { Package, PackageSource } from '../../shared/types';
 import { LogFn, runCommand } from '../util';
 import * as brew from './brew';
+import * as ignoredUpdates from './ignored-updates';
 import * as linux from './linux-packages';
 import * as winget from './winget';
 
@@ -74,8 +75,8 @@ export function parseScoopUpdates(text: string): Package[] {
   return rows;
 }
 
-/** Belirtilen kaynaktan güncelleme listesi; hata yalnızca o kaynağı etkiler. */
-export async function listUpdates(source: PackageSource, onLine?: LogFn): Promise<Package[]> {
+/** Belirtilen kaynaktan ham güncelleme listesi; hata yalnızca o kaynağı etkiler. */
+async function listUpdatesRaw(source: PackageSource, onLine?: LogFn): Promise<Package[]> {
   switch (source) {
     case 'winget':
       return winget.listUpdates(onLine);
@@ -102,6 +103,11 @@ export async function listUpdates(source: PackageSource, onLine?: LogFn): Promis
       // Linux kaynakları yalnızca o platformun yetenek listesindeyse taranır.
       return getCapabilities().packageSources.includes(source) ? linux.listOutdated(source, onLine) : [];
   }
+}
+
+/** Kalıcı paket/sürüm yok sayma kuralları hem elle hem zamanlı taramada uygulanır. */
+export async function listUpdates(source: PackageSource, onLine?: LogFn): Promise<Package[]> {
+  return ignoredUpdates.filterIgnoredUpdates(await listUpdatesRaw(source, onLine));
 }
 
 /** Tüm kaynaklar paralel taranır; başarısız kaynaklar listeyi bozmaz. */

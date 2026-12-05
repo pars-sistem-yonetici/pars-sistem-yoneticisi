@@ -4,6 +4,7 @@ import path from 'path';
 import type { AppUninstallResult, InstalledAppRef } from '../../shared/types';
 import { m, mf } from '../i18n-main';
 import { expandVars, LogFn, powershellJson, psLiteral, runPowerShell } from '../util';
+import { isRebootCode, recordPendingRestart } from './pending-restart';
 
 interface UninstallCandidate {
   name: string;
@@ -281,7 +282,10 @@ try {
         }),
       };
     }
-    const reboot = raw.code === 3010 || raw.code === 1641;
+    const reboot = isRebootCode(raw.code);
+    if (reboot) {
+      recordPendingRestart({ name: app.name, ident: app.ident, source: 'registry', operation: 'uninstall', code: raw.code });
+    }
     return {
       ok: true,
       code: raw.code,

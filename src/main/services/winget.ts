@@ -1,4 +1,4 @@
-import type { Package, WingetPin } from '../../shared/types';
+import type { Package, PackageDetails, WingetPin } from '../../shared/types';
 import { LogFn, runCommand } from '../util';
 import { m, mf } from '../i18n-main';
 
@@ -207,6 +207,67 @@ export async function uninstall(pkg: Package, silent: boolean, onLine?: LogFn): 
 export async function updateSources(onLine?: LogFn): Promise<number> {
   const result = await run(['source', 'update', ...QUIET], onLine, 10 * 60 * 1000);
   return result.code;
+}
+
+function parseDownloadSize(value: string): number | undefined {
+  const match = value.trim().match(/^([\d.,]+)\s*(B|KB|MB|GB|TB)$/i);
+  if (!match) return undefined;
+  const amount = Number(match[1].replace(/\s/g, '').replace(',', '.'));
+  if (!Number.isFinite(amount)) return undefined;
+  const unit = match[2].toUpperCase();
+  const factor = ['B', 'KB', 'MB', 'GB', 'TB'].indexOf(unit);
+  return factor < 0 ? undefined : Math.round(amount * 1024 ** factor);
+}
+
+/** winget show'un İngilizce/Türkçe yaygın alanlarını sade bir modele çevirir. */
+export function parseWingetShow(text: string): Partial<PackageDetails> {
+  const result: Partial<PackageDetails> = {};
+  let description = '';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const match = line.match(/^([^:]{1,100}):\s*(.*)$/);
+    if (!match) {
+      if (description && raw.startsWith('  ')) description += ` ${line}`;
+      continue;
+    }
+    const key = match[1].trim().toLowerCase();
+    const value = match[2].trim();
+    if (key === 'publisher' || key === 'yayıncı') result.publisher = value;
+    else if (key === 'description' || key === 'açıklama') {
+      description = value;
+      result.description = value;
+    } else if (key === 'homepage' || key === 'ana sayfa' || key === 'package url' || key === 'publisher url') {
+      if (!result.homepage) result.homepage = value;
+    } else if (key === 'installer url' || key === 'installer download url') result.downloadUrl = value;
+    else if (key === 'installer type') result.installerType = value;
+    else if (key === 'download size' || key === 'i̇ndirme boyutu') result.size = parseDownloadSize(value);
+    else if (key === 'version' || key === 'sürüm') result.available = value;
+    else if (key === 'name' || key === 'ad') result.name = value;
+  }
+  if (description) result.description = description;
+  return result;
+}
+
+export async function show(pkg: Package, onLine?: LogFn): Promise<PackageDetails> {
+  const result = await run(['show', ...targetArgs(pkg), '--accept-source-agreements', ...QUIET], onLine, 3 * 60 * 1000);
+  const parsed = parseWingetShow(result.text);
+  if (result.code !== 0 && !parsed.publisher && !parsed.description) {
+    throw new WingetError(mf('{name} için paket ayrıntıları alınamadı (kod {code}).', 'Could not get package details for {name} (code {code}).', { name: pkg.name, code: result.code }));
+  }
+  return {
+    name: parsed.name || pkg.name,
+    ident: pkg.ident,
+    source: pkg.source,
+    version: pkg.version,
+    available: pkg.available || parsed.available || '',
+    publisher: parsed.publisher || '',
+    description: parsed.description || '',
+    homepage: parsed.homepage || '',
+    downloadUrl: parsed.downloadUrl || '',
+    installerType: parsed.installerType || '',
+    size: parsed.size,
+  };
 }
 
 function pinsFromJson(text: string): WingetPin[] {
