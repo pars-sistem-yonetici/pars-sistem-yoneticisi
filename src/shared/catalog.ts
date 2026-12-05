@@ -81,7 +81,6 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'BleachBit', ident: 'BleachBit.BleachBit', category: 'Sistem & Çalışma Zamanı', description: 'Geçici dosya ve gizlilik temizleme', homepage: 'https://www.bleachbit.org' },
   { name: 'PeaZip', ident: 'Giorgiotani.Peazip', category: 'Sistem & Çalışma Zamanı', description: 'Açık kaynak arşiv yöneticisi', homepage: 'https://www.peazip.org' },
   { name: 'BCUninstaller', ident: 'Klocman.BulkCrapUninstaller', category: 'Sistem & Çalışma Zamanı', description: 'Toplu uygulama kaldırma aracı', homepage: 'https://github.com/Klocman/Bulk-Crap-Uninstaller' },
-  { name: 'Geek Uninstaller', ident: 'GeekUninstaller.GeekUninstaller', category: 'Sistem & Çalışma Zamanı', description: 'Kalıntıları temizleyen kaldırıcı', homepage: 'https://www.geekuninstaller.com' },
   { name: 'Revo Uninstaller', ident: 'RevoUninstaller.RevoUninstaller', category: 'Sistem & Çalışma Zamanı', description: 'Gelişmiş uygulama kaldırma', homepage: 'https://www.revouninstaller.com' },
   { name: 'f.lux', ident: 'flux.flux', category: 'Sistem & Çalışma Zamanı', description: 'Ekran renk sıcaklığı ayarı', icon: brandIcon('flux'), homepage: 'https://justgetflux.com' },
   { name: 'Auto Dark Mode', ident: 'ArminOsaj.AutoDarkMode', category: 'Sistem & Çalışma Zamanı', description: 'Otomatik açık/koyu tema geçişi', homepage: 'https://github.com/Armin1703/AutoDarkMode' },
@@ -352,6 +351,42 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'make', ident: 'make', category: 'Paket Yöneticileri', description: 'GNU Make', source: 'scoop', icon: brandIcon('make'), homepage: 'https://www.gnu.org/software/make' },
   { name: 'CMake', ident: 'cmake', category: 'Paket Yöneticileri', description: 'Çapraz platform derleme sistemi', source: 'scoop', icon: brandIcon('cmake'), homepage: 'https://cmake.org' },
   { name: 'GCC (MinGW)', ident: 'gcc', category: 'Paket Yöneticileri', description: 'C/C++ derleyici', source: 'scoop', icon: brandIcon('gnu'), homepage: 'https://gcc.gnu.org' },
+
+  // MacPorts (macOS)
+  { name: 'MacPorts', ident: 'macports', category: 'Paket Yöneticileri', description: 'macOS paket yöneticisi', source: 'macports', homepage: 'https://www.macports.org' },
+  { name: 'Git (MacPorts)', ident: 'git', category: 'Paket Yöneticileri', description: 'Sürüm kontrol sistemi', source: 'macports', icon: brandIcon('git'), homepage: 'https://git-scm.com' },
+  { name: 'Python (MacPorts)', ident: 'python3', category: 'Paket Yöneticileri', description: 'Python çalışma zamanı', source: 'macports', icon: brandIcon('python'), homepage: 'https://www.python.org' },
+  { name: 'Node.js (MacPorts)', ident: 'nodejs', category: 'Paket Yöneticileri', description: 'JavaScript çalışma zamanı', source: 'macports', icon: brandIcon('nodedotjs'), homepage: 'https://nodejs.org' },
+  { name: 'curl (MacPorts)', ident: 'curl', category: 'Paket Yöneticileri', description: 'HTTP istemcisi', source: 'macports', icon: brandIcon('curl'), homepage: 'https://curl.se' },
+  { name: 'wget (MacPorts)', ident: 'wget', category: 'Paket Yöneticileri', description: 'Dosya indirici', source: 'macports', homepage: 'https://www.gnu.org/software/wget' },
+
+  // pip (cross-platform)
+  { name: 'pip', ident: 'pip', category: 'Paket Yöneticileri', description: 'Python paket yöneticisi', source: 'pip', icon: brandIcon('python'), homepage: 'https://pip.pypa.io' },
+  { name: 'pipx', ident: 'pipx', category: 'Paket Yöneticileri', description: 'İzole Python uygulama yükleyici', source: 'pip', homepage: 'https://pipx.pypa.io' },
+  { name: 'Poetry', ident: 'poetry', category: 'Paket Yöneticileri', description: 'Python bağımlılık ve paket yönetimi', source: 'pip', homepage: 'https://python-poetry.org' },
+  { name: 'Django', ident: 'django', category: 'Paket Yöneticileri', description: 'Python web çerçevesi', source: 'pip', icon: brandIcon('django'), homepage: 'https://www.djangoproject.com' },
+  { name: 'FastAPI', ident: 'fastapi', category: 'Paket Yöneticileri', description: 'Modern Python web çerçevesi', source: 'pip', homepage: 'https://fastapi.tiangolo.com' },
+  { name: 'Requests', ident: 'requests', category: 'Paket Yöneticileri', description: 'Python HTTP kütüphanesi', source: 'pip', homepage: 'https://requests.readthedocs.io' },
+  { name: 'NumPy', ident: 'numpy', category: 'Paket Yöneticileri', description: 'Bilimsel hesaplama kütüphanesi', source: 'pip', homepage: 'https://numpy.org' },
+  { name: 'Pandas', ident: 'pandas', category: 'Paket Yöneticileri', description: 'Veri analizi kütüphanesi', source: 'pip', homepage: 'https://pandas.pydata.org' },
+
+  // uv (cross-platform)
+  { name: 'uv', ident: 'uv', category: 'Paket Yöneticileri', description: 'Hızlı Python paket yükleyici', source: 'uv', homepage: 'https://github.com/astral-sh/uv' },
+
+  // Bun (cross-platform)
+  { name: 'Bun', ident: 'bun', category: 'Paket Yöneticileri', description: 'Hızlı JavaScript çalışma zamanı ve paket yöneticisi', source: 'bun', homepage: 'https://bun.sh' },
+
+  // .NET Tool (cross-platform)
+  { name: '.NET Tool', ident: 'dotnet', category: 'Paket Yöneticileri', description: '.NET global araç yükleyici', source: 'dotnet', homepage: 'https://learn.microsoft.com/dotnet/core/tools/global-tools' },
+  { name: 'dotnet-ef', ident: 'dotnet-ef', category: 'Paket Yöneticileri', description: 'Entity Framework Core CLI', source: 'dotnet', homepage: 'https://learn.microsoft.com/ef/core/cli/dotnet' },
+  { name: 'dotnet-aspnet-codegenerator', ident: 'dotnet-aspnet-codegenerator', category: 'Paket Yöneticileri', description: 'ASP.NET Core kod oluşturucu', source: 'dotnet', homepage: 'https://learn.microsoft.com/aspnet/core/fundamentals/tools/dotnet-aspnet-codegenerator' },
+  { name: 'dotnet-format', ident: 'dotnet-format', category: 'Paket Yöneticileri', description: 'Kod biçimlendirme aracı', source: 'dotnet', homepage: 'https://github.com/dotnet/format' },
+
+  // PowerShell Gallery (Windows/macOS/Linux)
+  { name: 'PowerShell Gallery', ident: 'PSGallery', category: 'Paket Yöneticileri', description: 'PowerShell modül deposu', source: 'psgallery', homepage: 'https://www.powershellgallery.com' },
+  { name: 'PSReadLine', ident: 'PSReadLine', category: 'Paket Yöneticileri', description: 'PowerShell satır düzenleyici', source: 'psgallery', homepage: 'https://github.com/PowerShell/PSReadLine' },
+  { name: 'Pester', ident: 'Pester', category: 'Paket Yöneticileri', description: 'PowerShell test çerçevesi', source: 'psgallery', homepage: 'https://pester.dev' },
+  { name: 'InvokeBuild', ident: 'InvokeBuild', category: 'Paket Yöneticileri', description: 'PowerShell derleme otomasyonu', source: 'psgallery', homepage: 'https://github.com/nightroman/Invoke-Build' },
 ];
 
 /** Kütüphane sekmeleri: istenen sıra sabitlenir; katalogda olmayan adlar da görünür. */

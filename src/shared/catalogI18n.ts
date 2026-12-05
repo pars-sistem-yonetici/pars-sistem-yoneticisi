@@ -98,8 +98,6 @@ export const CATALOG_I18N_EN: Record<string, string> = {
   'Açık kaynak arşiv yöneticisi': 'Open-source archive manager',
   'BCUninstaller': 'BCUninstaller',
   'Toplu uygulama kaldırma aracı': 'Bulk application uninstaller',
-  'Geek Uninstaller': 'Geek Uninstaller',
-  'Kalıntıları temizleyen kaldırıcı': 'Uninstaller that removes leftovers',
   'Revo Uninstaller': 'Revo Uninstaller',
   'Gelişmiş uygulama kaldırma': 'Advanced application uninstallation',
   'f.lux': 'f.lux',
