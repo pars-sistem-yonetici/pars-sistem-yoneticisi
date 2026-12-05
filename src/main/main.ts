@@ -10,6 +10,12 @@ import type {
 } from '../shared/types';
 import * as appsService from './services/apps';
 import * as brewService from './services/brew';
+import * as macportsService from './services/macports';
+import * as pipService from './services/pip';
+import * as uvService from './services/uv';
+import * as bunService from './services/bun';
+import * as dotnetService from './services/dotnet';
+import * as psgalleryService from './services/psgallery';
 import * as autorunsService from './services/autoruns';
 import * as bloatwareService from './services/bloatware';
 import * as cleanupLogService from './services/cleanupLog';
@@ -407,6 +413,25 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'winget:pin-list': [],
   'winget:pin-add': [ident],
   'winget:pin-remove': [ident],
+  'macports:search': [searchQuery],
+  'pip:search': [searchQuery],
+  'uv:search': [searchQuery],
+  'bun:search': [searchQuery],
+  'dotnet:search': [searchQuery],
+  'psgallery:search': [searchQuery],
+  'package:search': [searchQuery],
+  'macports:updates': [],
+  'pip:updates': [],
+  'uv:updates': [],
+  'bun:updates': [],
+  'dotnet:updates': [],
+  'psgallery:updates': [],
+  'macports:status': [],
+  'pip:status': [],
+  'uv:status': [],
+  'bun:status': [],
+  'dotnet:status': [],
+  'psgallery:status': [],
   'updates:list': [oneOf(UPDATE_SOURCE_OPTIONS)],
   'updates:ignored': [],
   'updates:ignore': [updateIgnoreRule],
@@ -580,6 +605,30 @@ export function registerIpc(): void {
     : capabilities.kind === 'linux'
       ? installersService.linuxSearch(capabilities.packageSources, query, logger('linux'))
       : brewService.search(query, logger('brew')));
+
+  register('macports:search', (_event, query: string) => macportsService.search(query, logger('macports')));
+  register('pip:search', (_event, query: string) => pipService.search(query, logger('pip')));
+  register('uv:search', (_event, query: string) => uvService.search(query, logger('uv')));
+  register('bun:search', (_event, query: string) => bunService.search(query, logger('bun')));
+  register('dotnet:search', (_event, query: string) => dotnetService.search(query, logger('dotnet')));
+  register('psgallery:search', (_event, query: string) => psgalleryService.search(query, logger('psgallery')));
+
+  register('package:search', (_event, query: string) =>
+    installersService.crossPlatformSearch(capabilities.packageSources, query, logger('search')));
+
+  register('macports:updates', () => updatesService.listUpdates('macports', logger('macports')));
+  register('pip:updates', () => updatesService.listUpdates('pip', logger('pip')));
+  register('uv:updates', () => updatesService.listUpdates('uv', logger('uv')));
+  register('bun:updates', () => updatesService.listUpdates('bun', logger('bun')));
+  register('dotnet:updates', () => updatesService.listUpdates('dotnet', logger('dotnet')));
+  register('psgallery:updates', () => updatesService.listUpdates('psgallery', logger('psgallery')));
+
+  register('macports:status', () => macportsService.status());
+  register('pip:status', () => pipService.status());
+  register('uv:status', () => uvService.status());
+  register('bun:status', () => bunService.status());
+  register('dotnet:status', () => dotnetService.status());
+  register('psgallery:status', () => psgalleryService.status());
   register('winget:install', async (_event, ident: string, silent: boolean) => {
     const code = await winget.install(ident, silent, logger(m('kurulum', 'install')));
     if (pendingRestartService.isRebootCode(code)) {
@@ -965,6 +1014,16 @@ const singleInstance = smokeMode || app.requestSingleInstanceLock();
 if (!singleInstance) {
   app.quit();
 } else {
+  app.on('second-instance', () => showMainWindow());
+
+  // Unhandled rejection/error handling
+  process.on('unhandledRejection', (reason, promise) => {
+    console.error('[unhandledRejection] Promise:', promise, 'Reason:', reason);
+  });
+  process.on('uncaughtException', (error) => {
+    console.error('[uncaughtException]', error);
+  });
+
   app.on('second-instance', () => showMainWindow());
 
   app.whenReady().then(() => {
