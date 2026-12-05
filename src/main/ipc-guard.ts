@@ -128,6 +128,27 @@ export const wingetPkg: Validator = shape({
   source: { validate: str({ allowEmpty: true, max: 128 }) },
 });
 
+export const updateIgnoreRule: Validator = shape({
+  name: { validate: str({ max: 512, pattern: /^[^\r\n]+$/ }) },
+  ident: { validate: str({ max: 256, pattern: /^[^\r\n]+$/ }) },
+  source: { validate: str({ max: 64, pattern: /^[^\r\n]+$/ }) },
+  available: { validate: str({ allowEmpty: true, max: 80 }), optional: true },
+}, true);
+
+export const updateIgnoreRef: Validator = shape({
+  ident: { validate: str({ max: 256, pattern: /^[^\r\n]+$/ }) },
+  source: { validate: str({ max: 64, pattern: /^[^\r\n]+$/ }) },
+  available: { validate: str({ allowEmpty: true, max: 80 }), optional: true },
+}, true);
+
+export const trayUpdateCount: Validator = (value, field) => {
+  num(value, field);
+  if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 9999) {
+    fail(field, m('0–9999 arasında bir sayı olmalı', 'must be between 0 and 9999'));
+  }
+  return value;
+};
+
 export const regIssue: Validator = shape({
   hive: { validate: oneOf(['HKLM', 'HKCU'] as const) },
   rootPath: { validate: str({ max: 512 }) },
@@ -186,6 +207,7 @@ export const leftover: Validator = shape({
 export const leftoverScanTarget: Validator = shape({
   name: { validate: str({ max: 512 }) },
   ident: { validate: str({ allowEmpty: true, max: 256 }) },
+  installLocation: { validate: str({ allowEmpty: true, max: 2048 }), optional: true },
 }, true);
 
 export const installItem: Validator = shape({

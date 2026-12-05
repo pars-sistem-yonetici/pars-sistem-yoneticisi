@@ -3,6 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { detectPlatform, getCapabilities } from '../shared/platform';
+import { CATALOG } from '../shared/catalog';
 import { DNS_PROVIDER_IDS, PROFILE_IDS, REG_SCAN_SCOPES, REPAIR_KINDS } from '../shared/types';
 import type {
   AppUninstallResult, CleanTarget, DownloadResult, InstallItem, InstalledAppRef, LogEntry, MalwareEngine, MalwareScanProgress, Package, PackageSource, RegIssue, RegScanScope, ScheduleTask, Theme, WindowAction,
@@ -19,6 +20,8 @@ import * as diskService from './services/disk';
 import * as fileScanService from './services/fileScan';
 import * as firewallService from './services/firewall';
 import * as installersService from './services/installers';
+import * as ignoredUpdatesService from './services/ignored-updates';
+import * as pendingRestartService from './services/pending-restart';
 import * as networkService from './services/network';
 import * as driversService from './services/drivers';
 import * as localeService from './services/locales';
@@ -48,7 +51,7 @@ import * as updatesService from './services/updates';
 import {
   arr, autorunItem, bloatwareItem, bool, filePath, fileScanOptions, ident, installItem, installedAppRef, IpcValidationError, isInside,
   leftover, leftoverScanTarget, malwareTarget, oneOf, pathList, privacyTweak, regIssue,
-  scheduleTask, searchQuery, settingsPatch, startupItem, str, updateInfo,
+  scheduleTask, searchQuery, settingsPatch, startupItem, str, trayUpdateCount, updateIgnoreRef, updateIgnoreRule, updateInfo,
   Validator, wingetPkg,
 } from './ipc-guard';
 import { m, mf } from './i18n-main';
@@ -59,6 +62,8 @@ const capabilities = getCapabilities(platform);
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let trayBadgeCount = 0;
+let pendingUpdatesNavigation = false;
 let stopScheduler: (() => void) | null = null;
 /** Kapatma onayı verildiğinde native 'close' olayının tekrar soru sormasını engeller. */
 let forceClose = false;
@@ -169,6 +174,25 @@ function showMainWindow(): void {
   win.focus();
 }
 
+function showUpdatesTab(): void {
+  pendingUpdatesNavigation = true;
+  showMainWindow();
+  mainWindow?.webContents.send('navigation:tab', 'updates');
+}
+
+function updateTray(count: number): void {
+  trayBadgeCount = count;
+  if (!tray) return;
+  const suffix = count > 0 ? ` — ${count} ${m('güncelleme', 'updates')}` : '';
+  tray.setToolTip(`${m('Pars Sistem Yöneticisi', 'Pars System Manager')}${suffix}`);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: `${m('Güncellemeler', 'Updates')} (${count})`, click: () => showUpdatesTab() },
+    { label: m('Pencereyi göster', 'Show window'), click: () => showMainWindow() },
+    { type: 'separator' },
+    { label: m('Çıkış', 'Quit'), click: () => app.exit(0) },
+  ]));
+}
+
 function setupTray(): void {
   if (tray) return;
   for (const iconPath of trayIconPaths()) {
@@ -181,12 +205,7 @@ function setupTray(): void {
   }
   if (!tray) return;
   try {
-    tray.setToolTip(m('Pars Sistem Yöneticisi', 'Pars System Manager'));
-    tray.setContextMenu(Menu.buildFromTemplate([
-      { label: m('Pencereyi göster', 'Show window'), click: () => showMainWindow() },
-      { type: 'separator' },
-      { label: m('Çıkış', 'Quit'), click: () => app.exit(0) },
-    ]));
+    updateTray(trayBadgeCount);
     tray.on('click', () => showMainWindow());
     tray.on('double-click', () => showMainWindow());
   } catch {
@@ -227,6 +246,12 @@ function createWindow(): void {
   } else {
     void mainWindow.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'));
   }
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (!pendingUpdatesNavigation) return;
+    pendingUpdatesNavigation = false;
+    mainWindow?.webContents.send('navigation:tab', 'updates');
+  });
 
   mainWindow.on('maximize', () => mainWindow?.webContents.send('window:maximized', true));
   mainWindow.on('unmaximize', () => mainWindow?.webContents.send('window:maximized', false));
@@ -349,7 +374,7 @@ const UPDATE_SOURCE_OPTIONS: readonly ('all' | PackageSource)[] = ['all', ...cap
 const UNSUPPORTED_ON_POSIX = new Set([
   'winget:source-update', 'winget:install', 'winget:upgrade', 'winget:upgrade-all', 'winget:uninstall',
   'winget:download', 'winget:list', 'winget:updates', 'winget:pin-list', 'winget:pin-add', 'winget:pin-remove',
-  'install:queue', 'update:queue',
+  'install:queue', 'update:queue', 'updates:ignore', 'updates:unignore',
   'apps:installed', 'apps:uninstall', 'apps:leftovers', 'apps:leftovers-batch', 'leftovers:cancel', 'apps:delete-leftovers',
   'bloatware:scan', 'bloatware:remove', 'disk:targets', 'disk:scan', 'disk:clean', 'disk:cleanup-log-path', 'disk:log-path',
   'registry:scan', 'registry:delete', 'registry:backup-path', 'registry:export',
@@ -383,6 +408,12 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'winget:pin-add': [ident],
   'winget:pin-remove': [ident],
   'updates:list': [oneOf(UPDATE_SOURCE_OPTIONS)],
+  'updates:ignored': [],
+  'updates:ignore': [updateIgnoreRule],
+  'updates:unignore': [updateIgnoreRef],
+  'restarts:list': [],
+  'package:details': [wingetPkg],
+  'tray:set-update-count': [trayUpdateCount],
   'install:queue': [arr(installItem, 200), bool, optionalRequestId],
   'install:cancel': [str({ max: 64 })],
   'update:queue': [arr(wingetPkg, 200), bool, optionalRequestId],
@@ -514,18 +545,63 @@ export function registerIpc(): void {
   });
   register('winget:source-update', () => winget.updateSources(logger('winget')));
   register('winget:list', () => winget.listPackages(logger('winget')));
-  register('winget:updates', () => winget.listUpdates(logger('winget')));
+  register('winget:updates', () => updatesService.listUpdates('winget', logger('winget')));
   register('updates:list', (_event, source: 'all' | PackageSource) =>
     source === 'all' ? updatesService.listAllUpdates(logger(m('güncelleme', 'update'))) : updatesService.listUpdates(source, logger(m('güncelleme', 'update'))));
+  register('updates:ignored', () => ignoredUpdatesService.listIgnoredUpdates());
+  register('updates:ignore', (_event, rule: { name: string; ident: string; source: string; available?: string }) => ignoredUpdatesService.ignoreUpdate(rule));
+  register('updates:unignore', (_event, rule: { ident: string; source: string; available?: string }) => ignoredUpdatesService.unignoreUpdate(rule));
+  register('restarts:list', () => pendingRestartService.listPendingRestarts());
+  register('package:details', async (_event, pkg: Package) => {
+    const catalog = CATALOG.find((item) => item.ident === pkg.ident && (item.source || 'winget') === (pkg.source || 'winget'));
+    const fallback = {
+      name: pkg.name,
+      ident: pkg.ident,
+      source: pkg.source,
+      version: pkg.version,
+      available: pkg.available,
+      publisher: '',
+      description: catalog?.description || '',
+      homepage: catalog?.homepage || '',
+      downloadUrl: '',
+      installerType: '',
+      size: undefined,
+    };
+    if (capabilities.kind !== 'windows' || pkg.source !== 'winget') return fallback;
+    try {
+      return await winget.show(pkg, logger('winget'));
+    } catch {
+      return fallback;
+    }
+  });
+  register('tray:set-update-count', (_event, count: number) => { updateTray(count); });
   register('winget:search', (_event, query: string) => capabilities.kind === 'windows'
     ? winget.search(query, logger('winget'))
     : capabilities.kind === 'linux'
       ? installersService.linuxSearch(capabilities.packageSources, query, logger('linux'))
       : brewService.search(query, logger('brew')));
-  register('winget:install', (_event, ident: string, silent: boolean) => winget.install(ident, silent, logger(m('kurulum', 'install'))));
-  register('winget:upgrade', (_event, pkg: Package, silent: boolean) => winget.upgrade(pkg, silent, logger(m('güncelleme', 'update'))));
+  register('winget:install', async (_event, ident: string, silent: boolean) => {
+    const code = await winget.install(ident, silent, logger(m('kurulum', 'install')));
+    if (pendingRestartService.isRebootCode(code)) {
+      pendingRestartService.recordPendingRestart({ name: ident, ident, source: 'winget', operation: 'install', code });
+    }
+    return code;
+  });
+  register('winget:upgrade', async (_event, pkg: Package, silent: boolean) => {
+    const code = await winget.upgrade(pkg, silent, logger(m('güncelleme', 'update')));
+    if (pendingRestartService.isRebootCode(code)) {
+      pendingRestartService.recordPendingRestart({ name: pkg.name, ident: pkg.ident, source: pkg.source || 'winget', operation: 'update', code });
+    }
+    return code;
+  });
   register('winget:upgrade-all', (_event, silent: boolean) => winget.upgradeAll(silent, logger(m('güncelleme', 'update'))));
-  register('winget:uninstall', (_event, pkg: Package, silent: boolean) => winget.uninstall(pkg, silent, logger(m('kaldırma', 'uninstall'))));
+  register('winget:uninstall', async (_event, pkg: Package, silent: boolean) => {
+    const code = await winget.uninstall(pkg, silent, logger(m('kaldırma', 'uninstall')));
+    if (pendingRestartService.isRebootCode(code)) {
+      pendingRestartService.recordPendingRestart({ name: pkg.name, ident: pkg.ident, source: pkg.source || 'winget', operation: 'uninstall', code });
+    }
+    return code;
+  });
   register('winget:download', async (_event, ident: string): Promise<DownloadResult> => winget.download(ident, logger(m('indirme', 'download'))));
   register('winget:pin-list', () => winget.listPins(logger('winget')));
   register('winget:pin-add', (_event, ident: string) => winget.addPin(ident, logger('winget')));
@@ -563,10 +639,21 @@ export function registerIpc(): void {
     const id = requestId || `update-${Date.now()}`;
     if (requestId) installCancellations.set(id, () => { cancelled = true; });
     try {
-      return await installersService.upgradeQueue(items, silent, id, (progress) => {
+      // Eski renderer listesi veya doğrudan IPC çağrısı da yok sayılan paketi güncelleyemez.
+      const allowed = items.filter((item) => !ignoredUpdatesService.isIgnoredUpdate(item));
+      const skipped = items.filter(ignoredUpdatesService.isIgnoredUpdate);
+      const results = await installersService.upgradeQueue(allowed, silent, id, (progress) => {
         mainWindow?.webContents.send('update:queue-progress', progress);
         if (progress.line) emit(m('güncelleme', 'update'), progress.line);
       }, () => cancelled);
+      return [...results, ...skipped.map((item) => ({
+        name: item.name,
+        ident: item.ident,
+        source: item.source as PackageSource,
+        ok: false,
+        code: -1,
+        message: m('Bu paket veya sürüm yok sayılıyor; güncelleme atlandı.', 'This package or version is ignored; update skipped.'),
+      }))];
     } finally {
       installCancellations.delete(id);
     }
@@ -603,12 +690,16 @@ export function registerIpc(): void {
         available: '',
         source: '',
       }, silent, logger(scope));
+      const ok = code === 0 || pendingRestartService.isRebootCode(code);
+      if (ok && pendingRestartService.isRebootCode(code)) {
+        pendingRestartService.recordPendingRestart({ name: app.name, ident: app.ident, source: 'winget', operation: 'uninstall', code });
+      }
       return {
-        ok: code === 0,
+        ok,
         code,
         method: 'winget',
         usedQuiet: false,
-        message: code === 0
+        message: ok
           ? mf('{name} kaldırıldı.', '{name} was removed.', { name: app.name })
           : mf('{name} kaldırılamadı (kod {code}).', '{name} could not be removed (code {code}).', { name: app.name, code }),
       };

@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { detectPlatform, getCapabilities } from '../shared/platform';
 import type {
-  AppApi, InstallItem, InstallProgress, InstallResult, LeftoverProgress, LogEntry, MalwareScanProgress, UpdateProgress,
+  AppApi, InstallItem, InstallProgress, InstallResult, LeftoverProgress, LogEntry, MalwareScanProgress, TabId, UpdateProgress,
 } from '../shared/types';
 
 const platform = detectPlatform(process.platform);
@@ -31,6 +31,17 @@ const api: AppApi = {
   wingetList: () => ipcRenderer.invoke('winget:list'),
   wingetUpdates: () => ipcRenderer.invoke('winget:updates'),
   updateList: (source) => ipcRenderer.invoke('updates:list', source),
+  ignoredUpdates: () => ipcRenderer.invoke('updates:ignored'),
+  ignoreUpdate: (rule) => ipcRenderer.invoke('updates:ignore', rule),
+  unignoreUpdate: (rule) => ipcRenderer.invoke('updates:unignore', rule),
+  pendingRestarts: () => ipcRenderer.invoke('restarts:list'),
+  packageDetails: (pkg) => ipcRenderer.invoke('package:details', pkg),
+  setTrayUpdateCount: async (count) => { await ipcRenderer.invoke('tray:set-update-count', count); },
+  onNavigateTab: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, tab: TabId) => callback(tab);
+    ipcRenderer.on('navigation:tab', listener);
+    return () => ipcRenderer.removeListener('navigation:tab', listener);
+  },
   wingetSearch: (query) => ipcRenderer.invoke('winget:search', query),
   wingetInstall: (ident, silent) => ipcRenderer.invoke('winget:install', ident, silent),
   wingetUpgrade: (pkg, silent) => ipcRenderer.invoke('winget:upgrade', pkg, silent),
