@@ -142,6 +142,8 @@ function templateText(text) {
   for (const [key, value] of Object.entries(values)) {
     if (value) out = out.split(key).join(value);
   }
+  // JSON-LD fileSize alani eski surumden kalabiliyor; her zaman gercek setup boyutunu yaz.
+  out = out.replace(/("fileSize"\s*:\s*")\d+(")/g, (_full, prefix, suffix) => `${prefix}${setupSize}${suffix}`);
   return out;
 }
 
