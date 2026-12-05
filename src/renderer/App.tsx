@@ -785,27 +785,45 @@ export default function App() {
 
   const notify = useCallback((kind: Toast['kind'], text: string) => setToast({ kind, text }), []);
 
-  useEffect(() => api.onLog((entry) => setLogs((prev) => [...prev.slice(-500), entry])), []);
+  useEffect(() => {
+    const cleanup = api.onLog((entry) => setLogs((prev) => [...prev.slice(-500), entry]));
+    return cleanup;
+  }, []);
 
-  useEffect(() => api.onLeftoverProgress((progress) => {
-    if (progress.requestId === leftoverRequestId.current) setLeftoverProgress(progress);
-  }), []);
+  useEffect(() => {
+    const cleanup = api.onLeftoverProgress((progress) => {
+      if (progress.requestId === leftoverRequestId.current) setLeftoverProgress(progress);
+    });
+    return cleanup;
+  }, []);
 
-  useEffect(() => api.onMalwareProgress((progress) => {
-    if (progress.requestId === malwareRequestId.current) setMalwareProgress(progress);
-  }), []);
+  useEffect(() => {
+    const cleanup = api.onMalwareProgress((progress) => {
+      if (progress.requestId === malwareRequestId.current) setMalwareProgress(progress);
+    });
+    return cleanup;
+  }, []);
 
-  useEffect(() => api.onInstallProgress((progress) => {
-    if (progress.requestId !== installRequestId.current) return;
-    setInstallQueue(progress);
-  }), []);
+  useEffect(() => {
+    const cleanup = api.onInstallProgress((progress) => {
+      if (progress.requestId !== installRequestId.current) return;
+      setInstallQueue(progress);
+    });
+    return cleanup;
+  }, []);
 
-  useEffect(() => api.onUpdateQueueProgress((progress) => {
-    if (progress.requestId !== updateQueueRequestId.current) return;
-    setUpdateQueueProgress(progress);
-  }), []);
+  useEffect(() => {
+    const cleanup = api.onUpdateQueueProgress((progress) => {
+      if (progress.requestId !== updateQueueRequestId.current) return;
+      setUpdateQueueProgress(progress);
+    });
+    return cleanup;
+  }, []);
 
-  useEffect(() => api.onUpdateProgress((progress) => setUpdateProgress(progress)), []);
+  useEffect(() => {
+    const cleanup = api.onUpdateProgress((progress) => setUpdateProgress(progress));
+    return cleanup;
+  }, []);
 
   useEffect(() => {
     if (!updatingQueue && !installing) return;
@@ -880,7 +898,10 @@ export default function App() {
     void api.managedPolicyFiles().then(setManagedFixes).catch(() => undefined);
   }, []);
 
-  useEffect(() => api.onCloseRequest(() => setClosePrompt(true)), []);
+  useEffect(() => {
+    const cleanup = api.onCloseRequest(() => setClosePrompt(true));
+    return cleanup;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1052,7 +1073,7 @@ export default function App() {
     const content = format === 'json'
       ? JSON.stringify({
         generatedAt: new Date().toISOString(),
-        version: '2.0.3',
+        version: '2.0.4',
         engines: malwareEngines.map(engineLabel),
         scanned: malwareResult?.scanned ?? {},
         totalFindings: malwareResult?.findings.length ?? 0,
@@ -1295,7 +1316,10 @@ export default function App() {
     void api.setTrayUpdateCount(updates.length).catch(() => undefined);
   }, [updates.length]);
 
-  useEffect(() => api.onNavigateTab((next) => setTab(next)), []);
+  useEffect(() => {
+    const cleanup = api.onNavigateTab((next) => setTab(next));
+    return cleanup;
+  }, []);
 
   useEffect(() => {
     if (tab !== 'home' && tab !== 'updates') return;
@@ -2358,7 +2382,7 @@ export default function App() {
           </div>
           <div className="sidebar-foot">
             <span className="dot" style={{ background: 'var(--accent)' }} />
-            {t('Sistem Bakım Merkezi · v2.0.3')}
+            {t('Sistem Bakım Merkezi · v2.0.4')}
           </div>
         </div>
       </aside>
