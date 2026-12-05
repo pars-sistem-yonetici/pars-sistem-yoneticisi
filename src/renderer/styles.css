@@ -1071,6 +1071,10 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .selected-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-install { width: 100%; }
+.library-retry { width: 100%; margin-top: 8px; }
+.software-foot code { flex: 1 1 auto; min-width: 0; }
+.software-detail { flex: 0 0 auto; font-size: 11px; }
+.pending-restart-card { border-color: rgba(var(--warn-rgb), .45); }
 @media (max-width: 1100px) {
   .library-layout { grid-template-columns: minmax(0, 1fr); }
   .library-selection { position: static; }

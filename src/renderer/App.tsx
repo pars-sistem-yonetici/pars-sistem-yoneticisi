@@ -33,6 +33,7 @@ import type {
   ShellExtensionItem,
   InstalledApp,
   InstallProgress,
+  IgnoredUpdateRule,
   Language,
   Leftover,
   LeftoverProgress,
@@ -48,8 +49,10 @@ import type {
   ManagedPolicyFixId,
   OptimizationProfile,
   Package,
+  PackageDetails,
   PackageManagerStatus,
   PackageSource,
+  PendingRestart,
   PosixAuditReport,
   PosixAuditSectionId,
   PosixAuditStatus,
@@ -653,6 +656,13 @@ export default function App() {
   const [drivesLoading, setDrivesLoading] = useState(true);
 
   const [updates, setUpdates] = useState<Package[]>([]);
+  const [ignoredUpdates, setIgnoredUpdates] = useState<IgnoredUpdateRule[]>([]);
+  const [showIgnoredUpdates, setShowIgnoredUpdates] = useState(false);
+  const [pendingRestarts, setPendingRestarts] = useState<PendingRestart[]>([]);
+  const [packageDetail, setPackageDetail] = useState<PackageDetails | null>(null);
+  const [packageDetailLoading, setPackageDetailLoading] = useState(false);
+  const [failedUpdateItems, setFailedUpdateItems] = useState<Package[]>([]);
+  const [failedInstallItems, setFailedInstallItems] = useState<RecommendedSoftware[]>([]);
   const [pins, setPins] = useState<WingetPin[]>([]);
   const [pinIdent, setPinIdent] = useState('');
   const [updateSource, setUpdateSource] = useState<'all' | PackageSource>('all');
@@ -687,6 +697,7 @@ export default function App() {
 
   const [diskTargets, setDiskTargets] = useState<CleanTarget[]>([]);
   const [selectedDisk, setSelectedDisk] = useState<Set<string>>(new Set());
+  const [diskScanned, setDiskScanned] = useState(false);
   const [driverScan, setDriverScan] = useState<DriverScanResult | null>(null);
   const [selectedDrivers, setSelectedDrivers] = useState<Set<string>>(new Set());
   const [driverQuery, setDriverQuery] = useState('');
@@ -1039,7 +1050,7 @@ export default function App() {
     const content = format === 'json'
       ? JSON.stringify({
         generatedAt: new Date().toISOString(),
-        version: '2.0.2',
+        version: '2.0.3',
         engines: malwareEngines.map(engineLabel),
         scanned: malwareResult?.scanned ?? {},
         totalFindings: malwareResult?.findings.length ?? 0,
@@ -1257,12 +1268,16 @@ export default function App() {
   }
 
   const refreshUpdates = useCallback(async (source: 'all' | PackageSource = updateSource) => {
-    const [list, statuses] = await Promise.all([
+    const [list, statuses, ignored, restarts] = await Promise.all([
       api.updateList(source),
       api.packageManagerStatus().catch(() => managerStatus),
+      api.ignoredUpdates().catch(() => []),
+      api.pendingRestarts().catch(() => []),
     ]);
     setManagerStatus(statuses);
     setUpdates(list);
+    setIgnoredUpdates(ignored);
+    setPendingRestarts(restarts);
     setSelectedUpdates(new Set());
   }, [updateSource, managerStatus]);
 
@@ -1273,6 +1288,51 @@ export default function App() {
   useEffect(() => {
     if (CAN_INSTALL && tab === 'updates') void refreshPins().catch(() => undefined);
   }, [tab, refreshPins]);
+
+  useEffect(() => {
+    void api.setTrayUpdateCount(updates.length).catch(() => undefined);
+  }, [updates.length]);
+
+  useEffect(() => api.onNavigateTab((next) => setTab(next)), []);
+
+  useEffect(() => {
+    if (tab !== 'home' && tab !== 'updates') return;
+    void api.pendingRestarts().then(setPendingRestarts).catch(() => undefined);
+    void api.ignoredUpdates().then(setIgnoredUpdates).catch(() => undefined);
+  }, [tab]);
+
+  async function openPackageDetails(pkg: Package) {
+    setPackageDetail(null);
+    setPackageDetailLoading(true);
+    try {
+      setPackageDetail(await api.packageDetails(pkg));
+    } catch (error) {
+      notify('error', tf('{name} için paket ayrıntıları alınamadı: {message}', { name: pkg.name, message: (error as Error).message }));
+    } finally {
+      setPackageDetailLoading(false);
+    }
+  }
+
+  async function ignoreUpdate(pkg: Package, onlyAvailable: boolean) {
+    const rules = await api.ignoreUpdate({
+      name: pkg.name,
+      ident: pkg.ident,
+      source: pkg.source,
+      available: onlyAvailable ? pkg.available : '',
+    });
+    setIgnoredUpdates(rules);
+    await refreshUpdates();
+    notify('ok', onlyAvailable
+      ? tf('{name} için {version} sürümü yok sayılıyor.', { name: pkg.name, version: pkg.available })
+      : tf('{name} için güncellemeler yok sayılıyor.', { name: pkg.name }));
+  }
+
+  async function unignoreUpdate(rule: IgnoredUpdateRule) {
+    const rules = await api.unignoreUpdate({ ident: rule.ident, source: rule.source, available: rule.available });
+    setIgnoredUpdates(rules);
+    await refreshUpdates();
+    notify('ok', tf('{name} güncelleme listesine geri eklendi.', { name: rule.name }));
+  }
 
   const refreshApps = useCallback(async () => {
     const list = await api.installedApps();
@@ -1445,6 +1505,12 @@ export default function App() {
       `${item.device} ${item.manufacturer} ${item.provider} ${item.version} ${item.deviceClass}`
         .toLocaleLowerCase('tr-TR').includes(query));
   }, [driverQuery, driverScan]);
+
+  const diskTotalSize = useMemo(() =>
+    diskTargets.reduce((total, item) => total + (item.available ? item.size : 0), 0), [diskTargets]);
+
+  const selectedDiskSize = useMemo(() =>
+    diskTargets.reduce((total, item) => total + (selectedDisk.has(item.key) && item.available ? item.size : 0), 0), [diskTargets, selectedDisk]);
 
   const filteredRecommended = useMemo(() => {
     const locale = lang === 'tr' ? 'tr-TR' : 'en';
@@ -1839,7 +1905,7 @@ export default function App() {
       try {
         // Tek tarama: kök dizinler bir kez gezilir, tüm uygulamalar aynı anda eşleştirilir.
         const scanned = await api.scanLeftoversBatch(
-          apps.map((app) => ({ name: app.name, ident: app.ident })),
+          apps.map((app) => ({ name: app.name, ident: app.ident, installLocation: app.installLocation })),
           requestId,
         );
         const merged = new Map<string, Leftover>();
@@ -1943,6 +2009,8 @@ export default function App() {
         source: item.source ?? 'winget',
       })), silent, requestId);
       const ok = results.filter((result) => result.ok).length;
+      const succeeded = new Set(results.filter((result) => result.ok).map((result) => `${result.source}:${result.ident}`));
+      setFailedInstallItems(items.filter((item) => !succeeded.has(`${item.source ?? 'winget'}:${item.ident}`)));
       notify(ok === results.length ? 'ok' : 'error', tf('{ok}/{total} kurulum tamamlandı.', { ok, total: results.length }));
       await refreshAfterInstall(results.filter((result) => result.ok).map((result) => ({
         ident: result.ident,
@@ -1950,6 +2018,7 @@ export default function App() {
       })));
       setSelectedRec(new Set());
     } catch (error) {
+      setFailedInstallItems(items);
       notify('error', tf('Kurulum kuyruğu başlatılamadı: {message}', { message: (error as Error).message }));
     } finally {
       setInstalling(false);
@@ -1962,7 +2031,7 @@ export default function App() {
     notify('info', t('Kurulum kuyruğu iptal ediliyor…'));
   }
 
-  async function uninstallOne(app: InstalledApp): Promise<number> {
+  async function uninstallOne(app: InstalledApp): Promise<boolean> {
     const result = await api.uninstallApp({
       name: app.name,
       ident: app.ident,
@@ -1971,29 +2040,20 @@ export default function App() {
     });
     if (result.ok) notify('ok', result.message);
     else notify('error', result.message);
-    return result.ok ? 0 : result.code;
+    return result.ok;
   }
 
-  function askLeftoverScan(apps: InstalledApp[]) {
+  function scanLeftoversAfterRemoval(apps: InstalledApp[]) {
     if (!apps.length || !settings?.autoLeftoverScan) return;
-    const label = apps.length === 1 ? apps[0].name : tf('{count} uygulama', { count: apps.length });
-    setConfirm({
-      title: t('Kalıntıları tara'),
-      message: tf('{label} kaldırıldı. Geride kalan dosyalar ve kayıt defteri girdileri taranılsın mı?', { label }),
-      options: [
-        { label: t('Hayır'), value: 'no' },
-        { label: t('Evet, tara'), value: 'yes', kind: 'primary' },
-      ],
-      onChoose: (value) => {
-        if (value === 'yes') void openLeftovers(apps);
-      },
-    });
+    // Geek Uninstaller akışı: üretici kaldırıcısı biter bitmez kalıntılar taranır.
+    // Dosya/kayıt silme ise yalnızca kullanıcı öğeleri seçip ayrıca onayladığında yapılır.
+    void openLeftovers(apps);
   }
 
   async function uninstallApp(app: InstalledApp) {
     setConfirm({
       title: tf('{name} kaldırılsın mı?', { name: app.name }),
-      message: tf('{name} uygulamasının kendi kaldırıcısı çalıştırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırıcı penceresi açılabilir; işlem sonrası kalıntı taraması sorulabilir.', { name: app.name }),
+      message: tf('{name} uygulamasının kendi kaldırıcısı çalıştırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırma bitince kalıntılar otomatik taranır; silme için ayrıca onay istenir.', { name: app.name }),
       warning: t('Bu işlem geri alınamaz. Kaldırılan uygulamalar Microsoft Store veya üretici web sitesi üzerinden yeniden yüklenebilir.'),
       options: [
         { label: t('Vazgeç'), value: 'cancel' },
@@ -2003,9 +2063,9 @@ export default function App() {
         if (value !== 'remove') return;
         void run(tf('{name} kaldırılıyor', { name: app.name }), async () => {
           await ensureRestorePoint();
-          const code = await uninstallOne(app);
-          await refreshAfterUninstall([app]);
-          if (code === 0) askLeftoverScan([app]);
+          const removed = await uninstallOne(app);
+          await refreshAfterUninstall(removed ? [app] : []);
+          if (removed) scanLeftoversAfterRemoval([app]);
         });
       },
     });
@@ -2022,6 +2082,8 @@ export default function App() {
       await ensureRestorePoint();
       const results = await api.updateQueue(items, silent, requestId);
       const ok = results.filter((result) => result.ok).length;
+      const succeeded = new Set(results.filter((result) => result.ok).map((result) => `${result.source}:${result.ident}`));
+      setFailedUpdateItems(items.filter((item) => !succeeded.has(`${item.source}:${item.ident}`)));
       notify(ok === results.length ? 'ok' : 'error', tf('{ok}/{total} güncelleme tamamlandı.', { ok, total: results.length }));
       for (const result of results.filter((entry) => !entry.ok)) {
         notify('error', tf('{name} güncellenemedi: {message}', { name: result.name, message: result.message }));
@@ -2029,6 +2091,7 @@ export default function App() {
       await refreshUpdates();
       await refreshApps();
     } catch (error) {
+      setFailedUpdateItems(items);
       notify('error', tf('Güncelleme kuyruğu başlatılamadı: {message}', { message: (error as Error).message }));
     } finally {
       setUpdatingQueue(false);
@@ -2039,6 +2102,12 @@ export default function App() {
   function cancelUpdateQueue() {
     api.updateQueueCancel(updateQueueRequestId.current);
     notify('info', t('Güncelleme kuyruğu iptal ediliyor…'));
+  }
+
+  function cancelAllQueues() {
+    if (installing) api.installCancel(installRequestId.current);
+    if (updatingQueue) api.updateQueueCancel(updateQueueRequestId.current);
+    notify('info', t('Aktif kuyruklar iptal ediliyor…'));
   }
 
   function requestPin() {
@@ -2183,6 +2252,9 @@ export default function App() {
             ><UiIcon label="İptal et" />
               {t('İptal et')}
             </button>
+            <button className="btn btn-small btn-danger-ghost" onClick={cancelAllQueues}>
+              <UiIcon label="Tümünü iptal et" />{t('Tümünü iptal et')}
+            </button>
           </div>
           <div className="global-progress-track">
             <div className="global-progress-fill" style={{ width: `${activeProgress?.percent ?? 0}%` }} />
@@ -2284,7 +2356,7 @@ export default function App() {
           </div>
           <div className="sidebar-foot">
             <span className="dot" style={{ background: 'var(--accent)' }} />
-            {t('Sistem Bakım Merkezi · v2.0.2')}
+            {t('Sistem Bakım Merkezi · v2.0.3')}
           </div>
         </div>
       </aside>
@@ -2342,6 +2414,23 @@ export default function App() {
                 <Meter icon="ram" label={t('RAM Kullanımı')} value={snapshot?.memoryPercent ?? 0} text={`${snapshot?.memoryPercent.toFixed(0) ?? '—'}% · ${sizeText(snapshot?.memoryAvailable ?? 0)} ${t('Boş')}`} tone="var(--meter-ram)" />
                 <Meter icon="disk" label={`${t('Boş Depolama')} (${snapshot?.diskPath || (CAPABILITIES.kind === 'windows' ? 'C:\\' : '/')})`} value={snapshot?.diskPercent ?? 0} text={`${sizeText(snapshot?.diskFree ?? 0)} / ${sizeText(snapshot?.diskTotal ?? 0)}`} tone="var(--meter-disk)" />
               </div>
+              {pendingRestarts.length > 0 && (
+                <div className="card pending-restart-card">
+                  <div className="card-top">
+                    <h3 style={{ margin: 0 }}><UiIcon label="Yeniden başlatma gerekiyor" />{t('Yeniden başlatma gerekiyor')}</h3>
+                    <span className="badge badge-warn">{pendingRestarts.length}</span>
+                  </div>
+                  <p className="muted small">{t('Aşağıdaki paket işlemleri tamamlandı; değişikliklerin etkinleşmesi için bilgisayarı yeniden başlatın. Kayıtlar gerçek yeniden başlatmaya kadar korunur.')}</p>
+                  <div className="mini-list">
+                    {pendingRestarts.slice(0, 6).map((item) => (
+                      <div className="setting-row" key={`${item.source}:${item.ident}:${item.operation}`}>
+                        <div><strong>{item.name}</strong><small>{item.ident || item.source} · {t(item.operation === 'install' ? 'Kurulum' : item.operation === 'update' ? 'Güncelleme' : 'Kaldırma')}</small></div>
+                        <span className="mono small">{t('kod')} {item.code}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="card">
                 <div className="card-head">
                   <h3><UiIcon label="Tüm diskler" />{t('Tüm diskler')}</h3>
@@ -2409,6 +2498,11 @@ export default function App() {
                       {selectedUpdates.size ? t('Seçilenleri güncelle') : t('Tümünü güncelle')}
                     </button>
                   )}
+                  {CAN_INSTALL && failedUpdateItems.length > 0 && (
+                    <button className="btn" disabled={updatingQueue} onClick={() => void upgradePackages(failedUpdateItems)}>
+                      <UiIcon label="Yeniden dene" />{tf('Başarısızları yeniden dene ({count})', { count: failedUpdateItems.length })}
+                    </button>
+                  )}
                 </div>
               </div>
               <SourceDock
@@ -2420,6 +2514,37 @@ export default function App() {
                 statuses={managerStatus} t={t}
                 title={t('Güncelleme kaynağı')} titleIcon="RefreshCw"
               />
+              {ignoredUpdates.length > 0 && (
+                <div className="card">
+                  <div className="card-top">
+                    <h3 style={{ margin: 0 }}><UiIcon label="Yok sayılan güncellemeler" />{t('Yok sayılan güncellemeler')}</h3>
+                    <div className="toolbar-actions">
+                      <span className="badge">{ignoredUpdates.length}</span>
+                      <button className="btn btn-small" onClick={() => setShowIgnoredUpdates((value) => !value)}>
+                        {showIgnoredUpdates ? t('Gizle') : t('Göster')}
+                      </button>
+                    </div>
+                  </div>
+                  {showIgnoredUpdates && (
+                    <div className="table-wrap">
+                      <table>
+                        <thead><tr><th>{t('Uygulama')}</th><th>{t('Kimlik')}</th><th>{t('Sürüm')}</th><th>{t('Kaynak')}</th><th className="col-actions">{t('İşlem')}</th></tr></thead>
+                        <tbody>
+                          {ignoredUpdates.map((rule) => (
+                            <tr key={`${rule.source}:${rule.ident}:${rule.available}`}>
+                              <td>{rule.name}</td>
+                              <td className="mono">{rule.ident}</td>
+                              <td>{rule.available || t('Tüm sürümler')}</td>
+                              <td>{rule.source}</td>
+                              <td><button className="link-btn" onClick={() => void unignoreUpdate(rule)}>{t('Geri ekle')}</button></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
               {CAN_INSTALL && (
                 <div className="card">
                   <div className="card-top">
@@ -2458,7 +2583,7 @@ export default function App() {
                     <thead>
                       <tr>
                         <th className="col-check"><input type="checkbox" checked={selectedUpdates.size === updates.length} onChange={() => toggleAll(updates, pkgKey, selectedUpdates, setSelectedUpdates)} /></th>
-                        <th>{t('Uygulama')}</th><th>{t('Kimlik')}</th><th>{t('Mevcut')}</th><th>{t('Yeni')}</th><th>{t('Kaynak')}</th>
+                        <th>{t('Uygulama')}</th><th>{t('Kimlik')}</th><th>{t('Mevcut')}</th><th>{t('Yeni')}</th><th>{t('Kaynak')}</th><th className="col-actions">{t('İşlem')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2470,6 +2595,13 @@ export default function App() {
                           <td><span className="version-current" title={t('Mevcut sürüm')}>{pkg.version}</span></td>
                           <td><span className="badge badge-green">{pkg.available}</span></td>
                           <td>{sourceLabel(pkg.source)}</td>
+                          <td className="col-actions">
+                            <div className="row-actions">
+                              <button className="link-btn" onClick={() => void openPackageDetails(pkg)}>{t('Detay')}</button>
+                              <button className="link-btn" title={t('Yalnızca bu hedef sürümü atla')} onClick={() => void ignoreUpdate(pkg, true)}>{t('Sürümü atla')}</button>
+                              <button className="link-btn danger" title={t('Paketin tüm güncellemelerini yok say')} onClick={() => void ignoreUpdate(pkg, false)}>{t('Yok say')}</button>
+                            </div>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -2491,7 +2623,7 @@ export default function App() {
               <div className="toolbar">
                 <div>
                   <h2><UiIcon label="Kurulu uygulamalar" />{t('Kurulu uygulamalar')}</h2>
-                  <p className="muted">{t('Uygulama kaldırıldıktan sonra dosya ve kayıt defteri kalıntıları için tarama yapılıp yapılmayacağı sorulur.')}</p>
+                  <p className="muted">{t('Kaldırma tamamlanınca dosya ve kayıt defteri kalıntıları otomatik taranır; silme için seçim ve onay gerekir.')}</p>
                 </div>
                 <div className="toolbar-actions">
                   <input className="search" placeholder={t('Uygulama ara…')} value={appQuery} onChange={(event) => setAppQuery(event.target.value)} />
@@ -2503,7 +2635,7 @@ export default function App() {
                       const chosen = apps.filter((app) => selectedApps.has(appKey(app)));
                       setConfirm({
                         title: t('Uygulamaları kaldır'),
-                        message: tf('{count} uygulama kendi kaldırıcılarıyla kaldırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırıcı pencereleri açılabilir; kaldırma sonrası kalıntı taraması sorulacak.', { count: chosen.length }),
+                        message: tf('{count} uygulama kendi kaldırıcılarıyla kaldırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırıcı pencereleri açılabilir; kalıntılar otomatik taranır ve silme için ayrıca onay istenir.', { count: chosen.length }),
                         options: [{ label: t('İptal'), value: 'cancel' }, { label: t('Kaldır'), value: 'remove', kind: 'danger' }],
                         onChoose: (value) => {
                           if (value !== 'remove') return;
@@ -2511,11 +2643,11 @@ export default function App() {
                             await ensureRestorePoint();
                             const removed: InstalledApp[] = [];
                             for (const app of chosen) {
-                              if (await uninstallOne(app) === 0) removed.push(app);
+                              if (await uninstallOne(app)) removed.push(app);
                             }
                             await refreshAfterUninstall(removed);
-                            // Soru yalnızca tüm kaldırma işlemleri bittikten sonra gösterilir.
-                            if (removed.length) askLeftoverScan(removed);
+                            // Tarama yalnızca tüm kaldırma işlemleri bittikten sonra başlatılır.
+                            if (removed.length) scanLeftoversAfterRemoval(removed);
                           });
                         },
                       });
@@ -2921,7 +3053,7 @@ export default function App() {
                   <p className="muted">{t('Kategoriler sabittir; Tara yalnızca boyutları günceller. Seçtiklerinizi temizleyin; kilitli dosyalar atlanır ve klasörlerin kendisi silinmez.')}</p>
                 </div>
                 <div className="toolbar-actions">
-                  <button className="btn" onClick={() => void run(t('Disk taranıyor'), async () => { setDiskTargets(await api.diskScan()); })}><UiIcon label="Tara" />{t('Tara')}</button>
+                  <button className="btn" onClick={() => void run(t('Disk taranıyor'), async () => { setDiskTargets(await api.diskScan()); setDiskScanned(true); })}><UiIcon label="Tara" />{t('Tara')}</button>
                   <button className="btn" onClick={() => void api.diskCleanupLogPath().then((file) => api.openPath(file)).catch((error: Error) => notify('error', error.message))}><UiIcon label="Temizlik kaydını aç" />{t('Temizlik kaydını aç')}</button>
                   <button
                     className="btn btn-danger-ghost"
@@ -2941,6 +3073,7 @@ export default function App() {
                             const ok = results.filter((result) => result.ok).length;
                             notify(ok ? 'ok' : 'error', tf('{ok}/{total} kategori temizlendi.', { ok, total: results.length }));
                             setDiskTargets(await api.diskScan());
+                            setDiskScanned(true);
                             setSelectedDisk(new Set());
                           });
                         },
@@ -2951,6 +3084,14 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              {diskScanned && (
+                <div className="notice disk-scan-summary" aria-live="polite">
+                  <div>
+                    <b>{tf('Tarama tamamlandı: toplam {size} temizlenebilir alan bulundu.', { size: sizeText(diskTotalSize) })}</b>
+                    <p className="muted">{tf('Seçili {count} kategori: {size}', { count: selectedDisk.size, size: sizeText(selectedDiskSize) })}</p>
+                  </div>
+                </div>
+              )}
               <div className="notice recycle-drives">
                 <div>
                   <b>{t('Geri Dönüşüm Kutusu sürücüleri')}</b>
@@ -3203,6 +3344,12 @@ export default function App() {
                             <div className="software-foot">
                               <code>{item.ident}</code>
                               {installed && <span className="badge badge-green">{t('kurulu')}</span>}
+                              <button
+                                type="button"
+                                className="link-btn software-detail"
+                                onClick={(event) => { event.stopPropagation(); void openPackageDetails({ name: item.name, ident: item.ident, version: '', available: '', source: item.source ?? 'winget' }); }}
+                                onKeyDown={(event) => event.stopPropagation()}
+                              >{t('Detay')}</button>
                             </div>
                           </div>
                         );
@@ -3225,9 +3372,16 @@ export default function App() {
                     </ul>
                   ) : <p className="empty">{t('Henüz uygulama seçilmedi.')}</p>}
                   {CAN_INSTALL ? (
-                    <button className="btn btn-primary library-install" disabled={installing || !selectedRecommended.length} onClick={() => void installSoftware(selectedRecommended)}>
-                      <UiIcon label="Yükle" />{installing ? t('Kuruluyor…') : t('Yükle')}
-                    </button>
+                    <>
+                      <button className="btn btn-primary library-install" disabled={installing || !selectedRecommended.length} onClick={() => void installSoftware(selectedRecommended)}>
+                        <UiIcon label="Yükle" />{installing ? t('Kuruluyor…') : t('Yükle')}
+                      </button>
+                      {failedInstallItems.length > 0 && (
+                        <button className="btn library-retry" disabled={installing} onClick={() => void installSoftware(failedInstallItems)}>
+                          <UiIcon label="Yeniden dene" />{tf('Başarısızları yeniden kur ({count})', { count: failedInstallItems.length })}
+                        </button>
+                      )}
+                    </>
                   ) : <p className="muted small">{t('Bu platformda kurulum kapalıdır; yalnızca arama ve listeleme kullanılabilir.')}</p>}
                 </aside>
               </div>
@@ -3471,6 +3625,7 @@ export default function App() {
                         <td>{pkg.source || 'winget'}</td>
                         <td className="col-actions">
                           <div className="row-actions">
+                            <button className="link-btn" onClick={() => void openPackageDetails(pkg)}>{t('Detay')}</button>
                             {CAN_INSTALL ? (
                               <>
                                 <button className="link-btn" onClick={() => void run(t('İndiriliyor'), async () => {
@@ -3737,8 +3892,8 @@ export default function App() {
                 {CAN_INSTALL && (
                   <>
                     <Toggle
-                      label={t('Kaldırma sonrası kalıntı sorusu')}
-                      hint={t('Uygulama kaldırıldığında dosya ve kayıt defteri kalıntı taraması yapılıp yapılmayacağını sorar.')}
+                      label={t('Kaldırma sonrası kalıntı taraması')}
+                      hint={t('Üretici kaldırıcısı bitince dosya ve kayıt defteri kalıntılarını otomatik tarar; silme için ayrıca onay ister.')}
                       checked={settings.autoLeftoverScan}
                       onChange={(value) => { setSettings((prev) => prev ? { ...prev, autoLeftoverScan: value } : prev); void api.setSettings({ autoLeftoverScan: value }); }}
                     />
@@ -4708,6 +4863,35 @@ export default function App() {
       </main>
 
       {toast && <div className={`toast toast-${toast.kind}`}>{toast.text}</div>}
+
+      {(packageDetailLoading || packageDetail) && (
+        <div className="modal-backdrop" role="presentation">
+          <div className="modal wide" role="dialog" aria-modal="true" aria-label={t('Paket ayrıntıları')}>
+            {packageDetailLoading ? (
+              <p className="muted">{t('Paket ayrıntıları yükleniyor…')}</p>
+            ) : packageDetail && (
+              <>
+                <h2><Avatar name={packageDetail.name} src={updateIcon(packageDetail, apps)} />{packageDetail.name}</h2>
+                <p className="muted">{packageDetail.description || t('Bu paket için açıklama bulunamadı.')}</p>
+                <dl className="summary compact">
+                  <div><dt>{t('Yayıncı')}</dt><dd>{packageDetail.publisher || '—'}</dd></div>
+                  <div><dt>{t('Kimlik')}</dt><dd className="mono">{packageDetail.ident}</dd></div>
+                  <div><dt>{t('Kaynak')}</dt><dd>{sourceLabel(packageDetail.source)}</dd></div>
+                  <div><dt>{t('Mevcut sürüm')}</dt><dd>{packageDetail.version || '—'}</dd></div>
+                  <div><dt>{t('Yeni sürüm')}</dt><dd>{packageDetail.available || '—'}</dd></div>
+                  <div><dt>{t('Kurucu türü')}</dt><dd>{packageDetail.installerType || '—'}</dd></div>
+                  <div><dt>{t('İndirme boyutu')}</dt><dd>{packageDetail.size !== undefined ? sizeText(packageDetail.size) : '—'}</dd></div>
+                  <div><dt>{t('Ana sayfa')}</dt><dd className="small">{packageDetail.homepage || '—'}</dd></div>
+                  <div><dt>{t('İndirme adresi')}</dt><dd className="small mono">{packageDetail.downloadUrl || '—'}</dd></div>
+                </dl>
+              </>
+            )}
+            <div className="modal-actions">
+              <button className="btn" onClick={() => { setPackageDetail(null); setPackageDetailLoading(false); }}><UiIcon label="Kapat" />{t('Kapat')}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {leftoverTarget && (
         <div className="modal-backdrop" role="presentation">
