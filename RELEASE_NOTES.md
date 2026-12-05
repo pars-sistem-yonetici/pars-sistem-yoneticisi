@@ -1,17 +1,17 @@
 # Pars Sistem Yöneticisi 2.0.3
 
-UniGetUI karşılaştırmasındaki uygun iyileştirmeler uygulandı: kaldırma sonrası otomatik kalıntı taraması, kalıcı yeniden başlatma takibi, güncelleme yok sayma, paket ayrıntıları, başarısız işlemleri yeniden deneme, toplu iptal ve tepsi güncelleme sayacı. Disk Temizleme artık tarama sonucunun toplam boyutunu gösteriyor. POSIX salt-okunur çekirdek değişmedi.
+Bu sürümde kaldırma sonrası otomatik kalıntı taraması, kalıcı yeniden başlatma takibi, güncelleme yok sayma, paket ayrıntıları, başarısız işlemleri yeniden deneme, toplu iptal ve tepsi güncelleme sayacı eklendi. Disk Temizleme artık tarama sonucunun toplam boyutunu gösteriyor. 6 yeni paket kaynağı (MacPorts, pip, uv, Bun, .NET Tool, PSGallery) desteklendi. POSIX salt-okunur çekirdek değişmedi.
 
 ## Bu sürümde
 
-- **Geek tarzı kaldırma:** Üretici kaldırıcısı çalıştırıldıktan sonra kalıntı taraması sorulmadan açılır; dosya ve kayıt defteri kalıntıları tek listede toplanır. Silme yine seçim ve açık onay ister; kalıcı silme ayrı onay penceresiyle korunur.
-- **Daha isabetli kalıntı taraması:** Kaldırılan uygulamanın kayıt defterindeki `installLocation` değeri doğrudan taranır. Genel sistem kökleri, korumalı yollar, sembolik bağlantılar ve hariç tutulan uzantılar atlanır. Üretici kaldırıcısı `3010`/`1641` kodlarıyla biterse işlem başarılı sayılır.
+- **Üretici kaldırıcı tabanlı kalıntı temizleme:** Kaldırma işlemi biter bitmez kurulum klasörü ve kayıt defteri anahtarı taranır. Genel sistem kökleri, korumalı yollar, sembolik bağlantılar ve hariç tutulan uzantılar atlanır. Silme seçim ve açık onayla yapılır; kalıcı silme ayrı onay penceresiyle korunur.
 - **Bekleyen yeniden başlatmalar:** Kurulum, güncelleme ve kaldırma sonrası `3010`/`1641` ve winget yeniden başlatma kodları kalıcı kayda yazılır. Anasayfadaki kart, gerçek sistem yeniden başlatmasına kadar kayıtları korur; uygulamanın yeniden açılması kayıtları silmez.
-- **Güncellemeleri yok sayma:** Bir paketin tüm güncellemeleri veya yalnızca belirli bir hedef sürüm yok sayılabilir. Yok sayılanlar listesi kaynak, kimlik ve sürümle birlikte gösterilir ve geri eklemeye izin verir. Bu davranış winget pin’inden bağımsızdır.
+- **Güncellemeleri yok sayma:** Bir paketin tüm güncellemeleri veya yalnızca belirli bir hedef sürüm yok sayılabilir. Yok sayılanlar listesi kaynak, kimlik ve sürümle birlikte gösterilir ve geri eklemeye izin verir. Bu davranış winget pin'inden bağımsızdır.
 - **Paket ayrıntıları:** Güncelleme tablosu, arama sonuçları ve kütüphane kartlarından `winget show` tabanlı yayıncı, açıklama, kaynak, kurucu türü, indirme boyutu, ana sayfa ve indirme adresi görüntülenir.
-- **Dayanıklı kuyruklar:** Başarısız güncelleme ve kurulum öğeleri tek düğmeyle yeniden denenir. İlerleme çubuğundaki “Tümünü iptal et” hem kurulum hem güncelleme kuyruğunu durdurur. Tepsi simgesi güncelleme sayısını gösterir; menüden Güncellemeler sekmesine gidilir.
+- **Dayanıklı kuyruklar:** Başarısız güncelleme ve kurulum öğeleri tek düğmeyle yeniden denenir. İlerleme çubuğundaki "Tümünü iptal et" hem kurulum hem güncelleme kuyruğunu durdurur. Tepsi simgesi güncelleme sayısını gösterir; menüden Güncellemeler sekmesine gidilir.
 - **Disk Temizleme toplamı:** Tarama tamamlandığında bulunan toplam boyut ve seçili kategorilerin toplamı gösterilir.
-- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek/geri yükleme noktası ve salt-okunur tarama varsayılanı değişmedi. `updates:ignore`, `updates:unignore` ve diğer yeni yazma kanalları macOS/Linux’ta `UNSUPPORTED_ON_POSIX` ile reddedilir. Telemetri, uzak komut ve CLI/headless mod yoktur.
+- **Yeni paket kaynakları:** MacPorts (macOS), pip, uv, Bun, .NET Tool, PSGallery (Windows/macOS/Linux) desteği eklendi. Arama ve güncelleme taramaları artık tüm kaynaklarda paralel çalışır.
+- **Güvenlik modeli korundu:** Yönetici onayı, açık kullanıcı onayı, zorunlu yedek/geri yükleme noktası ve salt-okunur tarama varsayılanı değişmedi. `updates:ignore`, `updates:unignore` ve diğer yeni yazma kanalları macOS/Linux'ta `UNSUPPORTED_ON_POSIX` ile reddedilir. Telemetri, uzak komut ve CLI/headless mod yoktur.
 - **Katalog:** 297 uygulama ve doğrulanmış winget kimlikleri değişmeden korunur.
 
 ## Platform kapsamı
@@ -24,7 +24,7 @@ UniGetUI karşılaştırmasındaki uygun iyileştirmeler uygulandı: kaldırma s
 
 - `npm run build` başarılı; TypeScript (renderer + main) ve Vite derlemesi tamamlandı.
 - Yeni özellik smoke testi 15/15 geçti: sürüm bazlı ve paket bazlı yok sayma, yok sayılanı geri ekleme, kalıcı yeniden başlatma kaydı ve tekilleştirme, sıfır kodun kaydedilmemesi, winget yeniden başlatma HRESULT tanıması, `winget show` yayıncı/ana sayfa/indirme adresi/kurucu türü/boyut ayrıştırması.
-- POSIX IPC smoke testleri macOS ve Linux workflow’lerinde çalışır; `updates:ignore` ve `updates:unignore` dahil tüm yazma kanallarının reddedildiğini doğrular.
+- POSIX IPC smoke testleri macOS ve Linux workflow'lerinde çalışır; `updates:ignore` ve `updates:unignore` dahil tüm yazma kanallarlarının reddedildiğini doğrular.
 - macOS özetleri `SHA256SUMS-macOS.txt`, Linux özetleri `SHA256SUMS-Linux.txt` dosyasındadır; Windows özetleri aşağıdaki tabloda yer alır.
 
 ## İndirme

@@ -17,7 +17,7 @@ TypeScript + Electron + React karşılığıdır; eski `YazilimYoneticisi/` klas
 
 ## 🆕 2.0.3 birleşik sürümü
 
-- **Geek tarzı kaldırma:** Üreticinin kaldırıcısı çalıştırıldıktan sonra kalıntı taraması otomatik açılır; dosya ve kayıt defteri kalıntıları tek listede toplanır. Silme yine seçim ve açık onay ister, kalıcı silmede ayrıca onay penceresi çıkar.
+- **Üretici kaldırıcı tabanlı kalıntı temizleme:** Kaldırma işlemi biter bitmez kurulum klasörü ve kayıt defteri anahtarı taranır. Genel sistem kökleri, korumalı yollar, sembolik bağlantılar ve hariç tutulan uzantılar atlanır. Silme seçim ve açık onayla yapılır; kalıcı silme ayrı onay penceresiyle korunur.
 - **Daha isabetli kalıntı taraması:** Kaldırılan uygulamanın `installLocation` değeri doğrudan taranır; genel sistem kökleri ve korumalı yollar atlanır. Üretici kaldırıcısı `3010`/`1641` yeniden başlatma kodlarıyla biterse işlem başarılı sayılır ve kayda geçirilir.
 - **Bekleyen yeniden başlatmalar:** Kurulum, güncelleme ve kaldırma sonrası yeniden başlatma gerektiren işlemler kalıcı olarak izlenir. Anasayfadaki kart, gerçek sistem yeniden başlatmasına kadar kayıtları korur.
 - **Güncellemeleri yok sayma:** Bir paketin tüm güncellemeleri veya yalnızca belirli bir hedef sürüm atlanabilir; yok sayılanlar listesi geri eklemeye izin verir. Bu davranış winget pin’inden bağımsızdır.
@@ -395,7 +395,7 @@ application; the legacy `YazilimYoneticisi/` folder is left untouched.
 
 ## 🆕 2.0.3 unified release
 
-- **Geek-style uninstall:** Leftover scanning opens automatically after the manufacturer uninstaller runs, collecting file and registry leftovers in one list. Deletion still requires selection and explicit consent, with a separate confirmation for permanent removal.
+- **Manufacturer uninstaller-based leftover cleanup:** After removal finishes, the install folder and registry key are scanned. Generic system roots, protected paths, symbolic links and excluded extensions are skipped. Deletion requires selection and explicit consent; permanent removal has a separate confirmation.
 - **More precise leftovers:** The removed application’s `installLocation` is scanned directly while generic system roots and protected paths are skipped. A manufacturer uninstaller that exits with `3010`/`1641` reboot codes is treated as successful and recorded.
 - **Pending restarts:** Operations that require a reboot after install, update or uninstall are tracked persistently. The home-page card keeps these records until the system actually restarts.
 - **Ignored updates:** All updates for a package or only a specific target version can be skipped; the ignored list allows restoring them. This is independent of winget pins.
