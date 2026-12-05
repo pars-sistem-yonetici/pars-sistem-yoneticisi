@@ -445,10 +445,12 @@ function SourceDock({ value, onChange, statuses, t, title, titleIcon }: {
   const icons: Record<'all' | PackageSource, string> = {
     all: 'SquareCheck', winget: 'AppWindow', choco: 'Package', npm: 'Package', scoop: 'Boxes', brew: 'Boxes',
     apt: 'Package', dnf: 'Package', pacman: 'Boxes', flatpak: 'Boxes', snap: 'Boxes',
+    macports: 'Boxes', pip: 'Package', uv: 'Package', bun: 'Package', dotnet: 'AppWindow', psgallery: 'Boxes',
   };
   const labels: Record<'all' | PackageSource, string> = {
     all: t('Tümü'), winget: 'winget', choco: 'Chocolatey', npm: 'npm', scoop: 'Scoop', brew: 'Homebrew',
     apt: 'APT', dnf: 'DNF', pacman: 'Pacman', flatpak: 'Flatpak', snap: 'Snap',
+    macports: 'MacPorts', pip: 'pip', uv: 'uv', bun: 'Bun', dotnet: '.NET Tool', psgallery: 'PSGallery',
   };
   return (
     <div className="dock-bar" role="group" aria-label={title}>
@@ -2045,7 +2047,7 @@ export default function App() {
 
   function scanLeftoversAfterRemoval(apps: InstalledApp[]) {
     if (!apps.length || !settings?.autoLeftoverScan) return;
-    // Geek Uninstaller akışı: üretici kaldırıcısı biter bitmez kalıntılar taranır.
+    // Üretici kaldırıcısı biter bitmez kalıntı taraması açılır.
     // Dosya/kayıt silme ise yalnızca kullanıcı öğeleri seçip ayrıca onayladığında yapılır.
     void openLeftovers(apps);
   }
@@ -3602,13 +3604,13 @@ export default function App() {
               <div className="toolbar">
                 <div>
                   <h2><UiIcon label="Uygulama ara ve indir" />{t('Uygulama ara ve indir')}</h2>
-                  <p className="muted">{t('winget kataloğunda arama yapın; indirin veya doğrudan kurun.')}</p>
+                  <p className="muted">{t('Tüm paket kaynaklarında (winget, Chocolatey, npm, Scoop, Homebrew, MacPorts, pip, uv, Bun, .NET Tool, PSGallery) arama yapın; indirin veya doğrudan kurun.')}</p>
                 </div>
               </div>
               <form className="search-bar" onSubmit={(event) => {
                 event.preventDefault();
                 if (!searchQuery.trim()) return;
-                void run(t('Katalogda aranıyor'), async () => { setSearchResults(await api.wingetSearch(searchQuery.trim())); });
+                void run(t('Katalogda aranıyor'), async () => { setSearchResults(await api.packageSearch(searchQuery.trim())); });
               }}>
                 <input className="search big" placeholder={t('Örn. firefox, vscode, 7zip…')} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
                 <button className="btn btn-primary" type="submit"><UiIcon label="Ara" />{t('Ara')}</button>
