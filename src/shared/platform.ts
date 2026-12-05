@@ -22,9 +22,9 @@ const POSIX_TABS: readonly TabId[] = [
   'home', 'updates', 'malware', 'duplicates', 'analysis', 'recommended', 'search', 'settings', 'debugging', 'posixaudit',
 ];
 
-const WINDOWS_SOURCES: readonly PackageSource[] = ['winget', 'choco', 'npm', 'scoop'];
-const MACOS_SOURCES: readonly PackageSource[] = ['brew', 'npm'];
-const LINUX_SOURCES: readonly PackageSource[] = ['npm', 'apt', 'dnf', 'pacman', 'flatpak', 'snap'];
+const WINDOWS_SOURCES: readonly PackageSource[] = ['winget', 'choco', 'npm', 'scoop', 'pip', 'uv', 'bun', 'dotnet', 'psgallery'];
+const MACOS_SOURCES: readonly PackageSource[] = ['brew', 'macports', 'npm', 'pip', 'uv', 'bun', 'dotnet', 'psgallery'];
+const LINUX_SOURCES: readonly PackageSource[] = ['npm', 'apt', 'dnf', 'pacman', 'flatpak', 'snap', 'pip', 'uv', 'bun', 'dotnet', 'psgallery'];
 
 const POSIX_ENGINES: readonly MalwareEngine[] = MALWARE_ENGINE_IDS.filter(
   (id): id is MalwareEngine => id !== 'defender',

@@ -15,7 +15,7 @@ export interface WingetPin {
   blocking: boolean;
 }
 
-export type PackageSource = 'winget' | 'choco' | 'npm' | 'scoop' | 'brew' | 'apt' | 'dnf' | 'pacman' | 'flatpak' | 'snap';
+export type PackageSource = 'winget' | 'choco' | 'npm' | 'scoop' | 'brew' | 'apt' | 'dnf' | 'pacman' | 'flatpak' | 'snap' | 'macports' | 'pip' | 'uv' | 'bun' | 'dotnet' | 'psgallery';
 
 /** Uygulama içi güncelleme görünürlük kuralı; winget pin'inden bağımsızdır. */
 export interface IgnoredUpdateRule {
@@ -958,6 +958,28 @@ export interface AppApi {
   wingetPins: () => Promise<WingetPin[]>;
   wingetPinAdd: (ident: string) => Promise<number>;
   wingetPinRemove: (ident: string) => Promise<number>;
+
+  macportsSearch: (query: string) => Promise<Package[]>;
+  pipSearch: (query: string) => Promise<Package[]>;
+  uvSearch: (query: string) => Promise<Package[]>;
+  bunSearch: (query: string) => Promise<Package[]>;
+  dotnetSearch: (query: string) => Promise<Package[]>;
+  psgallerySearch: (query: string) => Promise<Package[]>;
+  packageSearch: (query: string) => Promise<Package[]>;
+
+  macportsUpdates: () => Promise<Package[]>;
+  pipUpdates: () => Promise<Package[]>;
+  uvUpdates: () => Promise<Package[]>;
+  bunUpdates: () => Promise<Package[]>;
+  dotnetUpdates: () => Promise<Package[]>;
+  psgalleryUpdates: () => Promise<Package[]>;
+
+  macportsStatus: () => Promise<{ available: boolean; version: string }>;
+  pipStatus: () => Promise<{ available: boolean; version: string }>;
+  uvStatus: () => Promise<{ available: boolean; version: string }>;
+  bunStatus: () => Promise<{ available: boolean; version: string }>;
+  dotnetStatus: () => Promise<{ available: boolean; version: string }>;
+  psgalleryStatus: () => Promise<{ available: boolean; version: string }>;
   installedApps: () => Promise<InstalledApp[]>;
   scanLeftovers: (name: string, ident: string) => Promise<Leftover[]>;
   scanLeftoversBatch: (targets: LeftoverScanTarget[], requestId?: string) => Promise<AppLeftovers[]>;
