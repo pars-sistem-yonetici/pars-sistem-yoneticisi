@@ -3,42 +3,9 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { AppLeftovers, DeleteResult, Leftover, LeftoverScanTarget } from '../../shared/types';
-import { directorySize, expandVars, isProtectedPath, isRuntimePath, normalizeName, powershellJson, psLiteral, removeTree } from '../util';
+import { directorySize, expandVars, isProtectedPath, isRuntimePath, powershellJson, psLiteral, removeTree } from '../util';
 import { m, mf } from '../i18n-main';
 import { exclusionReason, hasExcludedDescendant, isExcludedPath } from './exclusions';
-
-const GENERIC = new Set([
-  'microsoft', 'corporation', 'corp', 'incorporated', 'inc', 'ltd', 'limited', 'company',
-  'software', 'systems', 'technologies', 'technology', 'windows', 'win32', 'win64', 'x64',
-  'x86', 'amd64', 'setup', 'installer', 'package', 'packages', 'version', 'update', 'updater',
-  'application', 'app', 'the', 'free', 'pro', 'plus', 'build', 'release', 'portable', 'latest',
-  'desktop',
-]);
-const SKIP_DIRS = new Set(['node_modules', '__pycache__', '.git', '.svn', '.hg']);
-/** Uygulama başına sonuç üst sınırı; sınıra ulaşan uygulama için tarama durur. */
-const PER_APP_LIMIT = 300;
-
-interface MatchInfo {
-  words: Set<string>;
-  full: string;
-}
-
-interface ScanState {
-  infos: MatchInfo[];
-  found: Set<string>[];
-  results: Leftover[][];
-  /** Aynı klasörün boyutu birden çok uygulama için yeniden hesaplanmasın. */
-  sizes: Map<string, number>;
-  /** Sonuç sınırına ulaşan uygulama sayısı; hepsi dolunca gezmeyi bırakırız. */
-  full: number;
-  scanned: number;
-  aborted: boolean;
-}
-
-interface PendingItem {
-  index: number;
-  item: Leftover;
-}
 
 export interface LeftoverProgress {
   requestId: string;
@@ -55,144 +22,20 @@ export interface LeftoverScanOptions {
   cancelled?: () => boolean;
 }
 
-function keywords(name: string, ident: string): MatchInfo {
-  const parts = [name];
-  if (ident) parts.push(ident.split('\\').pop()!.replace(/[._]/g, ' '));
-  const words = new Set<string>();
-  for (const part of parts) {
-    for (const token of part.split(/[^A-Za-z0-9çğıöşüÇĞİÖŞÜ]+/)) {
-      const lower = token.toLocaleLowerCase('tr-TR');
-      if (lower.length >= 3 && !/^\d+$/.test(lower) && !GENERIC.has(lower)) words.add(lower);
-      else if (/^v\d+$/.test(lower)) words.add(lower);
-    }
-  }
-  return { words, full: normalizeName(name) };
-}
-
-function match(candidate: string, info: MatchInfo): string | null {
-  const normalized = normalizeName(candidate);
-  if (!normalized) return null;
-  if (info.full.length >= 4 && normalized.includes(info.full)) return info.full;
-  const hits = [...info.words].filter((word) => normalized.includes(word));
-  const accepted = hits.filter((word) => word.length >= 4 || normalized === word);
-  return accepted.sort((a, b) => a.length - b.length)[0] || null;
-}
-
-function roots(): Array<{ dir: string; depth: number }> {
-  const home = process.env.USERPROFILE || os.homedir();
-  const local = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
-  const roaming = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
-  const programData = process.env.PROGRAMDATA || 'C:\\ProgramData';
-  const windows = process.env.WINDIR || 'C:\\Windows';
-  const publicDir = process.env.PUBLIC || path.join(home, 'Public');
-  const candidates: Array<[string, number]> = [
-    [local, 2], [roaming, 2], [path.join(home, 'AppData', 'LocalLow'), 1], [programData, 1],
-    [process.env.ProgramFiles || 'C:\\Program Files', 1],
-    [process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 1],
-    [process.env.TEMP || path.join(local, 'Temp'), 1],
-    [path.join(windows, 'Temp'), 1],
-    [path.join(home, 'Desktop'), 1], [path.join(publicDir, 'Desktop'), 1],
-    [path.join(programData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), 2],
-    [path.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), 2],
-  ];
-  return candidates
-    .filter(([dir]) => fs.existsSync(dir))
-    .map(([dir, depth]) => ({ dir, depth }));
-}
-
 const yieldEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-function emitProgress(state: ScanState, options: LeftoverScanOptions, rootIndex: number, rootsTotal: number): void {
-  if (!options.requestId || !options.onProgress) return;
-  const matches = state.results.reduce((total, list) => total + list.length, 0);
+function emitProgress(requestId: string, rootIndex: number, rootsTotal: number, scanned: number, matches: number, options: LeftoverScanOptions): void {
+  if (!requestId || !options.onProgress) return;
   options.onProgress({
-    requestId: options.requestId,
+    requestId,
     rootIndex,
     rootsTotal,
-    scanned: state.scanned,
+    scanned,
     matches,
     percent: Math.min(100, Math.round(((rootIndex + 1) / Math.max(1, rootsTotal)) * 100)),
   });
 }
 
-/**
- * Kökleri bir kez gezer, her girişi tüm uygulamaların anahtar kelimeleriyle
- * aynı anda karşılaştırır. Eski davranışta N uygulama = N kez tam tarama vardı.
- * Parçalı async yapı sayesinde iptal edilebilir ve ilerleme bildirir.
- */
-async function walkBatch(
-  root: string,
-  depth: number,
-  state: ScanState,
-  options: LeftoverScanOptions,
-  rootIndex: number,
-  rootsTotal: number,
-): Promise<void> {
-  if (depth < 0 || state.full === state.infos.length || state.aborted) return;
-  let entries: fs.Dirent[];
-  try { entries = await fs.promises.readdir(root, { withFileTypes: true }); } catch { return; }
-  for (const entry of entries) {
-    if (state.aborted || options.cancelled?.()) { state.aborted = true; break; }
-    if (state.full === state.infos.length) break;
-    state.scanned += 1;
-    const full = path.join(root, entry.name);
-    if (SKIP_DIRS.has(entry.name.toLocaleLowerCase('tr-TR'))) continue;
-    if (isProtectedPath(full) || isRuntimePath(full) || isExcludedPath(full)) continue;
-    let isDir = false;
-    let isFile = false;
-    try { isDir = entry.isDirectory() && !entry.isSymbolicLink(); isFile = entry.isFile(); } catch { continue; }
-    if (!isDir && !isFile) continue;
-
-    const key = full.toLowerCase();
-    let cachedSize: number | undefined;
-    for (let index = 0; index < state.infos.length; index += 1) {
-      if (state.results[index].length >= PER_APP_LIMIT) continue;
-      const info = state.infos[index];
-      let reason = match(entry.name, info);
-      if (reason && isFile && reason !== info.full) {
-        if (!match(path.basename(path.dirname(full)), info)) reason = null;
-      }
-      if (!reason || state.found[index].has(key)) continue;
-      state.found[index].add(key);
-
-      let size = 0;
-      if (isDir) {
-        if (cachedSize === undefined) {
-          const stored = state.sizes.get(key);
-          if (stored !== undefined) cachedSize = stored;
-          else {
-            cachedSize = directorySize(full, 20_000, isExcludedPath);
-            state.sizes.set(key, cachedSize);
-          }
-        }
-        size = cachedSize;
-      } else {
-        size = safeSize(full);
-      }
-
-      state.results[index].push({
-        path: full,
-        kind: isDir ? 'folder' : 'file',
-        size,
-        reason,
-      });
-      if (state.results[index].length === PER_APP_LIMIT) state.full += 1;
-      if (state.full === state.infos.length) break;
-    }
-    if (isDir && depth > 0) await walkBatch(full, depth - 1, state, options, rootIndex, rootsTotal);
-    if (state.scanned % 200 === 0) {
-      emitProgress(state, options, rootIndex, rootsTotal);
-      await yieldEventLoop();
-    }
-  }
-  emitProgress(state, options, rootIndex, rootsTotal);
-}
-
-function safeSize(filePath: string): number {
-  try { return fs.statSync(filePath).size; } catch { return 0; }
-}
-
-/** Dışarıdaki neden metnini çevirir; hariç tutma kararı exclusions.ts'de kalır. */
 function localizedExclusionReason(target: string): string {
   const reason = exclusionReason(target);
   if (reason.startsWith('Hariç tutulan uzantı')) {
@@ -201,8 +44,8 @@ function localizedExclusionReason(target: string): string {
   return m('Hariç tutulan klasör', 'Excluded folder');
 }
 
-/** Kayıttaki kurulum klasörü, adı anahtar kelimelere uymasa bile kalıntı olarak değerlendirilir. */
-function installLocationLeftover(target: LeftoverScanTarget, broadRoots: Array<{ dir: string }>): Leftover | null {
+/** Kayıttaki kurulum klasörü, kaldırılan programla birebir ilişkiliyse kalıntı olarak değerlendirilir. */
+function installLocationLeftover(target: LeftoverScanTarget): Leftover | null {
   const raw = (target.installLocation || '').trim();
   if (!raw) return null;
   let resolved = '';
@@ -213,15 +56,9 @@ function installLocationLeftover(target: LeftoverScanTarget, broadRoots: Array<{
   } catch {
     return null;
   }
-  const root = path.parse(resolved).root;
-  const segments = resolved.slice(root.length).split(/[\\/]+/).filter(Boolean);
-  // C:\, C:\Program Files veya tarama köklerinin üst klasörü gibi geniş hedefler kabul edilmez.
+  const segments = resolved.slice(path.parse(resolved).root.length).split(/[\\/]+/).filter(Boolean);
+  // C:\, C:\Program Files gibi geniş hedefler kabul edilmez.
   if (segments.length < 2) return null;
-  const lower = resolved.toLocaleLowerCase('tr-TR');
-  for (const item of broadRoots) {
-    const broad = item.dir.toLocaleLowerCase('tr-TR');
-    if (lower === broad || broad.startsWith(`${lower}\\`)) return null;
-  }
   if (isProtectedPath(resolved) || isRuntimePath(resolved) || isExcludedPath(resolved)) return null;
   try {
     if (!fs.statSync(resolved).isDirectory()) return null;
@@ -232,63 +69,42 @@ function installLocationLeftover(target: LeftoverScanTarget, broadRoots: Array<{
     path: resolved,
     kind: 'folder',
     size: directorySize(resolved, 20_000, isExcludedPath),
-    reason: normalizeName(target.name),
+    reason: target.name,
   };
 }
 
 /**
- * Birden çok uygulamanın kalıntılarını tek taramada bulur.
- * Her uygulama için en fazla 300 sonuç döner; iptal edilirse o ana kadarki sonuçlar döner.
+ * Yalnızca kaldırılan programın installLocation ve Uninstall kayıt defteri anahtarını tarar.
+ * Geniş sistem dizinlerinde anahtar kelime eşleştirmesi YAPILMAZ.
  */
 export async function scanLeftoversBatch(targets: LeftoverScanTarget[], options: LeftoverScanOptions = {}): Promise<AppLeftovers[]> {
   if (!targets.length) return [];
-  const state: ScanState = {
-    infos: targets.map((target) => keywords(target.name, target.ident)),
-    found: targets.map(() => new Set<string>()),
-    results: targets.map(() => [] as Leftover[]),
-    sizes: new Map(),
-    full: 0,
-    scanned: 0,
-    aborted: false,
-  };
-  const list = roots();
-  targets.forEach((target, index) => {
-    const item = installLocationLeftover(target, list);
-    if (!item) return;
-    const key = item.path.toLocaleLowerCase('tr-TR');
-    if (state.found[index].has(key)) return;
-    state.found[index].add(key);
-    state.results[index].push(item);
-  });
-  for (let index = 0; index < list.length; index += 1) {
-    if (state.full === state.infos.length || state.aborted) break;
-    await walkBatch(list[index].dir, list[index].depth, state, options, index, list.length);
-    await yieldEventLoop();
-  }
-  // Dosya taraması bittikten sonra kayıt defterindeki kaldırma kalıntıları eklenir.
-  // Böylece kaldırma sonrası sorusu "Evet" dendiğinde hem dosyalar hem registry taranır.
-  if (!state.aborted && !options.cancelled?.()) {
-    const registry = await registryLeftoversBatch(targets);
-    for (let index = 0; index < targets.length; index += 1) {
-      for (const item of registry[index]) {
-        const key = item.path.toLocaleLowerCase('tr-TR');
-        if (state.found[index].has(key) || state.results[index].length >= PER_APP_LIMIT) continue;
-        state.found[index].add(key);
-        state.results[index].push(item);
-      }
+
+  const results: AppLeftovers[] = [];
+
+  for (let index = 0; index < targets.length; index += 1) {
+    if (options.cancelled?.()) break;
+
+    const target = targets[index];
+    const items: Leftover[] = [];
+
+    // 1) installLocation klasörü (kayıt defterinden gelen, kaldırma sonrası hâlâ varsa)
+    const installLeftover = installLocationLeftover(target);
+    if (installLeftover) {
+      items.push(installLeftover);
     }
+
+    // 2) Kayıt defterindeki Uninstall anahtarı (birebir eşleşen)
+    const registry = await registryLeftoversSingle(target);
+    items.push(...registry);
+
+    emitProgress(options.requestId ?? '', index, targets.length, 1, items.length, options);
+    await yieldEventLoop();
+
+    results.push({ ...target, items });
   }
-  if (state.aborted && options.onProgress) {
-    options.onProgress({
-      requestId: options.requestId ?? '',
-      rootIndex: list.length,
-      rootsTotal: list.length,
-      scanned: state.scanned,
-      matches: state.results.reduce((total, items) => total + items.length, 0),
-      percent: 100,
-    });
-  }
-  return targets.map((target, index) => ({ ...target, items: state.results[index] }));
+
+  return results;
 }
 
 /** Tek uygulama için kolaylık sarmalayıcısı (mevcut çağrılar bozulmasın). */
@@ -297,7 +113,7 @@ export async function scanLeftovers(name: string, ident: string, options?: Lefto
 }
 
 /** Geri dönüşüm kutusuna taşınacak öğeleri tek PowerShell oturumunda işler. */
-async function recycleBatch(pending: PendingItem[], results: DeleteResult[]): Promise<void> {
+async function recycleBatch(pending: Array<{ index: number; item: Leftover }>, results: DeleteResult[]): Promise<void> {
   if (!pending.length) return;
   const rows = pending.map(({ index, item }) =>
     `  [pscustomobject]@{ i = ${index}; p = ${psLiteral(item.path)}; t = '${item.kind === 'folder' ? 'Directory' : 'File'}' },`);
@@ -348,8 +164,8 @@ foreach ($target in $targets) {
 
 export async function deleteLeftovers(items: Leftover[], mode: 'recycle' | 'permanent'): Promise<DeleteResult[]> {
   const results: DeleteResult[] = new Array(items.length);
-  const pending: PendingItem[] = [];
-  const registryPending: PendingItem[] = [];
+  const pending: Array<{ index: number; item: Leftover }> = [];
+  const registryPending: Array<{ index: number; item: Leftover }> = [];
 
   // Önce tüm güvenlik kontrolleri yapılır; yalnızca geçenler silme kuyruğuna girer.
   for (let index = 0; index < items.length; index += 1) {
@@ -411,16 +227,12 @@ export async function deleteLeftovers(items: Leftover[], mode: 'recycle' | 'perm
   return results;
 }
 
-/** Kayıt defterinde kaldırılmış uygulamaların bıraktığı Uninstall girdilerini tarar. */
-async function registryLeftoversBatch(targets: LeftoverScanTarget[]): Promise<Leftover[][]> {
-  const rows = targets.map((target, index) =>
-    `  @{ i = ${index}; n = ${psLiteral(target.name)}; d = ${psLiteral(target.ident || '')} },`);
-  if (rows.length) rows[rows.length - 1] = rows[rows.length - 1].replace(/,$/, '');
+/** Yalnızca hedef uygulamanın Uninstall kayıt defteri anahtarını tarar (anahtar kelime eşleştirmesi YOK). */
+async function registryLeftoversSingle(target: LeftoverScanTarget): Promise<Leftover[]> {
   const script = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
-$targets = @(
-${rows.join('\n')}
-)
+$name = ${psLiteral(target.name)}
+$ident = ${psLiteral(target.ident || '')}
 $roots = @(
   'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
   'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
@@ -439,39 +251,31 @@ foreach ($root in $roots) {
     if (-not $sub) { continue }
     $display = [string]$sub.GetValue('DisplayName')
     $hay = ($display + ' ' + $subName).ToLowerInvariant()
-    foreach ($target in $targets) {
-      $name = ([string]$target.n).ToLowerInvariant()
-      $ident = ([string]$target.d).ToLowerInvariant()
-      $hit = ''
-      if ($name.Length -ge 3 -and $hay.Contains($name)) { $hit = $name }
-      elseif ($ident.Length -ge 3 -and $hay.Contains($ident)) { $hit = $ident }
-      if (-not $hit) { continue }
-      $out += [pscustomobject]@{
-        i = [int]$target.i
-        path = $root + '\' + $subName
-        kind = 'registry'
-        size = 0
-        reason = $(if ($display) { $display } else { $subName }) + ' [' + $hit + ']'
-      }
+    $hit = ''
+    # YALNIZCA birebir DisplayName veya ident eşleşmesi
+    if ($name.Length -ge 1 -and [string]::Equals($display?.Trim(), $name.Trim(), [System.StringComparison]::OrdinalIgnoreCase)) { $hit = $name }
+    elseif ($ident.Length -ge 1 -and $hay.Contains($ident.ToLowerInvariant())) { $hit = $ident }
+    if (-not $hit) { continue }
+    $out += [pscustomobject]@{
+      path = $root + '\' + $subName
+      kind = 'registry'
+      size = 0
+      reason = $(if ($display) { $display } else { $subName }) + ' [' + $hit + ']'
     }
-    $sub.Close()
   }
+  $sub.Close()
   $key.Close(); $base.Close()
 }
 @{ items = @($out) } | ConvertTo-Json -Compress -Depth 4
 `;
-  const empty = targets.map(() => [] as Leftover[]);
   try {
-    const parsed = await powershellJson<{ items?: Array<Leftover & { i: number }> | (Leftover & { i: number }) }>(script, undefined, 90_000);
+    const parsed = await powershellJson<{ items?: Array<Leftover> | Leftover }>(script, undefined, 60_000);
     const raw = parsed?.items;
     const returned = !raw ? [] : Array.isArray(raw) ? raw : [raw];
-    for (const row of returned) {
-      const index = Number(row.i);
-      if (index < 0 || index >= empty.length) continue;
-      empty[index].push({ path: row.path, kind: 'registry', size: 0, reason: row.reason });
-    }
-  } catch { /* kayıt defteri okunamadıysa dosya sonuçları korunur */ }
-  return empty;
+    return returned.map((row) => ({ path: row.path, kind: 'registry' as const, size: 0, reason: row.reason }));
+  } catch {
+    return [];
+  }
 }
 
 /** Yalnızca bilinen Uninstall anahtarları silinir; her silmeden önce .reg yedeği alınır. */
@@ -481,7 +285,7 @@ function isRegistryPathSafe(target: string): boolean {
   return REGISTRY_ALLOWED.test(target) && !/[<>:"|?*]|\.\./.test(target);
 }
 
-async function deleteRegistryBatch(pending: PendingItem[], results: DeleteResult[]): Promise<void> {
+async function deleteRegistryBatch(pending: Array<{ index: number; item: Leftover }>, results: DeleteResult[]): Promise<void> {
   if (!pending.length) return;
   const folder = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'ParsSistemYoneticisi', 'registry_backups');
   try { fs.mkdirSync(folder, { recursive: true }); } catch { /* ignore */ }

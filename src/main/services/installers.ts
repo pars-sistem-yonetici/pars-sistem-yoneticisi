@@ -3,6 +3,12 @@ import type { InstallItem, InstallProgress, InstallResult, Package, PackageManag
 import { m, mf } from '../i18n-main';
 import { LogFn, runCommand } from '../util';
 import * as brew from './brew';
+import * as macports from './macports';
+import * as pip from './pip';
+import * as uv from './uv';
+import * as bun from './bun';
+import * as dotnet from './dotnet';
+import * as psgallery from './psgallery';
 import { isRebootCode, recordPendingRestart } from './pending-restart';
 import * as linux from './linux-packages';
 import { probeManager } from './prereqs';
@@ -25,11 +31,18 @@ const IDENT_PATTERNS: Record<PackageSource, RegExp> = {
   pacman: /^[A-Za-z0-9][A-Za-z0-9@+._-]*$/,
   flatpak: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
   snap: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+  macports: /^[A-Za-z0-9][A-Za-z0-9@+._/-]*$/,
+  pip: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+  uv: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+  bun: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+  dotnet: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+  psgallery: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
 };
 
 const LABELS: Record<PackageSource, string> = {
   winget: 'winget', choco: 'Chocolatey', npm: 'npm', scoop: 'Scoop', brew: 'Homebrew',
   apt: 'APT', dnf: 'DNF', pacman: 'Pacman', flatpak: 'Flatpak', snap: 'Snap',
+  macports: 'MacPorts', pip: 'pip', uv: 'uv', bun: 'Bun', dotnet: '.NET Tool', psgallery: 'PSGallery',
 };
 
 /** Kaynağa göre paket kimliğini doğrular; komut satırına yalnızca geçerli değer gider. */
@@ -138,6 +151,12 @@ export async function managerStatus(): Promise<PackageManagerStatus[]> {
     pacman: () => linux.status('pacman'),
     flatpak: () => linux.status('flatpak'),
     snap: () => linux.status('snap'),
+    macports: () => macports.status(),
+    pip: () => pip.status(),
+    uv: () => uv.status(),
+    bun: () => bun.status(),
+    dotnet: () => dotnet.status(),
+    psgallery: () => psgallery.status(),
   };
   const rows = await Promise.all(sources.map(async (source) => ({
     source,
@@ -163,6 +182,63 @@ export function linuxSearch(
   onLine?: LogFn,
 ): ReturnType<typeof linux.searchAcross> {
   return linux.searchAcross(sources, query, onLine);
+}
+
+/** Cross-platform arama: macOS/Linux/Windows'ta yeni kaynakları destekler. */
+export async function crossPlatformSearch(
+  sources: readonly PackageSource[],
+  query: string,
+  onLine?: LogFn,
+): Promise<Package[]> {
+  const caps = getCapabilities();
+  const results: Package[] = [];
+  const seen = new Set<string>();
+
+  for (const source of sources) {
+    if (!caps.packageSources.includes(source)) continue;
+    try {
+      let pkgs: Package[] = [];
+      switch (source) {
+        case 'brew':
+          pkgs = await brew.search(query, onLine);
+          break;
+        case 'macports':
+          pkgs = await macports.search(query, onLine);
+          break;
+        case 'pip':
+          pkgs = await pip.search(query, onLine);
+          break;
+        case 'uv':
+          pkgs = await uv.search(query, onLine);
+          break;
+        case 'bun':
+          pkgs = await bun.search(query, onLine);
+          break;
+        case 'dotnet':
+          pkgs = await dotnet.search(query, onLine);
+          break;
+        case 'psgallery':
+          pkgs = await psgallery.search(query, onLine);
+          break;
+        default:
+          if (linux.isLinuxSource(source)) {
+            pkgs = await linux.search(source, query, onLine);
+          } else if (source === 'winget') {
+            pkgs = await winget.search(query, onLine);
+          }
+      }
+      for (const pkg of pkgs) {
+        const key = `${pkg.source}:${pkg.ident}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push(pkg);
+        if (results.length >= 200) break;
+      }
+    } catch {
+      // Hatalı kaynak sadece atlanır
+    }
+  }
+  return results.slice(0, 200);
 }
 
 interface QueueTask {

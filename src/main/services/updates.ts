@@ -2,6 +2,12 @@ import { getCapabilities } from '../../shared/platform';
 import type { Package, PackageSource } from '../../shared/types';
 import { LogFn, runCommand } from '../util';
 import * as brew from './brew';
+import * as macports from './macports';
+import * as pip from './pip';
+import * as uv from './uv';
+import * as bun from './bun';
+import * as dotnet from './dotnet';
+import * as psgallery from './psgallery';
 import * as ignoredUpdates from './ignored-updates';
 import * as linux from './linux-packages';
 import * as winget from './winget';
@@ -95,6 +101,18 @@ async function listUpdatesRaw(source: PackageSource, onLine?: LogFn): Promise<Pa
     }
     case 'brew':
       return brew.listUpdates(onLine);
+    case 'macports':
+      return macports.listUpdates(onLine);
+    case 'pip':
+      return pip.listUpdates(onLine);
+    case 'uv':
+      return uv.listUpdates(onLine);
+    case 'bun':
+      return bun.listUpdates(onLine);
+    case 'dotnet':
+      return dotnet.listUpdates(onLine);
+    case 'psgallery':
+      return psgallery.listUpdates(onLine);
     case 'apt':
     case 'dnf':
     case 'pacman':
