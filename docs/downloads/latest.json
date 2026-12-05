@@ -2,12 +2,12 @@
   "version": "2.0.3",
   "notes": "UniGetUI karşılaştırmasındaki uygun iyileştirmeler uygulandı: kaldırma sonrası otomatik kalıntı taraması, kalıcı yeniden başlatma takibi, güncelleme yok sayma, paket ayrıntıları, başarısız işlemleri yeniden deneme, toplu iptal ve tepsi günc",
   "fileName": "Pars Sistem Yoneticisi Setup 2.0.3.exe",
-  "sha512": "a3d12bcb92ceb47669d1b3bbb87a21ff9d0216aec9da89aed9722e53da5ec5359979e79fa9618102ff3b09e1b9d9cdc9e89f1586228cc615269acbeaf2ccce98",
-  "sha256": "901350c43aa9da397a3c47c4a5f45eef1be6c8ba591c9dee8bbe8844d0fddd6e",
-  "size": 85525143,
+  "sha512": "1c5cc4071e22c2102bf0205cfc533c6af2222069f22ce287fbc872fedfc25899458ad951fd3c7c002217f6264751aea8d8851417997ed3d7bcabd62384c78fb5",
+  "sha256": "3437e14a146d56b6fc83b28f525920a5e58df0d04487443abf78f4d8a1d728fa",
+  "size": 85525138,
   "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.3/Pars.Sistem.Yoneticisi.Setup.2.0.3.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "0577bf90422495c7fb6860fa80b488a0201d144551e0fc008d471fc2e06718a0",
+  "portableSha256": "ad1cd9ecdf78fbd12426b8e395f34470705054cda63ba121a261ec7d1fbad9f1",
   "portableSize": 85311020,
   "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.3/ParsSistemYoneticisi-Portable.exe"
 }

@@ -462,14 +462,14 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
                 <div class="meta">Pars.Sistem.Yoneticisi.Setup.2.0.3.exe · 85,5 MB · NSIS</div>
                 <a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.3/Pars.Sistem.Yoneticisi.Setup.2.0.3.exe">Kurulumu indir</a>
                 <span class="hash-label">SHA-256</span>
-                <code class="hash">901350c43aa9da397a3c47c4a5f45eef1be6c8ba591c9dee8bbe8844d0fddd6e</code>
+                <code class="hash">3437e14a146d56b6fc83b28f525920a5e58df0d04487443abf78f4d8a1d728fa</code>
               </div>
               <div class="dlcard reveal" style="--d:.14s">
                 <h3>Portable sürüm</h3>
                 <div class="meta">ParsSistemYoneticisi-Portable.exe · 85,3 MB · Kurulum gerektirmez</div>
                 <a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.3/ParsSistemYoneticisi-Portable.exe">Portable indir</a>
                 <span class="hash-label">SHA-256</span>
-                <code class="hash">0577bf90422495c7fb6860fa80b488a0201d144551e0fc008d471fc2e06718a0</code>
+                <code class="hash">ad1cd9ecdf78fbd12426b8e395f34470705054cda63ba121a261ec7d1fbad9f1</code>
               </div>
               <div class="dlcard reveal" style="--d:.22s">
                 <h3>macOS · arm64</h3>
