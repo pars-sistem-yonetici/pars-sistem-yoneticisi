@@ -1,4 +1,4 @@
-# Pars Sistem Yöneticisi 2.0.4
+# Pars Sistem Yöneticisi 2.0.5
 
 Bu sürümde kaldırma sonrası otomatik kalıntı taraması, kalıcı yeniden başlatma takibi, güncelleme yok sayma, paket ayrıntıları, başarısız işlemleri yeniden deneme, toplu iptal ve tepsi güncelleme sayacı eklendi. Disk Temizleme artık tarama sonucunun toplam boyutunu gösteriyor. 6 yeni paket kaynağı (MacPorts, pip, uv, Bun, .NET Tool, PSGallery) desteklendi. POSIX salt-okunur çekirdek değişmedi.
 
@@ -30,11 +30,11 @@ Bu sürümde kaldırma sonrası otomatik kalıntı taraması, kalıcı yeniden b
 
 ## İndirme
 
-[Release sayfası](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.4) üzerinden Windows kurulum/portable, macOS `arm64`/`x64` DMG/ZIP ve Linux AppImage/deb dosyalarını indirebilirsiniz.
+[Release sayfası](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.5) üzerinden Windows kurulum/portable, macOS `arm64`/`x64` DMG/ZIP ve Linux AppImage/deb dosyalarını indirebilirsiniz.
 
 | Windows dosyası | Boyut | SHA-256 |
 | --- | --- | --- |
-| `Pars.Sistem.Yoneticisi.Setup.2.0.4.exe` | 85528473 bayt | `37f6db98b91cf7ca68a5b619321764df42061a7426c9a06fe240c0043bcd7bcf` |
-| `ParsSistemYoneticisi-Portable.exe` | 85314250 bayt | `8859e9e2bb4e9877d072242b298e54409a75d192719d6e88a438c6b13d01b249` |
+| `Pars.Sistem.Yoneticisi.Setup.2.0.5.exe` | 85528473 bayt | `dab9c4db1f710180a278b29d66324d2c73c8868697eebb7105f976c01f8d7a96` |
+| `ParsSistemYoneticisi-Portable.exe` | 85314250 bayt | `2ed0de99c7eee5c2b47f341a1f69cd94064e1cfca762c0d61726c4176a7d091e` |
 
 > İmzasız dağıtım olduğu için SmartScreen ve Gatekeeper uyarıları çıkabilir. İndirmeden önce release içindeki SHA-256 özetleriyle dosya bütünlüğünü doğrulayın.

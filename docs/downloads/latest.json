@@ -1,13 +1,13 @@
 {
-  "version": "2.0.4",
+  "version": "2.0.5",
   "notes": "Bu sürümde kaldırma sonrası otomatik kalıntı taraması, kalıcı yeniden başlatma takibi, güncelleme yok sayma, paket ayrıntıları, başarısız işlemleri yeniden deneme, toplu iptal ve tepsi güncelleme sayacı eklendi. Disk Temizleme artık tarama ",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.4.exe",
-  "sha512": "43568eff91c2ca30d2a8a862f35cb430ab3f616989dff31a34af4facb7f2addeeb9d90fa7b81a68c19f5f97d0633bcf2030f9488d8c3856095f17787cfbed3fa",
-  "sha256": "37f6db98b91cf7ca68a5b619321764df42061a7426c9a06fe240c0043bcd7bcf",
-  "size": 85528473,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.4/Pars.Sistem.Yoneticisi.Setup.2.0.4.exe",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.5.exe",
+  "sha512": "92be8a9b7a39dbc1f2018de4c1b5f5d1b326a250555280af54d03df8f14ebade6d9a16eed9c9d055fea82009b4c815b4a56ba6945ad34c0f5fe24de346522e45",
+  "sha256": "dab9c4db1f710180a278b29d66324d2c73c8868697eebb7105f976c01f8d7a96",
+  "size": 85528493,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.5/Pars.Sistem.Yoneticisi.Setup.2.0.5.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "8859e9e2bb4e9877d072242b298e54409a75d192719d6e88a438c6b13d01b249",
-  "portableSize": 85314250,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.4/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "2ed0de99c7eee5c2b47f341a1f69cd94064e1cfca762c0d61726c4176a7d091e",
+  "portableSize": 85314261,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.5/ParsSistemYoneticisi-Portable.exe"
 }
