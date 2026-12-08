@@ -787,6 +787,8 @@ export default function App() {
   // Sistem onarımı
   const [repairResult, setRepairResult] = useState<RepairResult | null>(null);
   const [repairBackupPath, setRepairBackupPath] = useState('');
+  // Ayarlar dışa aktar/İçeri aktar
+  const [settingsImportBusy, setSettingsImportBusy] = useState(false);
   // Gelişmiş başlangıç
   const [autoruns, setAutoruns] = useState<AutorunScanResult | null>(null);
   const [autorunFilter, setAutorunFilter] = useState<'all' | AutorunItem['category'] | 'elevated'>('all');
@@ -1052,6 +1054,52 @@ export default function App() {
       notify('ok', 'Panoya kopyalandı');
     } catch {
       notify('error', 'Kopyalanamadı');
+    }
+  }, [notify]);
+
+  // Ayarları dışa aktar
+  const exportSettings = useCallback(async () => {
+    try {
+      const settings = await api.getSettings();
+      const blob = new Blob([JSON.stringify(settings, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Pars-Ayarlar-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      notify('ok', 'Ayarlar dışa aktarıldı');
+    } catch (error) {
+      notify('error', `Ayarlar dışa aktarılamadı: ${(error as Error).message}`);
+    }
+  }, [notify]);
+
+  // Ayarları içeri aktar
+  const importSettings = useCallback(async (file: File) => {
+    setSettingsImportBusy(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Partial<Settings>;
+      // Her anahtarı ayrı ayrı set et
+      const keys: (keyof Settings)[] = [
+        'language', 'theme', 'autoUpdateScan', 'autoLeftoverScan', 'silentInstall',
+        'enterpriseSilentPrereqs', 'startWithWindows', 'startMinimizedToTray', 'closeBehavior',
+        'updateSource', 'updateCheckOnStartup', 'backupRetention', 'restorePointBeforeChanges',
+        'fontSize', 'autoTheme', 'drive', 'excludedFolders', 'excludedExtensions',
+      ];
+      for (const key of keys) {
+        if (parsed[key] !== undefined) {
+          await api.setSettings({ [key]: parsed[key] });
+        }
+      }
+      await refreshSettings?.();
+      notify('ok', 'Ayarlar içeri aktarıldı');
+    } catch (error) {
+      notify('error', `Ayarlar içeri aktarılamadı: ${(error as Error).message}`);
+    } finally {
+      setSettingsImportBusy(false);
     }
   }, [notify]);
 
@@ -4643,6 +4691,22 @@ export default function App() {
                     </div>
                   ))}
                   {!logs.length && <p className="muted">{t('Henüz işlem yok.')}</p>}
+                </div>
+              </div>
+              <div className="card settings-card">
+                <div className="card-top">
+                  <h2 style={{ margin: 0 }}><UiIcon label="Ayarları dışa aktar" />{t('Ayarları dışa aktar / İçeri aktar')}</h2>
+                </div>
+                <p className="muted small">{t('Tüm uygulama ayarlarını JSON dosyası olarak yedekleyebilir veya başka bir bilgisayara aktarabilirsiniz.')}</p>
+                <div className="inline-form">
+                  <button className="btn" disabled={settingsImportBusy} onClick={() => void exportSettings()}><UiIcon label="Ayarları dışa aktar" />{settingsImportBusy ? 'İşleniyor…' : 'Ayarları Dışa Aktar'}</button>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 12 }}>
+                    <input type="file" accept=".json" style={{ display: 'none' }} onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) void importSettings(file);
+                    }} />
+                    <button className="btn" disabled={settingsImportBusy}><UiIcon label="Dosya seç" />{t('Dosya Seç ve İçe Aktar')}</button>
+                  </label>
                 </div>
               </div>
             </section>
