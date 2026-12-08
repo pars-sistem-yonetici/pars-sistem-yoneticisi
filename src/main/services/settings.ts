@@ -27,6 +27,8 @@ const DEFAULTS: Settings = {
   restorePointBeforeChanges: true,
   fontSize: 'base',
   autoTheme: false,
+  autoScan: false,
+  autoScanInterval: 24,
   excludedFolders: [],
   excludedExtensions: [],
 };
@@ -63,6 +65,10 @@ export function getSettings(): Settings {
       ? parsed.fontSize as Settings['fontSize']
       : 'base';
     cache.autoTheme = parsed.autoTheme === true;
+    cache.autoScan = parsed.autoScan === true;
+    cache.autoScanInterval = [1, 6, 12, 24].includes(Number(parsed.autoScanInterval))
+      ? Number(parsed.autoScanInterval)
+      : 24;
     cache.enterpriseSilentPrereqs = parsed.enterpriseSilentPrereqs === true;
     cache.excludedFolders = Array.isArray(parsed.excludedFolders) ? parsed.excludedFolders.filter((item) => typeof item === 'string') : [];
     cache.excludedExtensions = Array.isArray(parsed.excludedExtensions) ? parsed.excludedExtensions.filter((item) => typeof item === 'string') : [];

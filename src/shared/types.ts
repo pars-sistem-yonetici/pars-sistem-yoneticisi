@@ -339,6 +339,10 @@ export interface Settings {
   fontSize: 'small' | 'base' | 'large';
   /** Sistem temasına göre (gece/gündüz) otomatik dark/light geçiş. */
   autoTheme: boolean;
+  /** Otomatik tarama etkin mi (malware + kayıt defteri). */
+  autoScan: boolean;
+  /** Otomatik tarama aralığı (saat): 1, 6, 12, 24. */
+  autoScanInterval: number;
   /** Bu klasörlerdeki dosyalar tarama, temizleme ve silme işlemlerinden tamamen çıkarılır. */
   excludedFolders: string[];
   /** Örn. ['.iso', '.zip']; bu uzantılı dosyalar hiçbir işleme tabi tutulmaz. */

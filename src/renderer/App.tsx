@@ -1087,7 +1087,7 @@ export default function App() {
         'language', 'theme', 'autoUpdateScan', 'autoLeftoverScan', 'silentInstall',
         'enterpriseSilentPrereqs', 'startWithWindows', 'startMinimizedToTray', 'closeBehavior',
         'updateSource', 'updateCheckOnStartup', 'backupRetention', 'restorePointBeforeChanges',
-        'fontSize', 'autoTheme', 'drive', 'excludedFolders', 'excludedExtensions',
+        'fontSize', 'autoTheme', 'autoScan', 'autoScanInterval', 'drive', 'excludedFolders', 'excludedExtensions',
       ];
       for (const key of keys) {
         if (parsed[key] !== undefined) {
@@ -1102,6 +1102,37 @@ export default function App() {
       setSettingsImportBusy(false);
     }
   }, [notify]);
+
+  // Arka plan otomatik tarama (malware + kayıt defteri)
+  useEffect(() => {
+    if (!settings?.autoScan || !CAN_INSTALL) return;
+    const intervalMs = (settings.autoScanInterval || 24) * 60 * 60 * 1000;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let running = false;
+
+    const runScan = async () => {
+      if (running) return;
+      running = true;
+      try {
+        await api.malwareScan(['signatures', 'heuristics'], `auto-${Date.now()}`);
+      } catch {
+        // sessiz
+      }
+      try {
+        await api.registryScan(['uninstall', 'app-paths']);
+      } catch {
+        // sessiz
+      }
+      running = false;
+    };
+
+    runScan();
+    timer = setInterval(runScan, intervalMs);
+    return () => {
+      if (timer) clearInterval(timer);
+      running = false;
+    };
+  }, [settings?.autoScan, settings?.autoScanInterval]);
 
   useEffect(() => {
     const cleanup = api.onLog((entry) => setLogs((prev) => [...prev.slice(-500), entry]));
@@ -4360,6 +4391,25 @@ export default function App() {
                   checked={settings.autoTheme}
                   onChange={(value) => { setSettings((prev) => prev ? { ...prev, autoTheme: value } : prev); void api.setSettings({ autoTheme: value }); }}
                 />
+                <Toggle
+                  label={t('Otomatik tarama')}
+                  hint={t('Belirli aralıklarla malware ve kayıt defteri taraması yapar.')}
+                  checked={settings.autoScan}
+                  onChange={(value) => { setSettings((prev) => prev ? { ...prev, autoScan: value } : prev); void api.setSettings({ autoScan: value }); }}
+                />
+                <div className="setting-row">
+                  <div><strong>{t('Tarama aralığı')}</strong><small>{t('Kaç saatte bir otomatik tarama yapılacağını belirtir.')}</small></div>
+                  <select
+                    value={settings.autoScanInterval}
+                    disabled={!settings.autoScan}
+                    onChange={(event) => { const v = Number(event.target.value); setSettings((prev) => prev ? { ...prev, autoScanInterval: v } : prev); void api.setSettings({ autoScanInterval: v }); }}
+                  >
+                    <option value="1">1 saat</option>
+                    <option value="6">6 saat</option>
+                    <option value="12">12 saat</option>
+                    <option value="24">24 saat</option>
+                  </select>
+                </div>
                 <Toggle
                   label={t('Açılışta güncellemeleri tara')}
                   hint={t('Uygulama açıldığında winget güncellemelerini arar.')}
