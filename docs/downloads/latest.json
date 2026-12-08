@@ -1,13 +1,13 @@
 {
-  "version": "2.0.8",
-  "notes": "Bu sürüm, 2.0.7 sonrasında yapılan hata taramasında bulunan iki işlevsel hatayı düzeltir: güç planı listesi ve İşlem Yöneticisi verileri.",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.8.exe",
-  "sha512": "f88bd2b1f54e0a31558971b15695562c00bde0fee3a52de66d6f7f79d9918bf8b178cd46adc53f921c0721f270086a132b1b280f9043854d6b1203864280e537",
-  "sha256": "4ebdf9e1f6e32e530233ad55a8fd32a6348db9e8d00ccb8ecaa9798578932714",
-  "size": 85535870,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi.Setup.2.0.8.exe",
+  "version": "2.0.9",
+  "notes": "Bu sürüm, 2.0.8 sonrasında yapılan hata taramasının düzeltmelerini içerir.",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.9.exe",
+  "sha512": "23bdfaf5e76de2cbe14c4d05ee2caa0e029e478d06cbd727f63831b8292daa46032d76e780cd15843c3d6df252de8a9d5279c401a7db7a8d09f6284e4ce25e5e",
+  "sha256": "8adfc76c0a8755fa1402dbbfc4bdad65d818fea83addc3fee6061a6f6acff12c",
+  "size": 85538165,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.9/Pars.Sistem.Yoneticisi.Setup.2.0.9.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "7db67f2615c5638561225a74e0f29819e839d8603917cff671c43d576951e8bf",
-  "portableSize": 85321750,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "6f86ae294c83a9fd9f68a5fd3e5befcb9ac2bac20d5e5d52fade618ad20adf9a",
+  "portableSize": 85324042,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.9/ParsSistemYoneticisi-Portable.exe"
 }
