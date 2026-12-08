@@ -15,7 +15,7 @@ TypeScript + Electron + React karşılığıdır; eski `YazilimYoneticisi/` klas
 
 **Dil / Language:** [🇹🇷 Türkçe](#turkce) · [🇬🇧 English](#english)
 
-## 🆕 2.0.6 birleşik sürümü
+## 🆕 2.0.7 birleşik sürümü
 
 - **Üretici kaldırıcı tabanlı kalıntı temizleme:** Kaldırma işlemi biter bitmez kurulum klasörü ve kayıt defteri anahtarı taranır. Genel sistem kökleri, korumalı yollar, sembolik bağlantılar ve hariç tutulan uzantılar atlanır. Silme seçim ve açık onayla yapılır; kalıcı silme ayrı onay penceresiyle korunur.
 - **Daha isabetli kalıntı taraması:** Kaldırılan uygulamanın `installLocation` değeri doğrudan taranır; genel sistem kökleri ve korumalı yollar atlanır. Üretici kaldırıcısı `3010`/`1641` yeniden başlatma kodlarıyla biterse işlem başarılı sayılır ve kayda geçirilir.
@@ -28,7 +28,7 @@ TypeScript + Electron + React karşılığıdır; eski `YazilimYoneticisi/` klas
 
 ## 🆕 1.8.0 birleşik sürümü
 
-- **Tek release, üç platform:** Windows kurulum/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip` ve Linux `x64` AppImage + `.deb` aynı [1.8.0 release’inde](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.8.0) toplanır. Güncel release 2.0.6 olduğundan 1.8.0 geçmiş sürüm olarak korunur.
+- **Tek release, üç platform:** Windows kurulum/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip` ve Linux `x64` AppImage + `.deb` aynı [1.8.0 release’inde](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.8.0) toplanır. Güncel release 2.0.7 olduğundan 1.8.0 geçmiş sürüm olarak korunur.
 - **POSIX Denetimi:** macOS/Linux denetimleri için salt-okunur bir denetim paneli eklendi. Başlangıç öğeleri, hizmetler, ağ bağlantıları, tarayıcı süreçleri, gizlilik ayarları, imza/ClamAV kontrolleri, temizlik adayları ve çöp kutusu metadata’sı tek panelde raporlanır; ayar değiştirilmez, dosya silinmez, süreç kapatılmaz.
 - **Tema sadeleştirmesi:** **Açık Mod** ve **Fluent Amber** temaları kalır; Koyu Mod ve Sistem (otomatik) seçenekleri kaldırıldı. Eski `default` / `auto` ayarları Açık Mod’a normalize edilir; **Ayarlar → Tema** üzerinden geçiş yapılabilir.
 - **Kapsam sınırı:** macOS ve Linux’ta yazma işlemleri, self-update, bulut/daemon modu, telemetri ve uzak komut kapalıdır. Windows’ta yönetici onayı, açık kullanıcı onayı ve zorunlu yedek modeli değişmedi.
@@ -117,11 +117,11 @@ ve GitHub Releases sayfası aynı dosyaları kullanır.
 
 ## ⬇️ Hızlı kurulum
 
-- **Son sürüm (2.0.6, birleşik):** [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.6)
-- **Windows:** [`Pars.Sistem.Yoneticisi.Setup.2.0.6.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi.Setup.2.0.6.exe) · [`ParsSistemYoneticisi-Portable.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/ParsSistemYoneticisi-Portable.exe)
-- **macOS:** [`arm64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-arm64.dmg) · [`arm64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-arm64.zip) · [`x64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-x64.dmg) · [`x64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-x64.zip)
-- **Linux:** [`x64.AppImage`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-x64.AppImage) · [`x64.deb`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-x64.deb)
-- **Doğrulama:** [İndirme sayfasındaki SHA-256 özetleri](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) · [`SHA256SUMS-macOS.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/SHA256SUMS-macOS.txt) · [`SHA256SUMS-Linux.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/SHA256SUMS-Linux.txt) · Windows özetleri sürüm notlarındadır.
+- **Son sürüm (2.0.7, birleşik):** [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.7)
+- **Windows:** [`Pars.Sistem.Yoneticisi.Setup.2.0.7.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi.Setup.2.0.7.exe) · [`ParsSistemYoneticisi-Portable.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/ParsSistemYoneticisi-Portable.exe)
+- **macOS:** [`arm64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-arm64.dmg) · [`arm64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-arm64.zip) · [`x64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.dmg) · [`x64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.zip)
+- **Linux:** [`x64.AppImage`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.AppImage) · [`x64.deb`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.deb)
+- **Doğrulama:** [İndirme sayfasındaki SHA-256 özetleri](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) · [`SHA256SUMS-macOS.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/SHA256SUMS-macOS.txt) · [`SHA256SUMS-Linux.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/SHA256SUMS-Linux.txt) · Windows özetleri sürüm notlarındadır.
 
 winget kataloğuna alındığında tek satır kurulum:
 
@@ -133,11 +133,11 @@ Kurulum UAC onayı ister; `winget.exe` eksikse kurucu Microsoft.WinGet.Client ü
 
 ## 📦 Hazır çıktılar
 
-2.0.6 release’inde 10 dosya yayımlandı:
+2.0.7 release’inde 10 dosya yayımlandı:
 
-- **Windows (2):** `Pars.Sistem.Yoneticisi.Setup.2.0.6.exe`, `ParsSistemYoneticisi-Portable.exe`
+- **Windows (2):** `Pars.Sistem.Yoneticisi.Setup.2.0.7.exe`, `ParsSistemYoneticisi-Portable.exe`
 - **macOS (4):** arm64 ve x64 için `.dmg` + `.zip`
-- **Linux (2):** `Pars.Sistem.Yoneticisi-2.0.6-x64.AppImage`, `Pars.Sistem.Yoneticisi-2.0.6-x64.deb`
+- **Linux (2):** `Pars.Sistem.Yoneticisi-2.0.7-x64.AppImage`, `Pars.Sistem.Yoneticisi-2.0.7-x64.deb`
 - **Doğrulama (2):** `SHA256SUMS-macOS.txt`, `SHA256SUMS-Linux.txt`
 
 Yerel `release/` klasöründeki exe’ler önizleme derlemeleridir; yayınlanan asset’lerle aynı özete sahip
@@ -354,7 +354,7 @@ release/         Üretilen .exe dosyaları (depoya eklenmez)
 ## 🐙 GitHub yayını
 
 Site `docs/` altında bulunur ve GitHub Pages üzerinden yayınlanır. Kurulum dosyaları depoya
-eklenmez; **Releases** bölümünde tutulur. `2.0.6` release’i Windows, macOS ve Linux paketlerini
+eklenmez; **Releases** bölümünde tutulur. `2.0.7` release’i Windows, macOS ve Linux paketlerini
 tek altında toplar ve GitHub **Latest** olarak işaretlidir; eski sürümler korunur. Sürüm akışı
 `GitHubYukleme\05_ACTIONS_REHBER.md`, Blogger teması
 `GitHubYukleme\08_BLOGGER_TEMA\OKUNMAMI_REHBER.md` dosyalarında anlatılır.
@@ -393,7 +393,7 @@ for Windows, macOS and Linux. On Windows it includes winget-based write features
 a read-only core. It is the TypeScript + Electron + React counterpart of the original Python
 application; the legacy `YazilimYoneticisi/` folder is left untouched.
 
-## 🆕 2.0.6 unified release
+## 🆕 2.0.7 unified release
 
 - **Manufacturer uninstaller-based leftover cleanup:** After removal finishes, the install folder and registry key are scanned. Generic system roots, protected paths, symbolic links and excluded extensions are skipped. Deletion requires selection and explicit consent; permanent removal has a separate confirmation.
 - **More precise leftovers:** The removed application’s `installLocation` is scanned directly while generic system roots and protected paths are skipped. A manufacturer uninstaller that exits with `3010`/`1641` reboot codes is treated as successful and recorded.
@@ -406,7 +406,7 @@ application; the legacy `YazilimYoneticisi/` folder is left untouched.
 
 ## 🆕 1.7.0 unified release
 
-- **One release, three platforms:** Windows installer/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip`, and Linux `x64` AppImage + `.deb` were collected in the [1.7.0 release](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.7.0). The latest unified release is 2.0.6; older releases remain in history.
+- **One release, three platforms:** Windows installer/portable `.exe`, macOS `arm64`/`x64` `.dmg` + `.zip`, and Linux `x64` AppImage + `.deb` were collected in the [1.7.0 release](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/1.7.0). The latest unified release is 2.0.7; older releases remain in history.
 - **Internal versions:** Windows files are built from `1.7.0`, macOS from `1.5.0` and Linux from `1.6.0` sources; `1.7.0` is the unified distribution label.
 - **Linux scope:** apt, dnf, pacman, flatpak and snap are used read-only for search/listing; write actions and self-update are disabled.
 - **Verification:** `SHA256SUMS-1.7.0.txt` (Windows + macOS), `SHA256SUMS-Linux.txt` (Linux) and `INDIRME_LINKLERI.md` list every package.
@@ -533,11 +533,11 @@ use the same files.
 
 ## ⬇️ Quick install
 
-- **Latest release (unified 2.0.6):** [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.6)
-- **Windows:** [`Pars.Sistem.Yoneticisi.Setup.2.0.6.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi.Setup.2.0.6.exe) · [`ParsSistemYoneticisi-Portable.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/ParsSistemYoneticisi-Portable.exe)
-- **macOS:** [`arm64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-arm64.dmg) · [`arm64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-arm64.zip) · [`x64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-x64.dmg) · [`x64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-x64.zip)
-- **Linux:** [`x64.AppImage`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-x64.AppImage) · [`x64.deb`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/Pars.Sistem.Yoneticisi-2.0.6-x64.deb)
-- **Verification:** [SHA-256 checksums on the download page](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) · [`SHA256SUMS-macOS.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/SHA256SUMS-macOS.txt) · [`SHA256SUMS-Linux.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.6/SHA256SUMS-Linux.txt)
+- **Latest release (unified 2.0.7):** [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.7)
+- **Windows:** [`Pars.Sistem.Yoneticisi.Setup.2.0.7.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi.Setup.2.0.7.exe) · [`ParsSistemYoneticisi-Portable.exe`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/ParsSistemYoneticisi-Portable.exe)
+- **macOS:** [`arm64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-arm64.dmg) · [`arm64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-arm64.zip) · [`x64.dmg`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.dmg) · [`x64.zip`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.zip)
+- **Linux:** [`x64.AppImage`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.AppImage) · [`x64.deb`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.deb)
+- **Verification:** [SHA-256 checksums on the download page](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) · [`SHA256SUMS-macOS.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/SHA256SUMS-macOS.txt) · [`SHA256SUMS-Linux.txt`](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/SHA256SUMS-Linux.txt)
 
 Once the package is accepted into the winget catalog, installation is a single command:
 
@@ -550,11 +550,11 @@ from the official Microsoft.WinGet.Client source. The manifest draft is in the `
 
 ## 📦 Ready-to-use builds
 
-The 2.0.6 release publishes 10 files:
+The 2.0.7 release publishes 10 files:
 
-- **Windows (2):** `Pars.Sistem.Yoneticisi.Setup.2.0.6.exe`, `ParsSistemYoneticisi-Portable.exe`
+- **Windows (2):** `Pars.Sistem.Yoneticisi.Setup.2.0.7.exe`, `ParsSistemYoneticisi-Portable.exe`
 - **macOS (4):** `.dmg` + `.zip` for arm64 and x64
-- **Linux (2):** `Pars.Sistem.Yoneticisi-2.0.6-x64.AppImage`, `Pars.Sistem.Yoneticisi-2.0.6-x64.deb`
+- **Linux (2):** `Pars.Sistem.Yoneticisi-2.0.7-x64.AppImage`, `Pars.Sistem.Yoneticisi-2.0.7-x64.deb`
 - **Verification (2):** `SHA256SUMS-macOS.txt`, `SHA256SUMS-Linux.txt`
 
 The exe files in the local `release/` folder are preview builds and do not have the same checksums
