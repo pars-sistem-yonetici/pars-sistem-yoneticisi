@@ -525,13 +525,20 @@ function appIconForName(name: string, installed: InstalledApp[]): string | undef
 }
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint?: string }) {
+  const id = `toggle-${label.replace(/\s+/g, '-').toLowerCase()}-${Math.random().toString(36).slice(2, 8)}`;
   return (
     <label className="toggle-row">
       <span>
-        <strong>{label}</strong>
-        {hint && <small>{hint}</small>}
+        <strong id={`${id}-label`}>{label}</strong>
+        {hint && <small id={`${id}-hint`}>{hint}</small>}
       </span>
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <input
+        type="checkbox"
+        id={id}
+        aria-labelledby={`${id}-label${hint ? ` ${id}-hint` : ''}`}
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
       <span className="switch" aria-hidden="true" />
     </label>
   );
@@ -587,11 +594,39 @@ function Meter({ label, value, text, tone, icon }: { label: string; value: numbe
 }
 
 function ConfirmDialog({ state, onClose, lang }: { state: ConfirmState; onClose: () => void; lang: Language }) {
+  const modalRef = useRef<HTMLDivElement>(null);
+  const dialogId = `confirm-dialog-${Math.random().toString(36).slice(2, 8)}`;
+
+  useEffect(() => {
+    const el = modalRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onEsc);
+    return () => document.removeEventListener('keydown', onEsc);
+  }, [onClose]);
+
   return (
-    <div className="modal-backdrop modal-front" role="presentation">
-      <div className="modal" role="dialog" aria-modal="true" aria-label={state.title}>
+    <div
+      className="modal-backdrop modal-front"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={modalRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${dialogId}-title`}
+        tabIndex={-1}
+      >
         <div className="modal-icon"><Glyph name="TriangleAlert" size={14} /></div>
-        <h2><UiIcon icon="TriangleAlert" />{state.title}</h2>
+        <h2 id={`${dialogId}-title`}><UiIcon icon="TriangleAlert" />{state.title}</h2>
         <p>{state.message}</p>
         {state.warning && <div className="danger-zone"><b>{translate('DİKKAT', lang)}</b><p>{state.warning}</p></div>}
         <div className="modal-actions">
@@ -2227,7 +2262,9 @@ export default function App() {
               <Glyph name={currentTheme === 'fluent' ? 'Sparkles' : 'Sun'} size={15} />
             </button>
             {themeMenuOpen && (
-              <div className="theme-menu" role="menu">
+              <div className="theme-menu" role="menu" onKeyDown={(event) => {
+                if (event.key === 'Escape') setThemeMenuOpen(false);
+              }}>
                 <button
                   role="menuitemradio"
                   aria-checked={currentTheme === 'windows11'}
