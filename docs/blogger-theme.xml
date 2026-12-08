@@ -6,7 +6,7 @@
   <title><data:blog.pageTitle/></title>
   <b:skin><![CDATA[
 /* =========================================================
-   Pars Sistem Yoneticisi -tam- Blogger temasi 2.0.7
+   Pars Sistem Yoneticisi -tam- Blogger temasi 2.0.8
    Grafit / amber. Tum icerik temanin icindedir.
    ========================================================= */
 :root {
@@ -356,9 +356,9 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
           <div>
             <span class="eyebrow">Sistem bakım merkezi</span>
             <h1><a expr:href="data:blog.homepageUrl"><data:blog.title/></a></h1>
-            <p>Windows, macOS ve Linux için sistem bakımı ve yazılım yönetimi tek panelde. Güncel birleşik sürüm:<b> 2.0.7</b></p>
+            <p>Windows, macOS ve Linux için sistem bakımı ve yazılım yönetimi tek panelde. Güncel birleşik sürüm:<b> 2.0.8</b></p>
             <div class="pillrow">
-              <span class="pill">Sürüm <b>v2.0.7</b></span>
+              <span class="pill">Sürüm <b>v2.0.8</b></span>
               <span class="pill">Windows 10/11 x64</span>
               <span class="pill">macOS 13+ arm64/x64</span>
               <span class="pill">Linux x64 · deneysel</span>
@@ -371,12 +371,12 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
           </div>
           <div class="release-card">
             <span class="tag">Güncel sürüm</span>
-            <div class="ver">2.0.7</div>
+            <div class="ver">2.0.8</div>
             <div class="desc">Doğrudan GitHub Releases üzerinden indirilir.</div>
             <div class="rows">
               <div class="release-row"><span>Windows</span><b>85,5 MB kurulum · 85,3 MB portable</b></div>
               <div class="release-row"><span>macOS</span><b>DMG · ZIP (arm64 / x64)</b></div>
-              <div class="release-row"><span>Linux</span><b>? MB AppImage · ? MB deb</b></div>
+              <div class="release-row"><span>Linux</span><b>112,2 MB AppImage · 76,1 MB deb</b></div>
               <div class="release-row"><span>Doğrulama</span><b>SHA-256</b></div>
             </div>
             <div class="micro">Dosya bütünlüğünü indirmeden sonra özetlerle kontrol edebilirsiniz.</div>
@@ -405,14 +405,14 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
 
             <div class="section-head" id="platformlar" style="margin-top:42px">
               <h2 class="section-title">Üç platform, tek sürüm</h2>
-              <p class="section-sub">2.0.7 birleşik sürümü Windows, macOS ve Linux paketlerini aynı release’de sunar. Kapsam platforma göre değişir; güvenlik modeli değişmez.</p>
+              <p class="section-sub">2.0.8 birleşik sürümü Windows, macOS ve Linux paketlerini aynı release’de sunar. Kapsam platforma göre değişir; güvenlik modeli değişmez.</p>
             </div>
             <div class="grid">
               <div class="card reveal"><div class="num">▣</div><h3>Windows 10/11 x64</h3><p>Tam kapsam: winget ile yazılım yönetimi, kayıt defteri, güvenlik duvarı, sürücüler, sağ tık menüsü ve sistem ayarları. Yıkıcı işlemler yönetici izni, açık onay ve zorunlu yedek gerektirir.</p></div>
               <div class="card reveal"><div class="num">◈</div><h3>macOS 13+ · arm64/x64</h3><p>Salt-okunur çekirdek: envanter, Homebrew/npm güncelleme taraması, kötü amaçlı yazılım denetimi, HOSTS/DNS ve sistem bütünlüğü. Registry/UAC/servis sekmeleri gizlidir; self-update kapalıdır.</p></div>
               <div class="card reveal"><div class="num">⬡</div><h3>Linux x64 · deneysel</h3><p>Salt-okunur POSIX çekirdeği: apt/dnf/pacman/flatpak/snap yalnızca arama/listeleme için kullanılır. systemd/XDG desteği vardır; yazma eylemleri ve self-update kapalıdır.</p></div>
             </div>
-            <p class="section-sub" style="margin-top:16px">SHA-256 özetleri ve tüm paketler aynı release’de: <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.7">2.0.7 release</a>.</p>
+            <p class="section-sub" style="margin-top:16px">SHA-256 özetleri ve tüm paketler aynı release’de: <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.0.8">2.0.8 release</a>.</p>
           </div>
 
           <div class="block reveal" id="vitrin">
@@ -446,7 +446,7 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
             <p class="section-sub">Windows kurulumu yaklaşık 1 dakika sürer ve Windows 10/11 x64 gerektirir. macOS için DMG’yi Sürükle &amp; Bırak ile kurun; Linux için AppImage’ı çalıştırılabilir yapın veya .deb paketini kurun.</p>
             <div class="steps">
               <div class="step reveal" style="--d:.05s"><b>Kurulum dosyasını indirin</b><span>Aşağıdaki “Kurulumu indir” düğmesini kullanın.</span></div>
-              <div class="step reveal" style="--d:.12s"><b>SHA-256 özetini doğrulayın</b><span>PowerShell: <code class="mono">Get-FileHash .\Pars.Sistem.Yoneticisi.Setup.2.0.7.exe -Algorithm SHA256</code></span></div>
+              <div class="step reveal" style="--d:.12s"><b>SHA-256 özetini doğrulayın</b><span>PowerShell: <code class="mono">Get-FileHash .\Pars.Sistem.Yoneticisi.Setup.2.0.8.exe -Algorithm SHA256</code></span></div>
               <div class="step reveal" style="--d:.19s"><b>Kurulumu başlatın</b><span>“Windows korudu” uyarısında <b>Daha fazla bilgi → Yine de çalıştır</b> seçin.</span></div>
               <div class="step reveal" style="--d:.26s"><b>Yönetici olarak açın</b><span>Sistem değişiklikleri için uygulama yönetici izni isteyecektir.</span></div>
             </div>
@@ -455,51 +455,51 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
           <div class="block reveal" id="indir">
             <p class="kicker">İndir</p>
             <h2 class="section-title">Üç platform, tek release</h2>
-            <p class="section-sub">Windows kurulum/portable, macOS DMG/ZIP ve Linux AppImage/deb dosyaları aynı 2.0.7 release’indedir. Her dosyanın SHA-256 özeti aşağıdadır.</p>
+            <p class="section-sub">Windows kurulum/portable, macOS DMG/ZIP ve Linux AppImage/deb dosyaları aynı 2.0.8 release’indedir. Her dosyanın SHA-256 özeti aşağıdadır.</p>
             <div class="dlgrid">
               <div class="dlcard main reveal" style="--d:.06s">
                 <h3>Kurulum sürümü · Önerilen</h3>
-                <div class="meta">Pars.Sistem.Yoneticisi.Setup.2.0.7.exe · 85,5 MB · NSIS</div>
-                <a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi.Setup.2.0.7.exe">Kurulumu indir</a>
+                <div class="meta">Pars.Sistem.Yoneticisi.Setup.2.0.8.exe · 85,5 MB · NSIS</div>
+                <a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi.Setup.2.0.8.exe">Kurulumu indir</a>
                 <span class="hash-label">SHA-256</span>
-                <code class="hash">31b0d2fb23cbcce04526ef72c9eb2849d39e91c119bd5eb358ee9887f4def547</code>
+                <code class="hash">4ebdf9e1f6e32e530233ad55a8fd32a6348db9e8d00ccb8ecaa9798578932714</code>
               </div>
               <div class="dlcard reveal" style="--d:.14s">
                 <h3>Portable sürüm</h3>
                 <div class="meta">ParsSistemYoneticisi-Portable.exe · 85,3 MB · Kurulum gerektirmez</div>
-                <a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/ParsSistemYoneticisi-Portable.exe">Portable indir</a>
+                <a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/ParsSistemYoneticisi-Portable.exe">Portable indir</a>
                 <span class="hash-label">SHA-256</span>
-                <code class="hash">9e9d85d9a1d429103e2378f0d0f507f926f1bc15ce4b7bcb00e047c6ac5ad8ba</code>
+                <code class="hash">7db67f2615c5638561225a74e0f29819e839d8603917cff671c43d576951e8bf</code>
               </div>
               <div class="dlcard reveal" style="--d:.22s">
                 <h3>macOS · arm64</h3>
-                <div class="meta">2.0.7 · DMG / ZIP · Apple Silicon</div>
-                <div class="btnrow"><a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-arm64.dmg">arm64 DMG</a><a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-arm64.zip">arm64 ZIP</a></div>
+                <div class="meta">2.0.8 · DMG / ZIP · Apple Silicon</div>
+                <div class="btnrow"><a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi-2.0.8-arm64.dmg">arm64 DMG</a><a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi-2.0.8-arm64.zip">arm64 ZIP</a></div>
                 <span class="hash-label">SHA-256 · DMG</span>
-                <code class="hash">5d8bfe9502f5326a66ae7e56d60e26d47d96bf74f3af1bd39ee952dc7e57353e</code>
+                <code class="hash">cf0f6e0d8db372a9d3a9787b35b65fb3c9d49f12e4cba169fd8869c14d3d5e6f</code>
                 <span class="hash-label">SHA-256 · ZIP</span>
-                <code class="hash">584a5a7ee21b9df7bd42f8a26e87d975e6293dcac50e3ea98c9f267d87b08517</code>
+                <code class="hash">3b38024ef82df19899b3acf120e23ad95b84eee89949e8adf3617c93376cfaea</code>
               </div>
               <div class="dlcard reveal" style="--d:.3s">
                 <h3>macOS · x64</h3>
-                <div class="meta">2.0.7 · DMG / ZIP · Intel</div>
-                <div class="btnrow"><a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.dmg">x64 DMG</a><a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.zip">x64 ZIP</a></div>
+                <div class="meta">2.0.8 · DMG / ZIP · Intel</div>
+                <div class="btnrow"><a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi-2.0.8-x64.dmg">x64 DMG</a><a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi-2.0.8-x64.zip">x64 ZIP</a></div>
                 <span class="hash-label">SHA-256 · DMG</span>
-                <code class="hash">db648d214974b8ca73f049755414ad89f5851ad6c46f9fec23ac3832b75704a7</code>
+                <code class="hash">3ade6ef68d3614738347fb366a2559dff69aab4d71cdb542bed1859b2d60439f</code>
                 <span class="hash-label">SHA-256 · ZIP</span>
-                <code class="hash">d1713ccce54ac2b0fd8e507dfe12572ff6e6e3e6e0c23cb78be7a2e350dc424f</code>
+                <code class="hash">7a1fe38041118c181f19ef8cc0e879f1798e43eef0e9c16fbf80e0bee1760664</code>
               </div>
               <div class="dlcard reveal" style="--d:.38s">
                 <h3>Linux x64 · deneysel</h3>
-                <div class="meta">2.0.7 · ? MB AppImage · ? MB deb</div>
-                <div class="btnrow"><a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.AppImage">AppImage indir</a><a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi-2.0.7-x64.deb">.deb indir</a></div>
+                <div class="meta">2.0.8 · 112,2 MB AppImage · 76,1 MB deb</div>
+                <div class="btnrow"><a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi-2.0.8-x64.AppImage">AppImage indir</a><a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi-2.0.8-x64.deb">.deb indir</a></div>
                 <span class="hash-label">SHA-256 · AppImage</span>
-                <code class="hash">d1846a0002f835c8f17778ba584401c0ba44865c232e8d3707ccb9f961478500</code>
+                <code class="hash">3a929059fac668710a3180b7480b6991a3cd31a6ba5f20390d55d02714b97573</code>
                 <span class="hash-label">SHA-256 · deb</span>
-                <code class="hash">f0ae602757f68a9bb31bef3cfec300b319b39eeaff694d06c814ae2c9c21f312</code>
+                <code class="hash">1e5e27fc1270e7ca16e9c44c71484e39cfba9c43d91a6a91accb8ac1fe312e1d</code>
               </div>
             </div>
-            <div class="note"><b>İmza ve doğrulama:</b> Paketler kod imzasıyla yayınlanmadı. Windows SmartScreen ve macOS Gatekeeper uyarıları normaldir; indirmeden önce SHA-256 özetini doğrulayın. Tüm platform paketleri 2.0.7 kaynak derlemesindendir; 2.0.7 birleşik dağıtım etiketidir.</div>
+            <div class="note"><b>İmza ve doğrulama:</b> Paketler kod imzasıyla yayınlanmadı. Windows SmartScreen ve macOS Gatekeeper uyarıları normaldir; indirmeden önce SHA-256 özetini doğrulayın. Tüm platform paketleri 2.0.8 kaynak derlemesindendir; 2.0.8 birleşik dağıtım etiketidir.</div>
           </div>
 
           <div class="block reveal" id="sss">
@@ -539,7 +539,7 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
     <b:widget id="HTML1" locked="false" title="Alt bilgi" type="HTML" version="2">
       <b:includable id="main">
         <div class="footer-inner">
-          <span>Pars Sistem Yöneticisi · Sürüm 2.0.7 · Windows 10/11 x64 · macOS 13+ · Linux x64</span>
+          <span>Pars Sistem Yöneticisi · Sürüm 2.0.8 · Windows 10/11 x64 · macOS 13+ · Linux x64</span>
           <span><a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi">Kaynak kod</a> · <a href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/">Web sitesi</a> · <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases">Tüm sürümler</a></span>
         </div>
       </b:includable>

@@ -1,13 +1,13 @@
 {
-  "version": "2.0.7",
-  "notes": "Bu sürüm, 2.0.7 üzerinde yapılan kapsamlı hata taramasının sonuçlarını içerir: güvenlik açıkları, bir CLI hatası, yanlış çalışan bir silme akışı ve Yapılandırma sekmesinin düzeni. Ayrıca 2.0.7 ile gelen 15 yeni özellik bu sürümde kullanılab",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.7.exe",
-  "sha512": "01c25e6dc062e143f932a29f380eda9d88bb62c7275ff57f47a669f4ca92c286521a5af55742264385b80566f46d0f9d6b29c420f81c9f14a2e4a89a2a0abd4c",
-  "sha256": "31b0d2fb23cbcce04526ef72c9eb2849d39e91c119bd5eb358ee9887f4def547",
-  "size": 85534602,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/Pars.Sistem.Yoneticisi.Setup.2.0.7.exe",
+  "version": "2.0.8",
+  "notes": "Bu sürüm, 2.0.7 sonrasında yapılan hata taramasında bulunan iki işlevsel hatayı düzeltir: güç planı listesi ve İşlem Yöneticisi verileri.",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.8.exe",
+  "sha512": "f88bd2b1f54e0a31558971b15695562c00bde0fee3a52de66d6f7f79d9918bf8b178cd46adc53f921c0721f270086a132b1b280f9043854d6b1203864280e537",
+  "sha256": "4ebdf9e1f6e32e530233ad55a8fd32a6348db9e8d00ccb8ecaa9798578932714",
+  "size": 85535870,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/Pars.Sistem.Yoneticisi.Setup.2.0.8.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "9e9d85d9a1d429103e2378f0d0f507f926f1bc15ce4b7bcb00e047c6ac5ad8ba",
-  "portableSize": 85320370,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.7/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "7db67f2615c5638561225a74e0f29819e839d8603917cff671c43d576951e8bf",
+  "portableSize": 85321750,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.8/ParsSistemYoneticisi-Portable.exe"
 }
