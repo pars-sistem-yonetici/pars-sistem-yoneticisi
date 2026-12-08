@@ -55,7 +55,7 @@ export interface PackageDetails {
 export const TAB_IDS = [
   'home', 'updates', 'apps', 'packages', 'bloatware', 'startup', 'firewall', 'malware', 'disk', 'duplicates',
   'analysis', 'repair', 'drivers', 'recommended', 'registry', 'schedule', 'search', 'autoruns', 'privacy',
-  'tweaks', 'profiles', 'dns', 'contextmenu', 'posixaudit', 'debugging', 'settings',
+  'tweaks', 'profiles', 'dns', 'contextmenu', 'posixaudit', 'debugging', 'settings', 'processes',
 ] as const;
 export type TabId = (typeof TAB_IDS)[number];
 
@@ -312,6 +312,16 @@ export interface StartupTiming {
   processName: string;
   seconds: number;
   command: string;
+}
+
+/** İşlem yöneticisi için işlem bilgisi. */
+export interface ProcessInfo {
+  pid: number;
+  name: string;
+  cpu: number;
+  memory: number;
+  commandLine: string;
+  userName: string;
 }
 
 export interface Settings {
@@ -1077,6 +1087,7 @@ export interface AppApi {
   dnsBenchmark: () => Promise<DnsBenchmarkResult>;
   dnsSwitch: (id: DnsProviderId) => Promise<DnsSwitchResult>;
   dnsReset: () => Promise<DnsSwitchResult>;
+  processList: () => Promise<ProcessInfo[]>;
 }
 
 declare global {

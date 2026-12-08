@@ -77,6 +77,7 @@ import type {
   UpdateDownloadResult,
   UpdateProgress,
   WingetPin,
+  ProcessInfo,
 } from '../shared/types';
 
 const api: AppApi = window.api;
@@ -789,6 +790,9 @@ export default function App() {
   const [repairBackupPath, setRepairBackupPath] = useState('');
   // Ayarlar dışa aktar/İçeri aktar
   const [settingsImportBusy, setSettingsImportBusy] = useState(false);
+  // İşlem Yöneticisi
+  const [processes, setProcesses] = useState<ProcessInfo[]>([]);
+  const [processesLoading, setProcessesLoading] = useState(false);
   // Gelişmiş başlangıç
   const [autoruns, setAutoruns] = useState<AutorunScanResult | null>(null);
   const [autorunFilter, setAutorunFilter] = useState<'all' | AutorunItem['category'] | 'elevated'>('all');
@@ -1133,6 +1137,19 @@ export default function App() {
       running = false;
     };
   }, [settings?.autoScan, settings?.autoScanInterval]);
+
+  const refreshProcesses = useCallback(async () => {
+    if (!CAN_INSTALL) return;
+    setProcessesLoading(true);
+    try {
+      const list = await api.processList();
+      setProcesses(list);
+    } catch {
+      setProcesses([]);
+    } finally {
+      setProcessesLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const cleanup = api.onLog((entry) => setLogs((prev) => [...prev.slice(-500), entry]));
@@ -4309,7 +4326,51 @@ export default function App() {
             </section>
           )}
 
-          {tab === 'debugging' && (
+                    {tab === 'processes' && (
+            <section className="page">
+              <div className="toolbar">
+                <div>
+                  <h2><UiIcon icon="Activity" />{t('İşlem Yöneticisi')}</h2>
+                  <p className="muted">{t('Çalışan işlemleri listeler. Yüksek CPU veya bellek kullanan işlemleri görebilirsiniz.')}</p>
+                </div>
+                <div className="toolbar-actions">
+                  <button className="btn" disabled={processesLoading} onClick={() => void refreshProcesses()}><UiIcon label="Yenile" />{t('Yenile')}</button>
+                </div>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t('PID')}</th>
+                      <th>{t('İşlem')}</th>
+                      <th>{t('CPU')}</th>
+                      <th>{t('Bellek')}</th>
+                      <th>{t('Komut Satırı')}</th>
+                      <th>{t('Kullanıcı')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {processes.map((proc) => (
+                      <tr key={proc.pid}>
+                        <td className="mono">{proc.pid}</td>
+                        <td>{proc.name}</td>
+                        <td className="mono">{proc.cpu.toFixed(1)}%</td>
+                        <td className="mono">{sizeText(proc.memory)}</td>
+                        <td className="mono small" title={proc.commandLine}>{proc.commandLine.length > 60 ? proc.commandLine.slice(0, 60) + '…' : proc.commandLine}</td>
+                        <td className="mono small">{proc.userName}</td>
+                      </tr>
+                    ))}
+                    {!processes.length && !processesLoading && (
+                      <tr><td colSpan={6} className="empty">{t('İşlem bulunamadı.')}</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {processesLoading && <p className="muted">{t('İşlemler yükleniyor…')}</p>}
+            </section>
+          )}
+
+{tab === 'debugging' && (
             <section className="page">
               <div className="card">
                 <h2><UiIcon label="Hata Ayıklama" />{t('Hata Ayıklama')}</h2>

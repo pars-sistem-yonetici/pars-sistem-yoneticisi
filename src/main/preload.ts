@@ -194,6 +194,7 @@ const api: AppApi = {
   dnsBenchmark: () => ipcRenderer.invoke('dns:benchmark'),
   dnsSwitch: (id) => ipcRenderer.invoke('dns:switch', id),
   dnsReset: () => ipcRenderer.invoke('dns:reset'),
+  processList: () => ipcRenderer.invoke('process:list'),
   privacyList: () => ipcRenderer.invoke('privacy:list'),
   privacySet: (tweak, apply) => ipcRenderer.invoke('privacy:set', tweak, apply),
 };

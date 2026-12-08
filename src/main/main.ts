@@ -1004,6 +1004,28 @@ export function registerIpc(): void {
   register('dns:switch', (_event, id: Parameters<typeof dnsService.dnsSwitch>[0]) =>
     dnsService.dnsSwitch(id, logger(m('dns değiştirme', 'dns change'))));
   register('dns:reset', () => dnsService.dnsReset(logger(m('dns sıfırlama', 'dns reset'))));
+  register('process:list', () => {
+    if (capabilities.kind !== 'windows') return [];
+    const { execSync } = require('child_process');
+    try {
+      const output = execSync(
+        'powershell -NoProfile -Command "Get-Process | Select-Object ProcessName, Id, PM, CommandLine, UserName | ConvertTo-Json"',
+        { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024, timeout: 15000 },
+      );
+      const parsed = JSON.parse(output);
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      return list.map((p: any) => ({
+        pid: p.Id,
+        name: p.ProcessName,
+        cpu: 0,
+        memory: p.PM || 0,
+        commandLine: p.CommandLine || '',
+        userName: p.UserName || '',
+      }));
+    } catch {
+      return [];
+    }
+  });
 }
 
 // Smoke testi yalnızca IPC handler'larını kaydeder; pencere, tepsi ve zamanlayıcı açmaz.
