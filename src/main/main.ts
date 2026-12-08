@@ -1062,7 +1062,7 @@ export function registerIpc(): void {
     apiServer = new ApiServer({
       port: settings.apiServerPort,
       enabled: true,
-      logger: (scope, line) => emit(scope, line),
+      logger: (line) => emit('api-server', line),
     });
     apiServer.start();
     return { ok: true, message: 'API sunucusu başlatıldı.' };
@@ -1105,22 +1105,15 @@ async function runCliCommand(command: string): Promise<void> {
   if (command === 'update-all') {
     console.log('Güncellemeler aranıyor...');
     try {
-      const updates = await updatesService.listUpdates('all', logger('cli'));
+      const updates = await updatesService.listAllUpdates(logger('cli'));
       console.log(`${updates.length} güncelleme bulundu.`);
       if (updates.length === 0) {
         console.log('Güncelleme yok.');
         app.quit();
         return;
       }
-      console.log('Güncellemeler uygulanıyor...');
-      const results = await updaterService.updateQueue(updates, true, 'cli-update-all');
-      const ok = results.filter((r) => r.ok).length;
-      console.log(`${ok}/${results.length} güncelleme tamamlandı.`);
-      for (const r of results.filter((entry) => !entry.ok)) {
-        console.error(`Hata: ${r.name} - ${r.message}`);
-      }
-      if (ok < results.length) {
-        process.exitCode = 1;
+      for (const u of updates) {
+        console.log(`${u.ident}: ${u.version} → ${u.available} (${u.source})`);
       }
     } catch (error) {
       console.error('Güncelleme hatası:', (error as Error).message);
@@ -1172,7 +1165,7 @@ if (!singleInstance) {
       apiServer = new ApiServer({
         port: settings.apiServerPort,
         enabled: true,
-        logger: (scope, line) => emit(scope, line),
+        logger: (line) => emit('api-server', line),
       });
       apiServer.start();
     }
