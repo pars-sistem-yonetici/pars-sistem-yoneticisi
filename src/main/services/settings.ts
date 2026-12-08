@@ -25,6 +25,8 @@ const DEFAULTS: Settings = {
   updateCheckOnStartup: true,
   backupRetention: 10,
   restorePointBeforeChanges: true,
+  fontSize: 'base',
+  autoTheme: false,
   excludedFolders: [],
   excludedExtensions: [],
 };
@@ -57,6 +59,10 @@ export function getSettings(): Settings {
     cache.updateCheckOnStartup = parsed.updateCheckOnStartup !== false;
     cache.backupRetention = normalizeRetention(parsed.backupRetention);
     cache.restorePointBeforeChanges = parsed.restorePointBeforeChanges !== false;
+    cache.fontSize = ['small', 'base', 'large'].includes(String(parsed.fontSize))
+      ? parsed.fontSize as Settings['fontSize']
+      : 'base';
+    cache.autoTheme = parsed.autoTheme === true;
     cache.enterpriseSilentPrereqs = parsed.enterpriseSilentPrereqs === true;
     cache.excludedFolders = Array.isArray(parsed.excludedFolders) ? parsed.excludedFolders.filter((item) => typeof item === 'string') : [];
     cache.excludedExtensions = Array.isArray(parsed.excludedExtensions) ? parsed.excludedExtensions.filter((item) => typeof item === 'string') : [];

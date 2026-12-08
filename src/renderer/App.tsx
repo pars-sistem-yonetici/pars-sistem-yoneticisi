@@ -970,6 +970,26 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [clearExpiredUndo]);
 
+  // Font boyutu ölçeğini CSS değişkenine uygula
+  useEffect(() => {
+    const scale = settings?.fontSize === 'small' ? 0.9 : settings?.fontSize === 'large' ? 1.1 : 1;
+    document.documentElement.style.setProperty('--font-scale', String(scale));
+  }, [settings?.fontSize]);
+
+  // Otomatik gece modu dinleyici
+  useEffect(() => {
+    if (!settings?.autoTheme) return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (event: MediaQueryListEvent) => {
+      const next: Theme = event.matches ? 'fluent' : 'windows11';
+      document.documentElement.dataset.theme = next;
+      setSettings((prev) => prev ? { ...prev, theme: next } : prev);
+      void api.setSettings({ theme: next }).catch(() => undefined);
+    };
+    media.addEventListener('change', handler);
+    return () => media.removeEventListener('change', handler);
+  }, [settings?.autoTheme]);
+
   useEffect(() => {
     const cleanup = api.onMalwareProgress((progress) => {
       if (progress.requestId === malwareRequestId.current) setMalwareProgress(progress);
@@ -4111,6 +4131,23 @@ export default function App() {
                     <option value="fluent">{t('Fluent Amber')}</option>
                   </select>
                 </div>
+                <div className="setting-row">
+                  <div><strong>{t('Yazı boyutu')}</strong><small>{t('Arayüz yazı tipi boyutunu değiştirir.')}</small></div>
+                  <select
+                    value={settings.fontSize}
+                    onChange={(event) => { setSettings((prev) => prev ? { ...prev, fontSize: event.target.value as 'small' | 'base' | 'large' } : prev); void api.setSettings({ fontSize: event.target.value as 'small' | 'base' | 'large' }); }}
+                  >
+                    <option value="small">{t('Küçük')}</option>
+                    <option value="base">{t('Normal')}</option>
+                    <option value="large">{t('Büyük')}</option>
+                  </select>
+                </div>
+                <Toggle
+                  label={t('Otomatik gece modu')}
+                  hint={t('Sistem temasına göre (gece/gündüz) dark/light arasında geçiş yapar.')}
+                  checked={settings.autoTheme}
+                  onChange={(value) => { setSettings((prev) => prev ? { ...prev, autoTheme: value } : prev); void api.setSettings({ autoTheme: value }); }}
+                />
                 <Toggle
                   label={t('Açılışta güncellemeleri tara')}
                   hint={t('Uygulama açıldığında winget güncellemelerini arar.')}

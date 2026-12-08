@@ -335,6 +335,10 @@ export interface Settings {
   backupRetention: number;
   /** Kaldırma, güncelleme ve sürücü değişikliklerinden önce geri yükleme noktası denenir. */
   restorePointBeforeChanges: boolean;
+  /** Arayüz yazı tipi boyutu ölçeği: 'small' | 'base' | 'large'. */
+  fontSize: 'small' | 'base' | 'large';
+  /** Sistem temasına göre (gece/gündüz) otomatik dark/light geçiş. */
+  autoTheme: boolean;
   /** Bu klasörlerdeki dosyalar tarama, temizleme ve silme işlemlerinden tamamen çıkarılır. */
   excludedFolders: string[];
   /** Örn. ['.iso', '.zip']; bu uzantılı dosyalar hiçbir işleme tabi tutulmaz. */
