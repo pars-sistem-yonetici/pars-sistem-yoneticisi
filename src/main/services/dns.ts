@@ -6,7 +6,7 @@ import type {
   DnsBenchmarkResult, DnsCurrentResult, DnsProvider, DnsProviderId, DnsSwitchResult,
 } from '../../shared/types';
 import { m, mf } from '../i18n-main';
-import { LogFn, parsePowerShellJson, powershellJson, psLiteral, runPowerShell } from '../util';
+import { LogFn, powershellJson, psLiteral, runPowerShell } from '../util';
 
 export const DNS_PROVIDERS: DnsProvider[] = [
   { id: 'cloudflare', name: 'Cloudflare', primary: '1.1.1.1', secondary: '1.0.0.1' },
@@ -183,12 +183,3 @@ export async function dnsReset(onLine?: LogFn): Promise<DnsSwitchResult> {
   return changeDns(null, 'reset', onLine);
 }
 
-/** Test/doğrulama için sağlayıcı adreslerini döndürür. */
-export function dnsProviderAddresses(): Array<{ id: DnsProviderId; primary: string; secondary: string }> {
-  return DNS_PROVIDERS.map(({ id, primary, secondary }) => ({ id, primary, secondary }));
-}
-
-/** PowerShell JSON çıktısını doğrudan test etmek için kullanılır. */
-export function parseDnsCurrent(text: string): { adapters: Array<{ name: string; index: number; servers: string[] }> } {
-  return parsePowerShellJson<{ adapters: Array<{ name: string; index: number; servers: string[] }> }>(text);
-}

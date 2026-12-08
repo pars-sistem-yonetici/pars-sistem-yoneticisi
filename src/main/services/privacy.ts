@@ -222,7 +222,3 @@ export async function setPrivacy(tweak: PrivacyTweak, apply: boolean, onLine?: L
   }
 }
 
-/** Yalnızca test/doğrulama için kullanılır. */
-export function privacyDefinitionCount(): number {
-  return DEFINITIONS.length;
-}

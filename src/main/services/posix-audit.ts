@@ -243,15 +243,6 @@ export function parseBrowsers(text: string): PosixAuditRow[] {
   return rows;
 }
 
-/** `recently-used.xbel` / `.trashinfo` gibi dosyalardaki yol girdileri. */
-export function parsePathEntries(text: string, marker: string): number {
-  let count = 0;
-  const pattern = new RegExp(`^\\s*${marker}`, 'm');
-  for (const line of lines(text)) {
-    if (pattern.test(line)) count += 1;
-  }
-  return count;
-}
 
 export function parseClam(text: string): PosixAuditRow[] {
   return lines(text)

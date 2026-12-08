@@ -47,10 +47,6 @@ export function detectPlatform(override?: string): PlatformKind {
 
 export const PLATFORM: PlatformKind = detectPlatform();
 
-export function isWindows(platform: PlatformKind = PLATFORM): boolean {
-  return platform === 'windows';
-}
-
 export function getCapabilities(platform: PlatformKind = PLATFORM): PlatformCapabilities {
   switch (platform) {
     case 'macos':
@@ -91,11 +87,3 @@ export function getCapabilities(platform: PlatformKind = PLATFORM): PlatformCapa
 }
 
 export const CAPABILITIES: PlatformCapabilities = getCapabilities();
-
-export function supportsTab(id: TabId, platform: PlatformKind = PLATFORM): boolean {
-  return getCapabilities(platform).tabs.includes(id);
-}
-
-export function defaultDrive(platform: PlatformKind = PLATFORM): string {
-  return platform === 'windows' ? 'C:\\' : '/';
-}

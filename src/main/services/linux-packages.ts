@@ -43,15 +43,6 @@ const STATUS_COMMANDS: Record<LinuxSource, CommandPlan> = {
   snap: { command: 'snap', args: ['version'] },
 };
 
-/** Yalnızca okuma sorguları; kurulum/güncelleme/kaldırma komutu yok. */
-const OUTDATED_COMMANDS: Record<LinuxSource, CommandPlan> = {
-  apt: { command: 'apt', args: ['list', '--upgradable'] },
-  dnf: { command: 'dnf', args: ['check-update'] },
-  pacman: { command: 'pacman', args: ['-Qu'] },
-  flatpak: { command: 'flatpak', args: ['list', '--app', '--columns=application,version,latest'] },
-  snap: { command: 'snap', args: ['list'] },
-};
-
 export function isLinuxSource(source: PackageSource | string): source is LinuxSource {
   return source === 'apt' || source === 'dnf' || source === 'pacman' || source === 'flatpak' || source === 'snap';
 }
@@ -145,96 +136,7 @@ export async function statusFirstAvailable(sources: readonly PackageSource[]): P
   return results.find((result) => result.available) || results[0] || { available: false, version: '' };
 }
 
-/** apt: `curl/stable 8.5 amd64 [upgradable from: 8.4]` */
-function parseAptOutdated(text: string): Package[] {
-  const rows: Package[] = [];
-  for (const line of linesOf(text)) {
-    const match = line.match(/^(\S+)\/[^\s]+\s+(\S+)/);
-    if (!match) continue;
-    const from = line.match(/\[upgradable from:\s*([^\]]+)\]/i);
-    const available = versionToken(match[2]);
-    const version = from ? versionToken(from[1]) : '';
-    if (!validIdent(match[1]) || !available) continue;
-    rows.push({ name: match[1], ident: match[1], version, available, source: 'apt' });
-  }
-  return rows;
-}
 
-/** dnf: `vim-enhanced.x86_64  9.0.1-1.fc39  updates` */
-function parseDnfOutdated(text: string): Package[] {
-  const rows: Package[] = [];
-  for (const line of linesOf(text)) {
-    if (/^(last metadata|obsoletes|no match|updates information)/i.test(line)) continue;
-    const cells = line.split(/\s+/);
-    if (cells.length < 2) continue;
-    const ident = cells[0].replace(/\.[A-Za-z0-9_]+$/, '');
-    const available = versionToken(cells[1]);
-    if (!validIdent(ident) || !available) continue;
-    rows.push({ name: ident, ident, version: '', available, source: 'dnf' });
-  }
-  return rows;
-}
-
-/** pacman: `curl 8.5.0-1 -> 8.6.0-1` */
-function parsePacmanOutdated(text: string): Package[] {
-  const rows: Package[] = [];
-  for (const line of linesOf(text)) {
-    const match = line.match(/^(\S+)\s+(\S+)\s+->\s+(\S+)/);
-    if (!match) continue;
-    const version = versionToken(match[2]);
-    const available = versionToken(match[3]);
-    if (!validIdent(match[1]) || !available) continue;
-    rows.push({ name: match[1], ident: match[1], version, available, source: 'pacman' });
-  }
-  return rows;
-}
-
-/** flatpak: sekmeyle ayrılmış `application  version  latest` satırları. */
-function parseFlatpakOutdated(text: string): Package[] {
-  const rows: Package[] = [];
-  for (const line of linesOf(text)) {
-    const cells = line.split('\t').map((cell) => cell.trim());
-    if (cells.length < 3) continue;
-    if (/^application$/i.test(cells[0]) || /^version$/i.test(cells[1]) || /^latest$/i.test(cells[2])) continue;
-    const version = versionToken(cells[1]);
-    const available = versionToken(cells[2]);
-    if (!validIdent(cells[0]) || !available || version === available) continue;
-    rows.push({ name: cells[0], ident: cells[0], version, available, source: 'flatpak' });
-  }
-  return rows;
-}
-
-/**
- * `snap list` yalnızca kurulu sürümü gösterir. Yalnızca açık `->` biçimi varsa
- * güncelleme sayılır; belirsiz satırlar atlanır.
- */
-function parseSnapOutdated(text: string): Package[] {
-  const rows: Package[] = [];
-  for (const line of linesOf(text)) {
-    const match = line.match(/^(\S+)\s+(\S+)\s+->\s+(\S+)/);
-    if (!match) continue;
-    const version = versionToken(match[2]);
-    const available = versionToken(match[3]);
-    if (!validIdent(match[1]) || !available) continue;
-    rows.push({ name: match[1], ident: match[1], version, available, source: 'snap' });
-  }
-  return rows;
-}
-
-/** Yalnızca salt-okunur güncelleme sorgusu; kaynak yoksa/komut hataysa boş döner. */
-export async function listOutdated(source: LinuxSource, onLine?: LogFn): Promise<Package[]> {
-  if (!isLinuxSource(source)) return [];
-  const result = await run(OUTDATED_COMMANDS[source], QUERY_TIMEOUT, onLine);
-  // dnf check-update güncelleme varsa çıkış kodu 100 döndürür; beklenen bir durum.
-  if (result.failed && !(source === 'dnf' && result.code === 100)) return [];
-  switch (source) {
-    case 'apt': return parseAptOutdated(result.stdout);
-    case 'dnf': return parseDnfOutdated(result.stdout);
-    case 'pacman': return parsePacmanOutdated(result.stdout);
-    case 'flatpak': return parseFlatpakOutdated(result.stdout);
-    case 'snap': return parseSnapOutdated(result.stdout);
-  }
-}
 
 function addSearchRow(rows: Package[], source: LinuxSource, ident: string, name: string, version = ''): void {
   if (!validIdent(ident) || rows.length >= 200 || rows.some((row) => row.ident === ident)) return;

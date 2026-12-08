@@ -211,6 +211,3 @@ export async function applyManagedPolicyFile(id: ManagedPolicyFixId): Promise<Ma
   };
 }
 
-export function managedPolicyBackupFolder(): string {
-  return backupFolder();
-}

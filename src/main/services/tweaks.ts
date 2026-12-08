@@ -5,7 +5,6 @@ import { app } from 'electron';
 import type {
   OptimizationProfile, ProfileApplyResult, ProfileId, SystemTweak, TweakActionResult, TweakCategory,
 } from '../../shared/types';
-import { PROFILE_IDS, TWEAK_CATEGORIES } from '../../shared/types';
 import { LogFn, powershellJson, psLiteral, runPowerShell } from '../util';
 import { m, mf } from '../i18n-main';
 
@@ -430,17 +429,3 @@ export async function applyProfile(id: ProfileId, apply: boolean, onLine?: LogFn
   };
 }
 
-/** Yalnızca test/doğrulama için kullanılır. */
-export function tweakDefinitionCounts(): Record<TweakCategory, number> {
-  const counts = Object.fromEntries(TWEAK_CATEGORIES.map((category) => [category, 0])) as Record<TweakCategory, number>;
-  for (const def of DEFINITIONS) counts[def.category] += 1;
-  return counts;
-}
-
-export function tweakDefinitionIds(): string[] {
-  return DEFINITIONS.map((def) => def.id);
-}
-
-export function profileIds(): ProfileId[] {
-  return [...PROFILE_IDS];
-}
