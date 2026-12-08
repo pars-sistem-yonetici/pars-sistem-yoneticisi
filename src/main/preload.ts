@@ -197,6 +197,9 @@ const api: AppApi = {
   processList: () => ipcRenderer.invoke('process:list'),
   powerPlans: () => ipcRenderer.invoke('power:plans'),
   powerSet: (guid: string) => ipcRenderer.invoke('power:set', guid),
+  apiServerStart: () => ipcRenderer.invoke('api-server:start'),
+  apiServerStop: () => ipcRenderer.invoke('api-server:stop'),
+  apiServerStatus: () => ipcRenderer.invoke('api-server:status'),
   privacyList: () => ipcRenderer.invoke('privacy:list'),
   privacySet: (tweak, apply) => ipcRenderer.invoke('privacy:set', tweak, apply),
 };

@@ -29,6 +29,8 @@ const DEFAULTS: Settings = {
   autoTheme: false,
   autoScan: false,
   autoScanInterval: 24,
+  apiServerEnabled: false,
+  apiServerPort: 8765,
   excludedFolders: [],
   excludedExtensions: [],
 };
@@ -69,6 +71,10 @@ export function getSettings(): Settings {
     cache.autoScanInterval = [1, 6, 12, 24].includes(Number(parsed.autoScanInterval))
       ? Number(parsed.autoScanInterval)
       : 24;
+    cache.apiServerEnabled = parsed.apiServerEnabled === true;
+    cache.apiServerPort = Number.isFinite(Number(parsed.apiServerPort)) && Number(parsed.apiServerPort) > 0
+      ? Number(parsed.apiServerPort)
+      : 8765;
     cache.enterpriseSilentPrereqs = parsed.enterpriseSilentPrereqs === true;
     cache.excludedFolders = Array.isArray(parsed.excludedFolders) ? parsed.excludedFolders.filter((item) => typeof item === 'string') : [];
     cache.excludedExtensions = Array.isArray(parsed.excludedExtensions) ? parsed.excludedExtensions.filter((item) => typeof item === 'string') : [];
@@ -99,6 +105,11 @@ export function setSettings(patch: Partial<Settings>): Settings {
   if (patch.backupRetention !== undefined) cache.backupRetention = normalizeRetention(patch.backupRetention);
   if (patch.restorePointBeforeChanges !== undefined) cache.restorePointBeforeChanges = patch.restorePointBeforeChanges !== false;
   if (patch.enterpriseSilentPrereqs !== undefined) cache.enterpriseSilentPrereqs = patch.enterpriseSilentPrereqs === true;
+  if (patch.apiServerEnabled !== undefined) cache.apiServerEnabled = patch.apiServerEnabled === true;
+  if (patch.apiServerPort !== undefined) {
+    const p = Number(patch.apiServerPort);
+    cache.apiServerPort = Number.isFinite(p) && p > 0 ? p : 8765;
+  }
   if (patch.excludedFolders !== undefined) cache.excludedFolders = Array.isArray(patch.excludedFolders) ? patch.excludedFolders.filter((item) => typeof item === 'string') : [];
   if (patch.excludedExtensions !== undefined) cache.excludedExtensions = Array.isArray(patch.excludedExtensions) ? patch.excludedExtensions.filter((item) => typeof item === 'string') : [];
   try {

@@ -360,6 +360,10 @@ export interface Settings {
   autoScan: boolean;
   /** Otomatik tarama aralığı (saat): 1, 6, 12, 24. */
   autoScanInterval: number;
+  /** Yerel API sunucusu etkin mi (yalnızca 127.0.0.1). */
+  apiServerEnabled: boolean;
+  /** Yerel API sunucu portu. */
+  apiServerPort: number;
   /** Bu klasörlerdeki dosyalar tarama, temizleme ve silme işlemlerinden tamamen çıkarılır. */
   excludedFolders: string[];
   /** Örn. ['.iso', '.zip']; bu uzantılı dosyalar hiçbir işleme tabi tutulmaz. */
@@ -1097,6 +1101,9 @@ export interface AppApi {
   processList: () => Promise<ProcessInfo[]>;
   powerPlans: () => Promise<PowerPlan[]>;
   powerSet: (guid: string) => Promise<{ ok: boolean; message: string }>;
+  apiServerStart: () => Promise<{ ok: boolean; message: string }>;
+  apiServerStop: () => Promise<{ ok: boolean; message: string }>;
+  apiServerStatus: () => Promise<{ ok: boolean; enabled: boolean; port: number; running: boolean }>;
 }
 
 declare global {

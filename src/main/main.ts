@@ -54,6 +54,7 @@ import * as uninstallService from './services/uninstall';
 import * as updaterService from './services/updater';
 import * as winget from './services/winget';
 import * as updatesService from './services/updates';
+import { ApiServer } from './services/api-server';
 import {
   arr, autorunItem, bloatwareItem, bool, filePath, fileScanOptions, ident, installItem, installedAppRef, IpcValidationError, isInside,
   leftover, leftoverScanTarget, malwareTarget, oneOf, pathList, privacyTweak, regIssue,
@@ -74,6 +75,7 @@ let stopScheduler: (() => void) | null = null;
 let cliMode = false;
 /** Kapatma onayı verildiğinde native 'close' olayının tekrar soru sormasını engeller. */
 let forceClose = false;
+let apiServer: ApiServer | null = null;
 
 /**
  * Marka değişikliğinden önceki klasörleri yeni adlarına taşır.
@@ -1052,6 +1054,28 @@ export function registerIpc(): void {
       return { ok: false, message: e.message };
     }
   });
+  register('api-server:start', () => {
+    if (apiServer) return { ok: false, message: 'Zaten çalışıyor.' };
+    const settings = settingsService.getSettings();
+    apiServer = new ApiServer({
+      port: settings.apiServerPort,
+      enabled: true,
+      logger: (scope, line) => emit(scope, line),
+    });
+    apiServer.start();
+    return { ok: true, message: 'API sunucusu başlatıldı.' };
+  });
+  register('api-server:stop', () => {
+    apiServer?.stop();
+    apiServer = null;
+    return { ok: true, message: 'API sunucusu durduruldu.' };
+  });
+  register('api-server:status', () => ({
+    ok: true,
+    enabled: settingsService.getSettings().apiServerEnabled,
+    port: settingsService.getSettings().apiServerPort,
+    running: apiServer !== null,
+  }));
 }
 
 // Smoke testi yalnızca IPC handler'larını kaydeder; pencere, tepsi ve zamanlayıcı açmaz.
@@ -1126,6 +1150,17 @@ if (!singleInstance) {
       return;
     }
     app.setName('Pars Sistem Yöneticisi');
+
+    // Yerel API sunucusunu başlat
+    const settings = settingsService.getSettings();
+    if (settings.apiServerEnabled) {
+      apiServer = new ApiServer({
+        port: settings.apiServerPort,
+        enabled: true,
+        logger: (scope, line) => emit(scope, line),
+      });
+      apiServer.start();
+    }
     migrateLegacyData();
     try {
       app.setPath('userData', path.join(app.getPath('appData'), 'pars-sistem-yoneticisi-ts'));
@@ -1157,5 +1192,6 @@ if (!singleInstance) {
     stopScheduler?.();
     tray?.destroy();
     tray = null;
+    apiServer?.stop();
   });
 }

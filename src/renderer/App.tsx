@@ -793,6 +793,7 @@ export default function App() {
   const [repairBackupPath, setRepairBackupPath] = useState('');
   // Ayarlar dışa aktar/İçeri aktar
   const [settingsImportBusy, setSettingsImportBusy] = useState(false);
+  const [apiServerStatus, setApiServerStatus] = useState<{ ok: boolean; enabled: boolean; port: number; running: boolean } | null>(null);
   // İşlem Yöneticisi
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
   const [processesLoading, setProcessesLoading] = useState(false);
@@ -4894,6 +4895,52 @@ export default function App() {
                     <button className="btn" disabled={settingsImportBusy}><UiIcon label="Dosya seç" />{t('Dosya Seç ve İçe Aktar')}</button>
                   </label>
                 </div>
+              </div>
+              <div className="card settings-card">
+                <div className="card-top">
+                  <h2 style={{ margin: 0 }}><UiIcon label="API Sunucusu" />{t('Yerel API Sunucusu')}</h2>
+                  <span className="badge">{apiServerStatus?.running ? t('Çalışıyor') : t('Durdurulmuş')}</span>
+                </div>
+                <p className="muted small">{t('Yalnızca 127.0.0.1 üzerinden erişilebilir. Harici erişim yoktur.')}</p>
+                <div className="setting-row">
+                  <div><strong>{t('API Sunucusu')}</strong><small>{t('Yerel HTTP API sunucusunu etkinleştirir.')}</small></div>
+                  <Toggle
+                    label={t('Etkin')}
+                    hint={t('API sunucusunu başlatır veya durdurur.')}
+                    checked={settings.apiServerEnabled}
+                    onChange={(value) => {
+                      patchSettings({ apiServerEnabled: value });
+                      if (value) {
+                        void api.apiServerStart().then(() => setApiServerStatus({ ok: true, enabled: true, port: settings.apiServerPort, running: true })).catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }));
+                      } else {
+                        void api.apiServerStop().then(() => setApiServerStatus({ ok: true, enabled: false, port: settings.apiServerPort, running: false })).catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }));
+                      }
+                    }}
+                  />
+                </div>
+                <div className="setting-row">
+                  <div><strong>{t('Port')}</strong><small>{t('API sunucusu için port numarası (örn. 8765).')}</small></div>
+                  <input
+                    type="number"
+                    min="1024"
+                    max="65535"
+                    value={settings.apiServerPort}
+                    disabled={settings.apiServerEnabled}
+                    onChange={(event) => {
+                      const value = Number(event.target.value);
+                      if (Number.isFinite(value) && value >= 1024 && value <= 65535) patchSettings({ apiServerPort: value });
+                    }}
+                  />
+                </div>
+                <div className="inline-form">
+                  <button className="btn" disabled={settingsImportBusy || settings.apiServerEnabled} onClick={() => void api.apiServerStart().then(() => setApiServerStatus({ ok: true, enabled: true, port: settings.apiServerPort, running: true })).catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }))}>
+                    <UiIcon label="Başlat" />{t('Başlat')}
+                  </button>
+                  <button className="btn" disabled={settingsImportBusy || !settings.apiServerEnabled} onClick={() => void api.apiServerStop().then(() => setApiServerStatus({ ok: true, enabled: false, port: settings.apiServerPort, running: false })).catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }))}>
+                    <UiIcon label="Durdur" />{t('Durdur')}
+                  </button>
+                </div>
+                <p className="muted small">{tf('Örnek: http://127.0.0.1:{port}/api/health', { port: settings.apiServerPort })}</p>
               </div>
             </section>
           )}
