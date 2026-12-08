@@ -331,6 +331,24 @@ export interface PowerPlan {
   active: boolean;
 }
 
+/** Crash raporu bilgisi. */
+export interface CrashReport {
+  id: string;
+  timestamp: string;
+  version: string;
+  platform: string;
+  arch: string;
+  release: string;
+  username: string;
+  homedir: string;
+  appData: string;
+  errorMessage: string;
+  errorStack: string;
+  nodeVersion: string;
+  chromeVersion: string;
+  electronVersion: string;
+}
+
 export interface Settings {
   language: Language;
   theme: Theme;
@@ -1104,6 +1122,9 @@ export interface AppApi {
   apiServerStart: () => Promise<{ ok: boolean; message: string }>;
   apiServerStop: () => Promise<{ ok: boolean; message: string }>;
   apiServerStatus: () => Promise<{ ok: boolean; enabled: boolean; port: number; running: boolean }>;
+  crashReportsList: () => Promise<{ ok: boolean; reports: CrashReport[]; message?: string }>;
+  crashReportsDelete: (id: string) => Promise<{ ok: boolean; message: string }>;
+  crashReportsDeleteAll: () => Promise<{ ok: boolean; message: string }>;
 }
 
 declare global {

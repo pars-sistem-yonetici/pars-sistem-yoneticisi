@@ -55,6 +55,7 @@ import * as updaterService from './services/updater';
 import * as winget from './services/winget';
 import * as updatesService from './services/updates';
 import { ApiServer } from './services/api-server';
+import { CrashReporter } from './services/crash-reporter';
 import {
   arr, autorunItem, bloatwareItem, bool, filePath, fileScanOptions, ident, installItem, installedAppRef, IpcValidationError, isInside,
   leftover, leftoverScanTarget, malwareTarget, oneOf, pathList, privacyTweak, regIssue,
@@ -76,6 +77,7 @@ let cliMode = false;
 /** Kapatma onayı verildiğinde native 'close' olayının tekrar soru sormasını engeller. */
 let forceClose = false;
 let apiServer: ApiServer | null = null;
+let crashReporter: CrashReporter | null = null;
 
 /**
  * Marka değişikliğinden önceki klasörleri yeni adlarına taşır.
@@ -1076,6 +1078,19 @@ export function registerIpc(): void {
     port: settingsService.getSettings().apiServerPort,
     running: apiServer !== null,
   }));
+  register('crash-reports:list', () => {
+    if (!crashReporter) return { ok: false, message: 'Crash raporlayıcı yok.', reports: [] };
+    return { ok: true, reports: crashReporter.listReports() };
+  });
+  register('crash-reports:delete', (_event, id: string) => {
+    if (!crashReporter) return { ok: false, message: 'Crash raporlayıcı yok.' };
+    return { ok: crashReporter.deleteReport(id), message: crashReporter.deleteReport(id) ? 'Rapor silindi.' : 'Rapor bulunamadı.' };
+  });
+  register('crash-reports:delete-all', () => {
+    if (!crashReporter) return { ok: false, message: 'Crash raporlayıcı yok.' };
+    const count = crashReporter.deleteAllReports();
+    return { ok: true, message: `${count} rapor silindi.` };
+  });
 }
 
 // Smoke testi yalnızca IPC handler'larını kaydeder; pencere, tepsi ve zamanlayıcı açmaz.
@@ -1161,6 +1176,12 @@ if (!singleInstance) {
       });
       apiServer.start();
     }
+
+    // Crash raporlayıcısını başlat
+    crashReporter = new CrashReporter({
+      enabled: true,
+    });
+    crashReporter.start();
     migrateLegacyData();
     try {
       app.setPath('userData', path.join(app.getPath('appData'), 'pars-sistem-yoneticisi-ts'));
@@ -1193,5 +1214,6 @@ if (!singleInstance) {
     tray?.destroy();
     tray = null;
     apiServer?.stop();
+    crashReporter = null;
   });
 }

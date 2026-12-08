@@ -200,6 +200,9 @@ const api: AppApi = {
   apiServerStart: () => ipcRenderer.invoke('api-server:start'),
   apiServerStop: () => ipcRenderer.invoke('api-server:stop'),
   apiServerStatus: () => ipcRenderer.invoke('api-server:status'),
+  crashReportsList: () => ipcRenderer.invoke('crash-reports:list'),
+  crashReportsDelete: (id: string) => ipcRenderer.invoke('crash-reports:delete', id),
+  crashReportsDeleteAll: () => ipcRenderer.invoke('crash-reports:delete-all'),
   privacyList: () => ipcRenderer.invoke('privacy:list'),
   privacySet: (tweak, apply) => ipcRenderer.invoke('privacy:set', tweak, apply),
 };

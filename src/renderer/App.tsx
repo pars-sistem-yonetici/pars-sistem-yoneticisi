@@ -79,6 +79,7 @@ import type {
   WingetPin,
   ProcessInfo,
   PowerPlan,
+  CrashReport,
 } from '../shared/types';
 
 const api: AppApi = window.api;
@@ -794,6 +795,7 @@ export default function App() {
   // Ayarlar dışa aktar/İçeri aktar
   const [settingsImportBusy, setSettingsImportBusy] = useState(false);
   const [apiServerStatus, setApiServerStatus] = useState<{ ok: boolean; enabled: boolean; port: number; running: boolean } | null>(null);
+  const [crashReports, setCrashReports] = useState<CrashReport[]>([]);
   // İşlem Yöneticisi
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
   const [processesLoading, setProcessesLoading] = useState(false);
@@ -4941,6 +4943,49 @@ export default function App() {
                   </button>
                 </div>
                 <p className="muted small">{tf('Örnek: http://127.0.0.1:{port}/api/health', { port: settings.apiServerPort })}</p>
+              </div>
+              <div className="card settings-card">
+                <div className="card-top">
+                  <h2 style={{ margin: 0 }}><UiIcon label="Çıkış Raporu" />{t('Çıkış Raporları')}</h2>
+                </div>
+                <p className="muted small">{t('Uygulama çöküş anında oluşturulan hata raporları. Raporlar yerelde saklanır ve dışarıya gönderilmez.')}</p>
+                <div className="toolbar-actions">
+                  <button className="btn" disabled={settingsImportBusy} onClick={() => void api.crashReportsList().then((r) => { if (r.ok) setCrashReports(r.reports); else notify('error', r.message || 'Bilinmeyen hata'); })}>
+                    <UiIcon label="Yenile" />{t('Yenile')}
+                  </button>
+                  <button className="btn btn-danger-ghost" disabled={settingsImportBusy || crashReports.length === 0} onClick={() => void api.crashReportsDeleteAll().then((r) => { if (r.ok) { notify('ok', r.message); setCrashReports([]); } else notify('error', r.message); })}>
+                    <UiIcon label="Tümünü Sil" />{t('Tümünü Sil')}
+                  </button>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{t('Zaman')}</th>
+                        <th>{t('Versiyon')}</th>
+                        <th>{t('Platform')}</th>
+                        <th>{t('Hata')}</th>
+                        <th>{t('İşlem')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {crashReports.map((report) => (
+                        <tr key={report.id}>
+                          <td className="mono small">{new Date(report.timestamp).toLocaleString('tr-TR')}</td>
+                          <td className="mono small">{report.version}</td>
+                          <td className="mono small">{report.platform}</td>
+                          <td className="mono small" title={report.errorMessage}>{report.errorMessage?.length > 50 ? report.errorMessage.slice(0, 50) + '…' : report.errorMessage}</td>
+                          <td>
+                            <button className="btn btn-small btn-danger-ghost" onClick={() => void api.crashReportsDelete(report.id).then((r) => { if (r.ok) { notify('ok', r.message); setCrashReports(crashReports.filter((cr) => cr.id !== report.id)); } else notify('error', r.message); })}>
+                              Sil
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {!crashReports.length && <tr><td colSpan={5} className="empty">{t('Henüz çöküş raporu yok.')}</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </section>
           )}
