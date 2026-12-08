@@ -104,6 +104,7 @@ export class CrashReporter {
   }
 
   deleteReport(id: string): boolean {
+    if (!/^[A-Za-z0-9._-]+$/.test(id)) return false;
     try {
       const filePath = path.join(this.crashDir, `${id}.json`);
       if (fs.existsSync(filePath)) {

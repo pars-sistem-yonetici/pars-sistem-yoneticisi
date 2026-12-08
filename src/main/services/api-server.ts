@@ -1,4 +1,5 @@
 import http from 'http';
+import { app } from 'electron';
 import { LogFn } from '../util';
 import * as updatesService from './updates';
 import * as appsService from './apps';
@@ -78,10 +79,8 @@ export class ApiServer {
         this.handleUpdates(res);
       } else if (url === '/api/apps') {
         this.handleApps(res);
-      } else if (url === '/api/power-plans') {
+      } else if (url === '/api/power-plans' && method === 'GET') {
         this.handlePowerPlans(res);
-      } else if (url === '/api/power-set' && method === 'POST') {
-        this.handlePowerSet(req, res);
       } else {
         this.send(res, 404, 'Not Found');
       }
@@ -117,7 +116,7 @@ export class ApiServer {
       const health = {
         ok: true,
         platform,
-        version: '2.0.5',
+        version: app.getVersion(),
         pendingUpdates: pending,
         timestamp: new Date().toISOString(),
       };
@@ -165,29 +164,4 @@ export class ApiServer {
     }
   }
 
-  private async handlePowerSet(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    if (capabilities.kind !== 'windows') {
-      this.sendJson(res, 400, { error: 'Yalnızca Windows desteklenir.' });
-      return;
-    }
-
-    let body = '';
-    for await (const chunk of req) {
-      body += chunk;
-    }
-
-    try {
-      const { guid } = JSON.parse(body);
-      if (!guid) {
-        this.sendJson(res, 400, { error: 'guid gerekli.' });
-        return;
-      }
-
-      const { execSync } = require('child_process');
-      execSync(`powercfg /setactive ${guid}`, { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15000 });
-      this.sendJson(res, 200, { ok: true, message: 'Güç planı değiştirildi.' });
-    } catch (error) {
-      this.sendJson(res, 500, { ok: false, error: (error as Error).message });
-    }
-  }
 }

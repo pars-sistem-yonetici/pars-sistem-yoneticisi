@@ -394,6 +394,7 @@ const UNSUPPORTED_ON_POSIX = new Set([
   'drivers:download', 'drivers:install', 'drivers:backup', 'locale:folder',
   'prereq:scan', 'prereq:install', 'prereq:auto-install', 'contextMenu:status',
   'contextMenu:set', 'shell-ext:list', 'shell-ext:set', 'managedPolicy:files', 'managedPolicy:save',
+  'power:set', 'crash-reports:delete', 'crash-reports:delete-all',
   'managedPolicy:apply', 'repair:run', 'repair:backup-folder', 'autoruns:scan', 'autoruns:set',
   'privacy:list', 'privacy:set', 'tweaks:list', 'tweaks:set', 'tweaks:backup-folder', 'profile:list',
   'profile:apply', 'dns:providers', 'dns:current', 'dns:benchmark', 'dns:switch', 'dns:reset',
@@ -495,6 +496,8 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'tweaks:set': [str({ min: 2, max: 120, pattern: /^[a-z0-9-]+$/ }), bool],
   'profile:apply': [oneOf(PROFILE_IDS), bool],
   'dns:switch': [oneOf(DNS_PROVIDER_IDS)],
+  'power:set': [str({ min: 36, max: 36, pattern: /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/ })],
+  'crash-reports:delete': [str({ min: 1, max: 200, pattern: /^[A-Za-z0-9._-]+$/ })],
 };
 
 /** Smoke testinin gerçek doğrulama/zenginleştirme zincirini çağırabilmesi için kayıtlar. */
@@ -1048,9 +1051,9 @@ export function registerIpc(): void {
   });
   register('power:set', (_event, guid: string) => {
     if (capabilities.kind !== 'windows') return { ok: false, message: 'Yalnızca Windows' };
-    const { execSync } = require('child_process');
+    const { execFileSync } = require('child_process');
     try {
-      execSync(`powercfg /setactive ${guid}`, { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15000 });
+      execFileSync('powercfg.exe', ['/setactive', guid], { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15000, windowsHide: true });
       return { ok: true, message: 'Güç planı değiştirildi' };
     } catch (e: any) {
       return { ok: false, message: e.message };
@@ -1084,7 +1087,8 @@ export function registerIpc(): void {
   });
   register('crash-reports:delete', (_event, id: string) => {
     if (!crashReporter) return { ok: false, message: 'Crash raporlayıcı yok.' };
-    return { ok: crashReporter.deleteReport(id), message: crashReporter.deleteReport(id) ? 'Rapor silindi.' : 'Rapor bulunamadı.' };
+    const deleted = crashReporter.deleteReport(id);
+    return { ok: deleted, message: deleted ? 'Rapor silindi.' : 'Rapor bulunamadı.' };
   });
   register('crash-reports:delete-all', () => {
     if (!crashReporter) return { ok: false, message: 'Crash raporlayıcı yok.' };
@@ -1099,7 +1103,7 @@ const smokeMode = process.env.PARS_IPC_SMOKE === '1';
 // CLI modu: --cli ile pencere açmadan komut çalıştırılır
 const cliArgs = process.argv.slice(2);
 const isCliMode = cliArgs.includes('--cli');
-const cliCommand = cliArgs.find((arg) => !arg.startsWith('--') && arg !== '--cli');
+const cliCommand = cliArgs.find((arg) => arg.startsWith('--') && arg !== '--cli')?.slice(2);
 
 async function runCliCommand(command: string): Promise<void> {
   if (command === 'update-all') {
@@ -1121,9 +1125,9 @@ async function runCliCommand(command: string): Promise<void> {
     }
   } else {
     console.log(`Bilinmeyen komut: ${command}`);
-    console.log('Kullanım: pars-sistem-yoneticisi --cli <komut>');
+    console.log('Kullanım: pars-sistem-yoneticisi --cli --<komut>');
     console.log('Komutlar:');
-    console.log('  --update-all   Tüm güncellemeleri uygular');
+    console.log('  --update-all   Bekleyen güncellemeleri listeler (uygulamaz)');
     process.exitCode = 1;
   }
   app.quit();

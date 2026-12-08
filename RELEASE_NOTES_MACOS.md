@@ -1,4 +1,4 @@
-# Pars Sistem Yöneticisi 2.0.6 — macOS
+# Pars Sistem Yöneticisi 2.0.7 — macOS
 
 2.0.4 macOS için salt-okunur çekirdeği ve **POSIX Denetimi** panelini korur. Bu sürümde Windows’a eklenen otomatik kalıntı taraması, bekleyen yeniden başlatma takibi, güncelleme yok sayma, paket ayrıntıları ve kuyruk yeniden deneme akışları macOS’te yazma kanallarını açmaz; ilgili IPC kanalları reddedilir. **Açık Mod** ve **Fluent Amber** temaları korunur; Windows’a özgü sürüm sabitleme, özel paket listesi seçimi, geri yükleme noktası ve winget önbellek temizlemesi macOS’e taşınmamıştır. Genel “Latest” etiketi birleşik release’dedir.
 
