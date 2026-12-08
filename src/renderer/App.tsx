@@ -325,10 +325,8 @@ const TAB_GROUPS_ALL: Array<{ id: string; label: string; icon: string; tabs: Tab
   { id: 'maintenance', label: 'Sistem Bakımı', icon: 'Wrench', tabs: ['disk', 'duplicates', 'analysis', 'repair', 'registry', 'bloatware', 'startup', 'schedule'] },
   { id: 'optimization', label: 'Optimizasyon & Ağ', icon: 'Zap', tabs: ['tweaks', 'profiles', 'dns'] },
   { id: 'security', label: 'Güvenlik', icon: 'Shield', tabs: ['firewall', 'malware', 'autoruns', 'privacy', 'posixaudit', 'processes', 'power'] },
-  // Sağ tık menüsü Windows kabuğunu kişiselleştirir; hata ayıklamadan ayrıldı.
-  { id: 'personalization', label: 'Kişiselleştirme', icon: 'Palette', tabs: ['contextmenu'] },
-  // Ayarlar sol alt köşeye sabitlendi; Yapılandırma yalnızca hata ayıklamayı içerir.
-  { id: 'config', label: 'Yapılandırma', icon: 'Settings', tabs: ['debugging'] },
+  // Sağ tık menüsü ve hata ayıklama tek grupta: kişiselleştirme + tanılama.
+  { id: 'config', label: 'Yapılandırma', icon: 'Settings', tabs: ['debugging', 'contextmenu'] },
 ];
 const TAB_GROUPS = TAB_GROUPS_ALL
   .map((group) => ({ ...group, tabs: group.tabs.filter((id) => CAPABILITIES.tabs.includes(id)) }))
