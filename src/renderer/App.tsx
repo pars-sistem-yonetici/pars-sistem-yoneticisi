@@ -864,12 +864,140 @@ export default function App() {
     return Math.min(100, Math.max(0, score));
   }, [updates, ignoredUpdates, malwareFindings, driveSnapshots, regIssues, startupItems]);
 
+  // HTML rapor dışa aktarma
+  const [reportBusy, setReportBusy] = useState(false);
+
+
   const notify = useCallback((kind: Toast['kind'], text: string) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const entry: NotificationEntry = { id, kind, text, timestamp: Date.now(), read: false };
     setNotificationHistory((prev) => [entry, ...prev].slice(0, 200));
     setToast({ id, kind, text, timestamp: Date.now() });
   }, []);
+
+
+  const generateHtmlReport = useCallback(async () => {
+    setReportBusy(true);
+    try {
+      const [, apps, updatesList, pendingRestarts] = await Promise.all([
+        api.systemSnapshot().catch(() => null),
+        api.installedApps().catch(() => [] as InstalledApp[]),
+        api.updateList('all').catch(() => [] as Package[]),
+        api.pendingRestarts().catch(() => [] as PendingRestart[]),
+      ]);
+
+      const pendingUpdates = (updatesList as Package[]).filter((u: Package) => !ignoredUpdates.some((r) => r.ident === u.ident));
+      const criticalMalware = malwareFindings.filter((f) => f.severity === 'critical');
+      const lowDiskDrives = driveSnapshots.filter((s) => s.diskPercent > 85);
+      const criticalReg = regIssues.filter((i) => i.risk === 'critical');
+
+      const html = `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Pars Sistem Yöneticisi - Sistem Raporu</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #171719; color: #f4f4f5; margin: 20px; }
+  h1 { color: #d9a441; border-bottom: 2px solid #d9a441; padding-bottom: 8px; }
+  h2 { color: #f2d894; margin-top: 24px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #44444d; padding: 8px 12px; text-align: left; font-size: 13px; }
+  th { background: #212125; color: #d9a441; }
+  tr:nth-child(even) { background: #212125; }
+  .score { font-size: 32px; font-weight: 700; color: #f2d894; }
+  .badge { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: #92d6aa; color: #0b2a19; }
+  .badge-warn { background: #e6bd72; color: #3b2a00; }
+  .badge-danger { background: #e58b8b; color: #3b1010; }
+  .muted { color: #b3b3bc; font-size: 12px; }
+  .card { background: #212125; border: 1px solid #44444d; border-radius: 8px; padding: 16px; margin: 12px 0; }
+</style>
+</head>
+<body>
+  <h1>Pars Sistem Yöneticisi - Sistem Raporu</h1>
+  <p class="muted">Oluşturulma: ${new Date().toLocaleString('tr-TR')}</p>
+
+  <div class="card">
+    <h2>Sistem Sağlık Skoru: <span class="score">${healthScore}</span>/100</span></h2>
+    <table>
+      <tr><th>Kategori</th><th>Değer</th><th>Durum</th></tr>
+      <tr><td>Güncellemeler</td><td>${pendingUpdates.length} bekliyor</td><td><span class="badge ${pendingUpdates.length === 0 ? 'badge-green' : 'badge-warn'}">${pendingUpdates.length === 0 ? 'Güncel' : 'Güncelleme gerekli'}</span></td></tr>
+      <tr><td>Kritik Malware</td><td>${criticalMalware.length} bulgu</td><td><span class="badge ${criticalMalware.length === 0 ? 'badge-green' : 'badge-danger'}">${criticalMalware.length === 0 ? 'Temiz' : 'Tehdit var'}</span></td></tr>
+      <tr><td>Dolu Disk</td><td>${lowDiskDrives.length} disk</td><td><span class="badge ${lowDiskDrives.length === 0 ? 'badge-green' : 'badge-warn'}">${lowDiskDrives.length === 0 ? 'Yeterli' : 'Doluluk yüksek'}</span></td></tr>
+      <tr><td>Kayıt Defteri Sorunu</td><td>${criticalReg.length} girdi</td><td><span class="badge ${criticalReg.length === 0 ? 'badge-green' : 'badge-warn'}">${criticalReg.length === 0 ? 'Temiz' : 'Bakım gerekli'}</span></td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Sistem Özeti</h2>
+    <table>
+      <tr><th>Özellik</th><th>Değer</th></tr>
+      <tr><td>İşletim Sistemi</td><td>${CAPABILITIES.kind}</td></tr>
+      <tr><td>Kurulu Uygulama</td><td>${apps.length}</td></tr>
+      <tr><td>Güncelleme Bekleyen</td><td>${pendingUpdates.length}</td></tr>
+      <tr><td>Sürücü Güncellemesi</td><td>${driverScan?.updates.length ?? 0}</td></tr>
+      <tr><td>Kayıt Sorunu</td><td>${regIssues.length || regStats?.broken || 0}</td></tr>
+      <tr><td>Bekleyen Yeniden Başlatma</td><td>${pendingRestarts.length}</td></tr>
+      <tr><td>Tarama Edilen (Malware)</td><td>${malwareInspected}</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Güncellemeler (${pendingUpdates.length})</h2>
+    <table>
+      <tr><th>Uygulama</th><th>Mevcut</td><th>Yeni</td><th>Kaynak</th></tr>
+      ${pendingUpdates.slice(0, 20).map((u) => `<tr><td>${u.name}</td><td>${u.version}</td><td>${u.available}</td><td>${u.source}</td></tr>`).join('')}
+      ${pendingUpdates.length > 20 ? `<tr><td colspan="4" class="muted">...ve ${pendingUpdates.length - 20} daha</td></tr>` : ''}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Kritik Malware Bulguları (${criticalMalware.length})</h2>
+    <table>
+      <tr><th>Başlık</th><th>Motor</th><th>Yol</th></tr>
+      ${criticalMalware.slice(0, 20).map((f) => `<tr><td>${f.title}</td><td>${f.engine}</td><td class="muted small">${f.path ?? '—'}</td></tr>`).join('')}
+      ${criticalMalware.length > 20 ? `<tr><td colspan="3" class="muted">...ve ${criticalMalware.length - 20} daha</td></tr>` : ''}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Kritik Kayıt Defteri Girdileri (${criticalReg.length})</h2>
+    <table>
+      <tr><th>Kategori</th><th>Ad</th><th>Kök</th></tr>
+      ${criticalReg.slice(0, 20).map((i) => `<tr><td>${i.category}</td><td>${i.name}</td><td>${i.label}</td></tr>`).join('')}
+      ${criticalReg.length > 20 ? `<tr><td colspan="3" class="muted">...ve ${criticalReg.length - 20} daha</td></tr>` : ''}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Diskler</h2>
+    <table>
+      <tr><th>Disk</th><th>Doluluk</th><th>Boş / Toplam</th></tr>
+      ${driveSnapshots.map((d) => `<tr><td>${d.diskPath}</td><td>${d.diskPercent.toFixed(0)}%</td><td class="muted small">${sizeText(d.diskFree)} / ${sizeText(d.diskTotal)}</td></tr>`).join('')}
+    </table>
+  </div>
+
+  <p class="muted" style="margin-top: 24px;">Bu rapor Pars Sistem Yöneticisi tarafından oluşturulmuştur. Hassas veri içermez.</p>
+</body>
+</html>`;
+
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Pars-Sistem-Raporu-${new Date().toISOString().slice(0, 10)}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      notify('ok', 'Sistem raporu indirildi');
+    } catch (error) {
+      notify('error', `Rapor oluşturulamadı: ${(error as Error).message}`);
+    } finally {
+      setReportBusy(false);
+    }
+  }, [updates, ignoredUpdates, malwareFindings, driveSnapshots, regIssues, healthScore, snapshot, apps, driverScan, pendingRestarts, notify]);
+
 
   const dismissNotification = useCallback((id: string) => {
     setNotificationHistory((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
@@ -2732,6 +2860,11 @@ export default function App() {
                   <div><dt>{t('Dolu disk')}</dt><dd>{driveSnapshots.filter((s) => s.diskPercent > 85).length} disk</dd></div>
                   <div><dt>{t('Kayıt defteri sorunu')}</dt><dd>{regIssues.filter((i) => i.risk === 'critical').length} girdi</dd></div>
                 </dl>
+              </div>
+              <div className="card">
+                <div className="toolbar-actions" style={{ justifyContent: 'center', gap: 8, marginTop: 12 }}>
+                  <button className="btn" disabled={reportBusy} onClick={() => void generateHtmlReport()}><UiIcon label="Rapor dışa aktar" />{reportBusy ? 'Oluşturuluyor…' : 'Sistem Raporunu İndir'}</button>
+                </div>
               </div>
               <div className="card welcome">
                 <h2><UiIcon label="Hoş geldiniz" />{t('Hoş geldiniz')}</h2>
