@@ -1,6 +1,6 @@
 {
   "version": "2.0.7",
-  "notes": "Bu sürüm, 2.0.6 üzerinde yapılan kapsamlı hata taramasının sonuçlarını içerir: güvenlik açıkları, bir CLI hatası, yanlış çalışan bir silme akışı ve Yapılandırma sekmesinin düzeni. Ayrıca 2.0.6 ile gelen 15 yeni özellik bu sürümde kullanılab",
+  "notes": "Bu sürüm, 2.0.7 üzerinde yapılan kapsamlı hata taramasının sonuçlarını içerir: güvenlik açıkları, bir CLI hatası, yanlış çalışan bir silme akışı ve Yapılandırma sekmesinin düzeni. Ayrıca 2.0.7 ile gelen 15 yeni özellik bu sürümde kullanılab",
   "fileName": "Pars Sistem Yoneticisi Setup 2.0.7.exe",
   "sha512": "01c25e6dc062e143f932a29f380eda9d88bb62c7275ff57f47a669f4ca92c286521a5af55742264385b80566f46d0f9d6b29c420f81c9f14a2e4a89a2a0abd4c",
   "sha256": "31b0d2fb23cbcce04526ef72c9eb2849d39e91c119bd5eb358ee9887f4def547",
