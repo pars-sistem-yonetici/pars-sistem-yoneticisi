@@ -2016,6 +2016,9 @@ export default function App() {
       onChoose: (value) => {
         if (value !== 'remove') return;
         void run(tf('{count} yazılım kaldırılıyor', { count: chosen.length }), async () => {
+          if (!(await ensureRestorePoint()) && !window.confirm(t('Geri yükleme noktası oluşturulamadı. Seçilen uygulamaların kaldırılmasına yine de devam etmek istiyor musunuz?'))) {
+            return;
+          }
           const results = await api.bloatwareRemove(chosen);
           const ok = results.filter((result) => result.ok).length;
           await refreshBloatware();
@@ -2033,6 +2036,9 @@ export default function App() {
     setInstallQueue(null);
     setInstalling(true);
     try {
+      if (!(await ensureRestorePoint()) && !window.confirm(t('Geri yükleme noktası oluşturulamadı. Kurulum işlemine yine de devam etmek istiyor musunuz?'))) {
+        return;
+      }
       const results = await api.installQueue(items.map((item) => ({
         name: item.name,
         ident: item.ident,
