@@ -843,6 +843,27 @@ export default function App() {
     ? Object.values(malwareResult.scanned).reduce((sum, count) => sum + count, 0)
     : 0;
 
+  // Sistem sağlık skoru (0-100)
+  const healthScore = useMemo(() => {
+    let score = 0;
+    // Güncellemeler: %30
+    const pendingUpdates = updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length;
+    score += pendingUpdates === 0 ? 30 : Math.max(0, 30 - pendingUpdates * 5);
+    // Malware: %25
+    const criticalMalware = malwareFindings.filter((f) => f.severity === 'critical').length;
+    score += criticalMalware === 0 ? 25 : Math.max(0, 25 - criticalMalware * 8);
+    // Disk: %20 (dolu disk yüzdesi %85 üzeri düşük)
+    const lowDiskDrives = driveSnapshots.filter((s) => s.diskPercent > 85).length;
+    score += lowDiskDrives === 0 ? 20 : Math.max(0, 20 - lowDiskDrives * 6);
+    // Kayıt defteri: %15
+    const brokenReg = regIssues.filter((i) => i.risk === 'critical').length;
+    score += brokenReg === 0 ? 15 : Math.max(0, 15 - brokenReg * 3);
+    // Başlangıç: %10
+    const startupItemsCount = startupItems.length;
+    score += startupItemsCount <= 5 ? 10 : Math.max(0, 10 - Math.floor(startupItemsCount / 5));
+    return Math.min(100, Math.max(0, score));
+  }, [updates, ignoredUpdates, malwareFindings, driveSnapshots, regIssues, startupItems]);
+
   const notify = useCallback((kind: Toast['kind'], text: string) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const entry: NotificationEntry = { id, kind, text, timestamp: Date.now(), read: false };
@@ -2701,6 +2722,16 @@ export default function App() {
                     </div>
                   )}
                 </div>
+              </div>
+              <div className="card">
+                <h3><UiIcon label="Sistem sağlığı" />{t('Sistem Sağlık Skoru')}</h3>
+                <span className={`badge ${healthScore >= 80 ? 'badge-green' : healthScore >= 50 ? 'badge-warn' : 'badge-danger'}`}>{healthScore}</span>
+                <dl className="summary">
+                  <div><dt>{t('Güncellemeler')}</dt><dd>{updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length} bekliyor</dd></div>
+                  <div><dt>{t('Kritik malware')}</dt><dd>{malwareFindings.filter((f) => f.severity === 'critical').length} bulgu</dd></div>
+                  <div><dt>{t('Dolu disk')}</dt><dd>{driveSnapshots.filter((s) => s.diskPercent > 85).length} disk</dd></div>
+                  <div><dt>{t('Kayıt defteri sorunu')}</dt><dd>{regIssues.filter((i) => i.risk === 'critical').length} girdi</dd></div>
+                </dl>
               </div>
               <div className="card welcome">
                 <h2><UiIcon label="Hoş geldiniz" />{t('Hoş geldiniz')}</h2>
