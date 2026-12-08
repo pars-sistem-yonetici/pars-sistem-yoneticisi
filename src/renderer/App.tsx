@@ -945,10 +945,14 @@ export default function App() {
   }, [notify]);
 
   /** Kaldırma/güncelleme/sürücü değişikliklerinden önce isteğe bağlı geri yükleme noktası alır. */
-  async function ensureRestorePoint(): Promise<void> {
-    if (!CAN_INSTALL || settings?.restorePointBeforeChanges === false) return;
+  async function ensureRestorePoint(): Promise<boolean> {
+    if (!CAN_INSTALL || settings?.restorePointBeforeChanges === false) return true;
     const result = await api.repairRun('restore-point');
-    if (!result.ok) throw new Error(tf('Geri yükleme noktası oluşturulamadı, işlem iptal edildi: {message}', { message: result.message }));
+    if (!result.ok) {
+      notify('info', tf('Geri yükleme noktası oluşturulamadı: {message}', { message: result.message }));
+      return false;
+    }
+    return true;
   }
 
   useEffect(() => {
@@ -2088,7 +2092,9 @@ export default function App() {
       onChoose: (value) => {
         if (value !== 'remove') return;
         void run(tf('{name} kaldırılıyor', { name: app.name }), async () => {
-          await ensureRestorePoint();
+          if (!(await ensureRestorePoint()) && !window.confirm(t('Geri yükleme noktası oluşturulamadı. Kaldırma işlemine yine de devam etmek istiyor musunuz?'))) {
+            return;
+          }
           const removed = await uninstallOne(app);
           await refreshAfterUninstall(removed ? [app] : []);
           if (removed) scanLeftoversAfterRemoval([app]);
@@ -2105,7 +2111,9 @@ export default function App() {
     setUpdateQueueProgress(null);
     setUpdatingQueue(true);
     try {
-      await ensureRestorePoint();
+      if (!(await ensureRestorePoint()) && !window.confirm(t('Geri yükleme noktası oluşturulamadı. Güncellemeleri yine de devam etmek istiyor musunuz?'))) {
+        return;
+      }
       const results = await api.updateQueue(items, silent, requestId);
       const ok = results.filter((result) => result.ok).length;
       const succeeded = new Set(results.filter((result) => result.ok).map((result) => `${result.source}:${result.ident}`));
@@ -2666,7 +2674,9 @@ export default function App() {
                         onChoose: (value) => {
                           if (value !== 'remove') return;
                           void run(tf('{count} uygulama kaldırılıyor', { count: chosen.length }), async () => {
-                            await ensureRestorePoint();
+                            if (!(await ensureRestorePoint()) && !window.confirm(t('Geri yükleme noktası oluşturulamadı. Seçilen uygulamaların kaldırılmasına yine de devam etmek istiyor musunuz?'))) {
+                              return;
+                            }
                             const removed: InstalledApp[] = [];
                             for (const app of chosen) {
                               if (await uninstallOne(app)) removed.push(app);
@@ -3179,7 +3189,9 @@ export default function App() {
                     onClick={() => {
                       const chosen = driverScan?.updates.filter((item) => selectedDrivers.has(item.id)) ?? [];
                       void run(tf('{count} sürücü güncelleniyor', { count: chosen.length }), async () => {
-                        await ensureRestorePoint();
+                        if (!(await ensureRestorePoint()) && !window.confirm(t('Geri yükleme noktası oluşturulamadı. Sürücü güncellemelerine yine de devam etmek istiyor musunuz?'))) {
+                          return;
+                        }
                         const results = await api.driversInstall(chosen.map((item) => item.id), driverBackupBefore);
                         const ok = results.filter((result) => result.ok).length;
                         notify(ok ? 'ok' : 'error', tf('{ok}/{total} güncelleme tamamlandı.', { ok, total: results.length }));
