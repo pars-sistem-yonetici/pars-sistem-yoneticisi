@@ -1026,6 +1026,31 @@ export function registerIpc(): void {
       return [];
     }
   });
+  register('power:plans', () => {
+    if (capabilities.kind !== 'windows') return [];
+    const { execSync } = require('child_process');
+    try {
+      const output = execSync('powercfg /list', { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15000 });
+      const lines = output.trim().split('\n').filter((line: string) => line.includes('GUID'));
+      return lines.map((line: string) => {
+        const match = line.match(/\(([^)]+)\)/);
+        const name = line.replace(/^[^*]*\*?\s*/, '').replace(/\s*\([^)]+\)\s*$/, '').trim();
+        return { guid: match ? match[1] : '', name, active: line.startsWith('*') };
+      });
+    } catch {
+      return [];
+    }
+  });
+  register('power:set', (_event, guid: string) => {
+    if (capabilities.kind !== 'windows') return { ok: false, message: 'Yalnızca Windows' };
+    const { execSync } = require('child_process');
+    try {
+      execSync(`powercfg /setactive ${guid}`, { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15000 });
+      return { ok: true, message: 'Güç planı değiştirildi' };
+    } catch (e: any) {
+      return { ok: false, message: e.message };
+    }
+  });
 }
 
 // Smoke testi yalnızca IPC handler'larını kaydeder; pencere, tepsi ve zamanlayıcı açmaz.

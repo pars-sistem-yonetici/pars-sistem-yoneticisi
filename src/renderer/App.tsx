@@ -78,6 +78,7 @@ import type {
   UpdateProgress,
   WingetPin,
   ProcessInfo,
+  PowerPlan,
 } from '../shared/types';
 
 const api: AppApi = window.api;
@@ -309,6 +310,8 @@ const TABS_ALL: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'profiles', label: 'Optimizasyon Profilleri', icon: 'Zap' },
   { id: 'dns', label: 'DNS Karşılaştırma', icon: 'Globe' },
   { id: 'contextmenu', label: 'Sağ tık menüsü', icon: 'Menu' },
+  { id: 'processes', label: 'İşlem Yöneticisi', icon: 'Activity' },
+  { id: 'power', label: 'Güç Planı', icon: 'Battery' },
   { id: 'posixaudit', label: 'POSIX Denetimi', icon: 'ScanSearch' },
   { id: 'debugging', label: 'Hata Ayıklama', icon: 'Bug' },
   { id: 'settings', label: 'Ayarlar', icon: 'Settings' },
@@ -320,7 +323,7 @@ const TAB_GROUPS_ALL: Array<{ id: string; label: string; icon: string; tabs: Tab
   { id: 'software', label: 'Yazılım Yönetimi', icon: 'Package', tabs: ['updates', 'apps', 'packages', 'drivers'] },
   { id: 'maintenance', label: 'Sistem Bakımı', icon: 'Wrench', tabs: ['disk', 'duplicates', 'analysis', 'repair', 'registry', 'bloatware', 'startup', 'schedule'] },
   { id: 'optimization', label: 'Optimizasyon & Ağ', icon: 'Zap', tabs: ['tweaks', 'profiles', 'dns'] },
-  { id: 'security', label: 'Güvenlik', icon: 'Shield', tabs: ['firewall', 'malware', 'autoruns', 'privacy', 'posixaudit'] },
+  { id: 'security', label: 'Güvenlik', icon: 'Shield', tabs: ['firewall', 'malware', 'autoruns', 'privacy', 'posixaudit', 'processes', 'power'] },
   // Sağ tık menüsü Windows kabuğunu kişiselleştirir; hata ayıklamadan ayrıldı.
   { id: 'personalization', label: 'Kişiselleştirme', icon: 'Palette', tabs: ['contextmenu'] },
   // Ayarlar sol alt köşeye sabitlendi; Yapılandırma yalnızca hata ayıklamayı içerir.
@@ -793,6 +796,9 @@ export default function App() {
   // İşlem Yöneticisi
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
   const [processesLoading, setProcessesLoading] = useState(false);
+  // Güç Planı
+  const [powerPlans, setPowerPlans] = useState<PowerPlan[]>([]);
+  const [powerLoading, setPowerLoading] = useState(false);
   // Gelişmiş başlangıç
   const [autoruns, setAutoruns] = useState<AutorunScanResult | null>(null);
   const [autorunFilter, setAutorunFilter] = useState<'all' | AutorunItem['category'] | 'elevated'>('all');
@@ -1150,6 +1156,29 @@ export default function App() {
       setProcessesLoading(false);
     }
   }, []);
+
+  const refreshPowerPlans = useCallback(async () => {
+    if (!CAN_INSTALL) return;
+    setPowerLoading(true);
+    try {
+      const list = await api.powerPlans();
+      setPowerPlans(list);
+    } catch {
+      setPowerPlans([]);
+    } finally {
+      setPowerLoading(false);
+    }
+  }, []);
+
+  const setPowerPlan = useCallback(async (guid: string) => {
+    const result = await api.powerSet(guid);
+    if (result.ok) {
+      notify('ok', result.message);
+      await refreshPowerPlans();
+    } else {
+      notify('error', result.message);
+    }
+  }, [notify, refreshPowerPlans]);
 
   useEffect(() => {
     const cleanup = api.onLog((entry) => setLogs((prev) => [...prev.slice(-500), entry]));
@@ -4367,6 +4396,52 @@ export default function App() {
                 </table>
               </div>
               {processesLoading && <p className="muted">{t('İşlemler yükleniyor…')}</p>}
+            </section>
+          )}
+
+          {tab === 'power' && (
+            <section className="page">
+              <div className="toolbar">
+                <div>
+                  <h2><UiIcon icon="Battery" />{t('Güç Planı')}</h2>
+                  <p className="muted">{t('Windows güç planlarını listeler ve aktif güç planını değiştirebilirsiniz.')}</p>
+                </div>
+                <div className="toolbar-actions">
+                  <button className="btn" disabled={powerLoading} onClick={() => void refreshPowerPlans()}><UiIcon label="Yenile" />{t('Yenile')}</button>
+                </div>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t('Güç Planı')}</th>
+                      <th>{t('GUID')}</th>
+                      <th>{t('Durum')}</th>
+                      <th>{t('İşlem')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {powerPlans.map((plan) => (
+                      <tr key={plan.guid}>
+                        <td>{plan.name}</td>
+                        <td className="mono small">{plan.guid}</td>
+                        <td>
+                          {plan.active ? (
+                            <span className="badge badge-green">{t('Aktif')}</span>
+                          ) : (
+                            <button className="btn btn-small" onClick={() => void setPowerPlan(plan.guid)}>{t('Aktifleştir')}</button>
+                          )}
+                        </td>
+                        <td></td>
+                      </tr>
+                    ))}
+                    {!powerPlans.length && !powerLoading && (
+                      <tr><td colSpan={4} className="empty">{t('Güç planı bulunamadı.')}</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {powerLoading && <p className="muted">{t('Güç planları yükleniyor…')}</p>}
             </section>
           )}
 
