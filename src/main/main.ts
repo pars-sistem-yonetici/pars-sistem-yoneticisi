@@ -71,6 +71,7 @@ let tray: Tray | null = null;
 let trayBadgeCount = 0;
 let pendingUpdatesNavigation = false;
 let stopScheduler: (() => void) | null = null;
+let cliMode = false;
 /** Kapatma onayı verildiğinde native 'close' olayının tekrar soru sormasını engeller. */
 let forceClose = false;
 
@@ -1056,6 +1057,52 @@ export function registerIpc(): void {
 // Smoke testi yalnızca IPC handler'larını kaydeder; pencere, tepsi ve zamanlayıcı açmaz.
 const smokeMode = process.env.PARS_IPC_SMOKE === '1';
 
+// CLI modu: --cli ile pencere açmadan komut çalıştırılır
+const cliArgs = process.argv.slice(2);
+const isCliMode = cliArgs.includes('--cli');
+const cliCommand = cliArgs.find((arg) => !arg.startsWith('--') && arg !== '--cli');
+
+async function runCliCommand(command: string): Promise<void> {
+  if (command === 'update-all') {
+    console.log('Güncellemeler aranıyor...');
+    try {
+      const updates = await updatesService.listUpdates('all', logger('cli'));
+      console.log(`${updates.length} güncelleme bulundu.`);
+      if (updates.length === 0) {
+        console.log('Güncelleme yok.');
+        app.quit();
+        return;
+      }
+      console.log('Güncellemeler uygulanıyor...');
+      const results = await updaterService.updateQueue(updates, true, 'cli-update-all');
+      const ok = results.filter((r) => r.ok).length;
+      console.log(`${ok}/${results.length} güncelleme tamamlandı.`);
+      for (const r of results.filter((entry) => !entry.ok)) {
+        console.error(`Hata: ${r.name} - ${r.message}`);
+      }
+      if (ok < results.length) {
+        process.exitCode = 1;
+      }
+    } catch (error) {
+      console.error('Güncelleme hatası:', (error as Error).message);
+      process.exitCode = 1;
+    }
+  } else {
+    console.log(`Bilinmeyen komut: ${command}`);
+    console.log('Kullanım: pars-sistem-yoneticisi --cli <komut>');
+    console.log('Komutlar:');
+    console.log('  --update-all   Tüm güncellemeleri uygular');
+    process.exitCode = 1;
+  }
+  app.quit();
+}
+
+// CLI modunda pencere açmadan komut çalıştır
+if (isCliMode && cliCommand) {
+  cliMode = true;
+  void runCliCommand(cliCommand);
+}
+
 // Tek örnek: ikinci başlatma mevcut pencereyi öne getirip kapanır.
 const singleInstance = smokeMode || app.requestSingleInstanceLock();
 if (!singleInstance) {
@@ -1074,6 +1121,10 @@ if (!singleInstance) {
   app.on('second-instance', () => showMainWindow());
 
   app.whenReady().then(() => {
+    if (cliMode) {
+      app.quit();
+      return;
+    }
     app.setName('Pars Sistem Yöneticisi');
     migrateLegacyData();
     try {
