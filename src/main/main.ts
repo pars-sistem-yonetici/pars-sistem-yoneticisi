@@ -28,6 +28,8 @@ import * as firewallService from './services/firewall';
 import * as installersService from './services/installers';
 import * as ignoredUpdatesService from './services/ignored-updates';
 import * as pendingRestartService from './services/pending-restart';
+import * as powerService from './services/power';
+import * as processesService from './services/processes';
 import * as networkService from './services/network';
 import * as driversService from './services/drivers';
 import * as localeService from './services/locales';
@@ -1012,53 +1014,9 @@ export function registerIpc(): void {
   register('dns:switch', (_event, id: Parameters<typeof dnsService.dnsSwitch>[0]) =>
     dnsService.dnsSwitch(id, logger(m('dns değiştirme', 'dns change'))));
   register('dns:reset', () => dnsService.dnsReset(logger(m('dns sıfırlama', 'dns reset'))));
-  register('process:list', () => {
-    if (capabilities.kind !== 'windows') return [];
-    const { execSync } = require('child_process');
-    try {
-      const output = execSync(
-        'powershell -NoProfile -Command "Get-Process | Select-Object ProcessName, Id, PM, CommandLine, UserName | ConvertTo-Json"',
-        { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024, timeout: 15000 },
-      );
-      const parsed = JSON.parse(output);
-      const list = Array.isArray(parsed) ? parsed : [parsed];
-      return list.map((p: any) => ({
-        pid: p.Id,
-        name: p.ProcessName,
-        cpu: 0,
-        memory: p.PM || 0,
-        commandLine: p.CommandLine || '',
-        userName: p.UserName || '',
-      }));
-    } catch {
-      return [];
-    }
-  });
-  register('power:plans', () => {
-    if (capabilities.kind !== 'windows') return [];
-    const { execSync } = require('child_process');
-    try {
-      const output = execSync('powercfg /list', { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15000 });
-      const lines = output.trim().split('\n').filter((line: string) => line.includes('GUID'));
-      return lines.map((line: string) => {
-        const match = line.match(/\(([^)]+)\)/);
-        const name = line.replace(/^[^*]*\*?\s*/, '').replace(/\s*\([^)]+\)\s*$/, '').trim();
-        return { guid: match ? match[1] : '', name, active: line.startsWith('*') };
-      });
-    } catch {
-      return [];
-    }
-  });
-  register('power:set', (_event, guid: string) => {
-    if (capabilities.kind !== 'windows') return { ok: false, message: 'Yalnızca Windows' };
-    const { execFileSync } = require('child_process');
-    try {
-      execFileSync('powercfg.exe', ['/setactive', guid], { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15000, windowsHide: true });
-      return { ok: true, message: 'Güç planı değiştirildi' };
-    } catch (e: any) {
-      return { ok: false, message: e.message };
-    }
-  });
+  register('process:list', () => processesService.listProcesses());
+  register('power:plans', () => powerService.listPowerPlans());
+  register('power:set', (_event, guid: string) => powerService.setPowerPlan(guid));
   register('api-server:start', () => {
     if (apiServer) return { ok: false, message: 'Zaten çalışıyor.' };
     const settings = settingsService.getSettings();

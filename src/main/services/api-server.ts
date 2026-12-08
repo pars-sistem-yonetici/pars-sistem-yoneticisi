@@ -4,6 +4,7 @@ import { LogFn } from '../util';
 import * as updatesService from './updates';
 import * as appsService from './apps';
 import * as ignoredUpdatesService from './ignored-updates';
+import * as powerService from './power';
 import { detectPlatform, getCapabilities } from '../../shared/platform';
 
 const platform = detectPlatform(process.platform);
@@ -13,12 +14,6 @@ interface ApiServerOptions {
   port: number;
   enabled: boolean;
   logger: LogFn;
-}
-
-interface PowerPlan {
-  guid: string;
-  name: string;
-  active: boolean;
 }
 
 /**
@@ -150,15 +145,7 @@ export class ApiServer {
       return;
     }
     try {
-      const { execSync } = require('child_process');
-      const output = execSync('powercfg /list', { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15000 });
-      const lines = output.trim().split('\n').filter((line: string) => line.includes('GUID'));
-      const plans: PowerPlan[] = lines.map((line: string) => {
-        const match = line.match(/\(([^)]+)\)/);
-        const name = line.replace(/^[^*]*\*?\s*/, '').replace(/\s*\([^)]+\)\s*$/, '').trim();
-        return { guid: match ? match[1] : '', name, active: line.startsWith('*') };
-      });
-      this.sendJson(res, 200, { plans });
+      this.sendJson(res, 200, { plans: powerService.listPowerPlans() });
     } catch (error) {
       this.sendJson(res, 500, { error: (error as Error).message });
     }
