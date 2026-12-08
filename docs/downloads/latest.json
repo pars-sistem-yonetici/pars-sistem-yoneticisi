@@ -1,13 +1,13 @@
 {
-  "version": "2.0.9",
-  "notes": "Bu sürüm, 2.0.8 sonrasında yapılan hata taramasının düzeltmelerini içerir.",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.9.exe",
-  "sha512": "23bdfaf5e76de2cbe14c4d05ee2caa0e029e478d06cbd727f63831b8292daa46032d76e780cd15843c3d6df252de8a9d5279c401a7db7a8d09f6284e4ce25e5e",
-  "sha256": "8adfc76c0a8755fa1402dbbfc4bdad65d818fea83addc3fee6061a6f6acff12c",
-  "size": 85538165,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.9/Pars.Sistem.Yoneticisi.Setup.2.0.9.exe",
+  "version": "2.0.10",
+  "notes": "Bu sürüm, 2.0.9 sonrasında yapılan ölü kod temizliğini içerir; kullanıcıya yönelik davranış değişikliği yoktur.",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.0.10.exe",
+  "sha512": "40b7e6469053ce849377dfd591f5d71c448b6f7bf78c0b7b7cff37b3afe8845643f3bc98e37f76591000f35a95df8c22d36a0d05a3fd6a6e8951e75f5c716542",
+  "sha256": "6bf51331b82a5763958924539634836e107d0226c2f46db81e092fa8123b466d",
+  "size": 85536871,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.10/Pars.Sistem.Yoneticisi.Setup.2.0.10.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "6f86ae294c83a9fd9f68a5fd3e5befcb9ac2bac20d5e5d52fade618ad20adf9a",
-  "portableSize": 85324042,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.9/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "f7da2dc779aa995736297341ea1e22a72907642a17b4fa43284f6c683f899477",
+  "portableSize": 85322686,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.10/ParsSistemYoneticisi-Portable.exe"
 }
