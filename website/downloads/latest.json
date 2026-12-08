@@ -1,13 +1,13 @@
 {
-  "version": "2.0.10",
-  "notes": "Bu sürüm, 2.0.9 sonrasında yapılan ölü kod temizliğini içerir; kullanıcıya yönelik davranış değişikliği yoktur.",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.10.exe",
-  "sha512": "40b7e6469053ce849377dfd591f5d71c448b6f7bf78c0b7b7cff37b3afe8845643f3bc98e37f76591000f35a95df8c22d36a0d05a3fd6a6e8951e75f5c716542",
-  "sha256": "6bf51331b82a5763958924539634836e107d0226c2f46db81e092fa8123b466d",
-  "size": 85536871,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.10/Pars.Sistem.Yoneticisi.Setup.2.0.10.exe",
+  "version": "2.1.0",
+  "notes": "Bu sürüm, uzun PowerShell betiklerinin başlatılamamasına neden olan hatayı düzeltir.",
+  "fileName": "Pars Sistem Yoneticisi Setup 2.1.0.exe",
+  "sha512": "9b2c48b5652d5f8d027d8a5860a14889cabce0448b7cc112467bec234cb00d2ed7ed68f3d6dee8bf751b293ce756a0f74810b416c0ab5fd52f4ed1e3927f44fc",
+  "sha256": "969e4b52621b1b63c0a2c696e836ae68f019c38ceb0fba8498919c2248db23ef",
+  "size": 85536756,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.0/Pars.Sistem.Yoneticisi.Setup.2.1.0.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "f7da2dc779aa995736297341ea1e22a72907642a17b4fa43284f6c683f899477",
-  "portableSize": 85322686,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.10/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "12dd4de8f90f11da9f63733d20a0eb8a3966fd5792568a0a9a08dcae5e48317b",
+  "portableSize": 85322633,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.0/ParsSistemYoneticisi-Portable.exe"
 }
