@@ -1199,3 +1199,33 @@ tbody tr:last-child td { border-bottom: none; }
   .two-column { grid-template-columns: 1fr; }
   .feature-grid { grid-template-columns: 1fr; }
 }
+
+/* Bildirim geçmişi satırları */
+.toast-row {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  border-bottom: 1px solid var(--row-line); font-size: 12px;
+}
+.toast-row.read { opacity: 0.6; }
+.toast-row:hover { background: var(--soft); }
+
+/* Geri al (undo) bildirim alanı */
+.undo-toast {
+  position: fixed; top: 100px; left: 50%; transform: translateX(-50%);
+  z-index: 200; display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  box-shadow: 0 10px 40px var(--shadow); animation: rise .3s ease;
+}
+.undo-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 0; border-bottom: 1px solid var(--row-line);
+}
+.undo-item:last-child { border-bottom: none; }
+.undo-item .muted { flex: 0 0 auto; }
+.undo-item span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Kopyala butonu (hash değerleri için) */
+.toast button.link-btn { font-size: 11px; padding: 2px 6px; }
+
+/* Bildirim geçmişi modal içi */
+.modal-actions button.link-btn { font-size: 12px; padding: 4px 8px; }

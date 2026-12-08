@@ -238,8 +238,29 @@ const RESTART_ACTION: RepairAction = {
 };
 
 interface Toast {
+  id: string;
   kind: 'ok' | 'error' | 'info';
   text: string;
+  timestamp: number;
+  dismissible?: boolean;
+  action?: { label: string; onClick: () => void };
+}
+
+interface UndoEntry {
+  id: string;
+  timestamp: number;
+  title: string;
+  description: string;
+  onUndo: () => void | Promise<void>;
+  expiresAt: number;
+}
+
+interface NotificationEntry {
+  id: string;
+  kind: 'ok' | 'error' | 'info';
+  text: string;
+  timestamp: number;
+  read: boolean;
 }
 
 interface ConfirmOption {
@@ -668,6 +689,10 @@ export default function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const [notificationHistory, setNotificationHistory] = useState<NotificationEntry[]>([]);
+  const [showNotificationHistory, setShowNotificationHistory] = useState(false);
+  const undoRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const [maximized, setMaximized] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -818,7 +843,68 @@ export default function App() {
     ? Object.values(malwareResult.scanned).reduce((sum, count) => sum + count, 0)
     : 0;
 
-  const notify = useCallback((kind: Toast['kind'], text: string) => setToast({ kind, text }), []);
+  const notify = useCallback((kind: Toast['kind'], text: string) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const entry: NotificationEntry = { id, kind, text, timestamp: Date.now(), read: false };
+    setNotificationHistory((prev) => [entry, ...prev].slice(0, 200));
+    setToast({ id, kind, text, timestamp: Date.now() });
+  }, []);
+
+  const dismissNotification = useCallback((id: string) => {
+    setNotificationHistory((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    setToast(null);
+  }, []);
+
+  const pushUndo = useCallback((entry: Omit<UndoEntry, 'id' | 'timestamp' | 'expiresAt'>) => {
+    const id = `undo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const now = Date.now();
+    const fullEntry: UndoEntry = { ...entry, id, timestamp: now, expiresAt: now + 30000 };
+    setUndoStack((prev) => [fullEntry, ...prev].slice(0, 10));
+    const timer = setTimeout(() => {
+      setUndoStack((prev) => prev.filter((e) => e.id !== id));
+      undoRef.current.delete(id);
+    }, 30000);
+    undoRef.current.set(id, timer);
+    notify('info', `${entry.title} — 30 saniye içinde geri alınabilir`);
+  }, [notify]);
+
+  const executeUndo = useCallback((id: string) => {
+    const entry = undoStack.find((e) => e.id === id);
+    if (!entry) return;
+    const timer = undoRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    undoRef.current.delete(id);
+    setUndoStack((prev) => prev.filter((e) => e.id !== id));
+    void Promise.resolve(entry.onUndo()).then(() => {
+      notify('ok', `${entry.title} geri alındı`);
+    }).catch((error: Error) => {
+      notify('error', `${entry.title} geri alınamadı: ${error.message}`);
+    });
+  }, [undoStack, notify]);
+
+  const clearExpiredUndo = useCallback(() => {
+    const now = Date.now();
+    setUndoStack((prev) => {
+      const valid = prev.filter((e) => e.expiresAt > now);
+      prev.forEach((e) => {
+        if (!valid.includes(e)) {
+          const timer = undoRef.current.get(e.id);
+          if (timer) clearTimeout(timer);
+          undoRef.current.delete(e.id);
+        }
+      });
+      return valid;
+    });
+  }, []);
+
+  const copyToClipboard = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify('ok', 'Panoya kopyalandı');
+    } catch {
+      notify('error', 'Kopyalanamadı');
+    }
+  }, [notify]);
 
   useEffect(() => {
     const cleanup = api.onLog((entry) => setLogs((prev) => [...prev.slice(-500), entry]));
@@ -831,6 +917,58 @@ export default function App() {
     });
     return cleanup;
   }, []);
+
+  // Klavye kısayolları
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Input/textarea içindeysek kısayolları engelle
+      const target = event.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+
+      if (event.ctrlKey || event.metaKey) {
+        switch (event.key.toLowerCase()) {
+          case 'f':
+            event.preventDefault();
+            setTab('search');
+            setSearchQuery('');
+            break;
+          case 'u':
+            event.preventDefault();
+            setTab('updates');
+            break;
+          case 's':
+            event.preventDefault();
+            setTab('settings');
+            break;
+          case 'a':
+            event.preventDefault();
+            setTab('apps');
+            break;
+          case 'h':
+            event.preventDefault();
+            setShowNotificationHistory((prev) => !prev);
+            break;
+          case 'q':
+            event.preventDefault();
+            void api.windowAction('close');
+            break;
+        }
+      }
+
+      if (event.key === 'Escape') {
+        setThemeMenuOpen(false);
+        setConfirm(null);
+        setShowNotificationHistory(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(clearExpiredUndo, 10000);
+    return () => window.clearInterval(timer);
+  }, [clearExpiredUndo]);
 
   useEffect(() => {
     const cleanup = api.onMalwareProgress((progress) => {
@@ -2109,8 +2247,17 @@ export default function App() {
       version: app.version,
       installLocation: app.installLocation,
     });
-    if (result.ok) notify('ok', result.message);
-    else notify('error', result.message);
+    if (result.ok) {
+      notify('ok', result.message);
+      pushUndo({
+        title: `${app.name} kaldırıldı`,
+        description: app.ident,
+        onUndo: async () => {
+          // Geri alma: winget ile yeniden kurmayı dene
+          await api.wingetInstall(app.ident, true);
+        },
+      });
+    } else notify('error', result.message);
     return result.ok;
   }
 
@@ -4483,7 +4630,7 @@ export default function App() {
                     <div className="leftover-list">
                       {fileResult.duplicates.map((group: DuplicateGroup) => (
                         <div key={group.hash} className="duplicate-group">
-                          <div className="muted small mono">{sizeText(group.size)} · {group.files.length} {t('kopya')} · SHA-256 {group.hash.slice(0, 12)}…</div>
+                          <div className="muted small mono" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{sizeText(group.size)} · {group.files.length} {t('kopya')} · SHA-256 <span className="mono" style={{ flex: 1, minWidth: 0 }}>{group.hash.slice(0, 16)}…</span> <button className="link-btn" onClick={() => void copyToClipboard(group.hash)} title={t('Kopyala')}>📋</button></div>
                           {group.files.map((file) => (
                             <label key={file} className="leftover-row">
                               <input type="checkbox" checked={selectedFiles.has(file)} onChange={() => toggle(setSelectedFiles, file)} />
@@ -4943,7 +5090,58 @@ export default function App() {
 
       </main>
 
-      {toast && <div className={`toast toast-${toast.kind}`}>{toast.text}</div>}
+      {toast && (
+        <div className={`toast toast-${toast.kind}`}>
+          <span>{toast.text}</span>
+          {toast.action && (
+            <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); toast.action?.onClick(); }}>
+              {toast.action.label}
+            </button>
+          )}
+          <button className="link-btn" onClick={() => setToast(null)} title={t('Kapat')}>&times;</button>
+        </div>
+      )}
+      {showNotificationHistory && (
+        <div className="modal-backdrop modal-front" onClick={() => setShowNotificationHistory(false)}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-label={t('Bildirim Geçmişi')}>
+            <div className="card-top">
+              <h2><UiIcon icon="Bell" />{t('Bildirim Geçmişi')}</h2>
+              <button className="link-btn danger" onClick={() => setNotificationHistory([])}>{t('Temizle')}</button>
+            </div>
+            <div style={{ maxHeight: 400, overflowY: 'auto' }}>
+              {notificationHistory.length === 0 ? (
+                <p className="muted empty">{t('Henüz bildirim yok.')}</p>
+              ) : (
+                notificationHistory.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`toast-row ${n.read ? 'read' : ''}`}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => dismissNotification(n.id)}
+                  >
+                    <span className="mono small">{new Date(n.timestamp).toLocaleTimeString('tr-TR')}</span>
+                    <span className={`badge ${n.kind === 'error' ? 'badge-danger' : n.kind === 'ok' ? 'badge-green' : ''}`}>{n.kind}</span>
+                    <span>{n.text}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {undoStack.length > 0 && (
+        <div className="undo-toast">
+          <span className="muted small">{t('Son işlem geri alınabilir')}</span>
+          {undoStack.map((entry) => (
+            <div key={entry.id} className="undo-item">
+              <span className="mono small">{new Date(entry.timestamp).toLocaleTimeString('tr-TR')}</span>
+              <span>{entry.title}</span>
+              <button className="btn btn-small btn-primary" onClick={() => executeUndo(entry.id)}>{t('Geri Al')}</button>
+              <button className="link-btn" onClick={() => setUndoStack((prev) => prev.filter((e) => e.id !== entry.id))}>&times;</button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {(packageDetailLoading || packageDetail) && (
         <div className="modal-backdrop" role="presentation">
