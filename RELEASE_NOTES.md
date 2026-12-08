@@ -1,37 +1,24 @@
-# Pars Sistem Yöneticisi 2.0.7
+# Pars Sistem Yöneticisi 2.0.8
 
-Bu sürüm, 2.0.7 üzerinde yapılan kapsamlı hata taramasının sonuçlarını içerir: güvenlik açıkları, bir CLI hatası, yanlış çalışan bir silme akışı ve Yapılandırma sekmesinin düzeni. Ayrıca 2.0.7 ile gelen 15 yeni özellik bu sürümde kullanılabilir durumdadır.
+Bu sürüm, 2.0.7 sonrasında yapılan hata taramasında bulunan iki işlevsel hatayı düzeltir: güç planı listesi ve İşlem Yöneticisi verileri.
 
 ## Düzeltmeler
 
-- **Güç planı güvenliği:** Güç planı değiştirme işlemi artık GUID biçimi doğrulanmış argümanlarla `powercfg.exe` çağırır; kabuk komutu birleştirmesi kaldırıldı. Yalnızca Windows'ta çalışır ve POSIX'te reddedilir.
-- **Yerel API sunucusu:** Yazma yapan `POST /api/power-set` uç noktası kaldırıldı. API artık yalnızca `127.0.0.1` üzerinde okuma uç noktaları sunar (`/api/health`, `/api/updates`, `/api/apps`, `/api/power-plans`). Sürüm bilgisi uygulama sürümünden okunur.
-- **Çökme raporları:** Rapor silme kimliği doğrulanır; yalnızca güvenli dosya adları kabul edilir. Silme işlemi artık tek kez yapılır ve sonuç mesajı doğru gösterilir.
-- **Komut satırı arayüzü:** `--cli --update-all` artık doğru çalışır; önceden pencere açıp CLI komutunu yok sayıyordu. Yardım metni komutun yalnızca güncellemeleri listelediğini belirtir.
-- **Yapılandırma sekmesi:** Sağ tık menüsü ve hata ayıklama sekmeleri tek "Yapılandırma" grubunda birleştirildi.
-
-## Bu sürümle gelen özellikler
-
-- Klavye kısayolları, işlem geri alma, bildirim geçmişi ve kopyalama düğmeleri
-- Yazı tipi ölçeği ve otomatik tema
-- Sistem sağlık puanı ve HTML rapor dışa aktarma
-- Ayarları dışa ve içe aktarma
-- Zamanlanmış otomatik tarama
-- İşlem yöneticisi ve güç planı sekmeleri
-- Komut satırı arayüzü, yerel API sunucusu ve çökme raporlayıcı
-- Uygulama Kütüphanesi'nden 297 uygulama; 16 paket kaynağı (WinGet, Scoop, Chocolatey, Homebrew, MacPorts, APT, DNF, Pacman, Flatpak, Snap, pip, uv, npm, Bun, .NET Tool, PowerShell Gallery)
+- **Güç planları:** `powercfg /list` çıktısı artık doğru ayrıştırılıyor. Plan adı, GUID ve aktif plan işareti doğru okunur; yerelleştirilmiş Windows çıktısı da desteklenir. Önceden liste boş ad ve yanlış GUID gösteriyor, "Aktifleştir" düğmesi hata veriyordu. Uygulama ve yerel API sunucusu (`/api/power-plans`) artık aynı ayrıştırmayı kullanır.
+- **İşlem Yöneticisi:** CPU yüzdesi artık gerçek performans sayaçlarından hesaplanır (önceden sabit 0 gösteriliyordu), bellek çalışma kümesinden okunur; komut satırı ve kullanıcı bilgisi doldurulur (kullanıcı alanı için yönetici yetkisi gerekir).
 
 ## Güvenlik modeli
 
-Yönetici onayı, açık kullanıcı onayı, zorunlu geri yükleme noktası ve salt-okunur tarama varsayılanı değişmedi. Geri yükleme noktası oluşturulamazsa kullanıcıya devam etme onayı sorulur. macOS ve Linux'ta yazma kanalları ve self-update kapalıdır.
+Yönetici onayı, açık kullanıcı onayı, zorunlu geri yükleme noktası ve salt-okunur tarama varsayılanı değişmedi. macOS ve Linux'ta yazma kanalları ve self-update kapalıdır.
 
 ## Platform kapsamı
 
 - **Windows 10/11 x64:** Tam kapsam; kurulum (Setup) ve taşınabilir (Portable) sürüm.
 - **macOS 13+ arm64/x64:** Salt-okunur çekirdek ve POSIX Denetimi paneli. İmzasız dağıtım nedeniyle Gatekeeper uyarısı normaldir.
-- **Linux x64:** Salt-okunur çekirdek, apt/dnf/pacman/flatpak/snap arama-listeleme ve POSIX Denetimi paneli. AppImage ve `.deb` paketleri sunulur.
+- **Linux x64:** Salt-okunur çekirdek ve POSIX Denetimi paneli; AppImage ve `.deb`.
 
 ## Doğrulama
 
 - TypeScript ve Vite derlemesi başarılı.
+- Güç planı ayrıştırması gerçek `powercfg /list` çıktısıyla, işlem listesi canlı sistem verisiyle doğrulandı.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.
