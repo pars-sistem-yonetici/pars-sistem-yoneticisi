@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Dispa
 import { categoryIcon, Glyph, UiIcon } from './uiIcons';
 import { CATALOG, CATEGORIES, KITS, favicon, kitItems, recKey, type RecommendedSoftware } from '../shared/catalog';
 import { catalogText } from '../shared/catalogI18n';
-import { APP_LINKS, DEFAULT_UPDATE_SOURCE } from '../shared/constants';
+import { APP_LINKS, DEFAULT_UPDATE_SOURCE, UPDATABLE_SOURCES } from '../shared/constants';
 import { translate, translateFormat, translateMalwareDetail, translateMalwareTitle } from '../shared/i18n';
 import { REG_SCAN_SCOPES } from '../shared/types';
 import type {
@@ -86,6 +86,8 @@ const api: AppApi = window.api;
 /** Platform yetenekleri preload üzerinden gelir; POSIX'te yazma sekmeleri gizlidir. */
 const CAPABILITIES = api.capabilities();
 const ALLOWED_SOURCES: Array<'all' | PackageSource> = ['all', ...CAPABILITIES.packageSources];
+/** Güncellemeler sekmesi yalnızca uygulama içinden güncellenebilen kaynakları gösterir. */
+const UPDATE_DOCK_SOURCES: Array<'all' | PackageSource> = ['all', ...CAPABILITIES.packageSources.filter((source) => UPDATABLE_SOURCES.includes(source))];
 const CAN_INSTALL = CAPABILITIES.allowWriteActions;
 
 type Tab = TabId;
@@ -457,15 +459,15 @@ function Avatar({ name, src, color = '#2c2c31' }: { name: string; src?: string; 
 }
 
 /** Paket yöneticisi ve kategori filtreleri için yatay dock seçici. */
-function SourceDock({ value, onChange, statuses, t, title, titleIcon }: {
+function SourceDock({ value, onChange, statuses, t, title, titleIcon, sources = ALLOWED_SOURCES }: {
   value: 'all' | PackageSource;
   onChange: (source: 'all' | PackageSource) => void;
   statuses: PackageManagerStatus[];
   t: (text: string) => string;
   title: string;
   titleIcon: string;
+  sources?: Array<'all' | PackageSource>;
 }) {
-  const sources = ALLOWED_SOURCES;
   const icons: Record<'all' | PackageSource, string> = {
     all: 'SquareCheck', winget: 'AppWindow', choco: 'Package', npm: 'Package', scoop: 'Boxes', brew: 'Boxes',
     apt: 'Package', dnf: 'Package', pacman: 'Boxes', flatpak: 'Boxes', snap: 'Boxes',
@@ -1009,7 +1011,7 @@ export default function App() {
     } finally {
       setReportBusy(false);
     }
-  }, [updates, ignoredUpdates, malwareFindings, driveSnapshots, regIssues, healthScore, snapshot, apps, driverScan, pendingRestarts, notify]);
+  }, [updates, ignoredUpdates, malwareFindings, driveSnapshots, regIssues, regStats, healthScore, snapshot, apps, driverScan, pendingRestarts, malwareInspected, notify]);
 
 
   const dismissNotification = useCallback((id: string) => {
@@ -3047,6 +3049,7 @@ export default function App() {
                 }}
                 statuses={managerStatus} t={t}
                 title={t('Güncelleme kaynağı')} titleIcon="RefreshCw"
+                sources={UPDATE_DOCK_SOURCES}
               />
               {ignoredUpdates.length > 0 && (
                 <div className="card">

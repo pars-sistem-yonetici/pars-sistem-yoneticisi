@@ -1,6 +1,15 @@
+import type { PackageSource } from './types';
+
 // Uygulamanın kendi güncellemelerini aldığı varsayılan HTTPS kaynağı.
 // Yeni kurulumlarda Ayarlar → Güncelleme kaynağı bu değerle başlar.
 export const DEFAULT_UPDATE_SOURCE = 'https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/downloads';
+
+/**
+ * Güncellemeler sekmesinde listelenen ve uygulama içinden güncellenebilen kaynaklar.
+ * Diğer paket yöneticileri (pip, uv, dotnet, apt, macports…) yalnızca arama/listeleme
+ * içindir; güncelleme kuyruğu bu kaynakları kabul etmez.
+ */
+export const UPDATABLE_SOURCES: readonly PackageSource[] = ['winget', 'choco', 'npm', 'scoop', 'brew'];
 
 /** Ayarlar ve alt menüde kullanılan resmi bağlantılar. */
 export const APP_LINKS = {

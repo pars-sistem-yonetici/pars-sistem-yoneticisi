@@ -381,7 +381,7 @@ const installCancellations = new Map<string, () => void>();
 /** Aktif kötü amaçlı yazılım taramaları için iptal denetleyicileri. */
 const malwareCancellations = new Map<string, AbortController>();
 
-const UPDATE_SOURCE_OPTIONS: readonly ('all' | PackageSource)[] = ['all', ...capabilities.packageSources];
+const UPDATE_SOURCE_OPTIONS: readonly ('all' | PackageSource)[] = ['all', ...updatesService.updateSources()];
 
 /** POSIX'te salt-okunur çekirdek dışındaki kanallar renderer'dan gelse bile reddedilir. */
 const UNSUPPORTED_ON_POSIX = new Set([

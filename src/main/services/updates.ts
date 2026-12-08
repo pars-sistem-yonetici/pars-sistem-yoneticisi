@@ -1,16 +1,15 @@
+import { UPDATABLE_SOURCES } from '../../shared/constants';
 import { getCapabilities } from '../../shared/platform';
 import type { Package, PackageSource } from '../../shared/types';
 import { LogFn, runCommand } from '../util';
 import * as brew from './brew';
-import * as macports from './macports';
-import * as pip from './pip';
-import * as uv from './uv';
-import * as bun from './bun';
-import * as dotnet from './dotnet';
-import * as psgallery from './psgallery';
 import * as ignoredUpdates from './ignored-updates';
-import * as linux from './linux-packages';
 import * as winget from './winget';
+
+/** Platformda mevcut olan ve güncellenebilen kaynaklar (ör. Windows: winget, choco, npm, scoop). */
+export function updateSources(): readonly PackageSource[] {
+  return getCapabilities().packageSources.filter((source) => UPDATABLE_SOURCES.includes(source));
+}
 
 /** Tüm güncelleme taramaları salt okunur; hiçbiri kendiliğinden kurulum yapmaz. */
 const TIMEOUT = 4 * 60 * 1000;
@@ -101,25 +100,9 @@ async function listUpdatesRaw(source: PackageSource, onLine?: LogFn): Promise<Pa
     }
     case 'brew':
       return brew.listUpdates(onLine);
-    case 'macports':
-      return macports.listUpdates(onLine);
-    case 'pip':
-      return pip.listUpdates(onLine);
-    case 'uv':
-      return uv.listUpdates(onLine);
-    case 'bun':
-      return bun.listUpdates(onLine);
-    case 'dotnet':
-      return dotnet.listUpdates(onLine);
-    case 'psgallery':
-      return psgallery.listUpdates(onLine);
-    case 'apt':
-    case 'dnf':
-    case 'pacman':
-    case 'flatpak':
-    case 'snap':
-      // Linux kaynakları yalnızca o platformun yetenek listesindeyse taranır.
-      return getCapabilities().packageSources.includes(source) ? linux.listOutdated(source, onLine) : [];
+    default:
+      // Güncellenemeyen kaynaklar (pip, uv, dotnet, apt, macports…) taranmaz.
+      return [];
   }
 }
 
@@ -128,9 +111,8 @@ export async function listUpdates(source: PackageSource, onLine?: LogFn): Promis
   return ignoredUpdates.filterIgnoredUpdates(await listUpdatesRaw(source, onLine));
 }
 
-/** Tüm kaynaklar paralel taranır; başarısız kaynaklar listeyi bozmaz. */
+/** Tüm güncellenebilir kaynaklar paralel taranır; başarısız kaynaklar listeyi bozmaz. */
 export async function listAllUpdates(onLine?: LogFn): Promise<Package[]> {
-  const sources: readonly PackageSource[] = getCapabilities().packageSources;
-  const settled = await Promise.allSettled(sources.map((source) => listUpdates(source, onLine)));
+  const settled = await Promise.allSettled(updateSources().map((source) => listUpdates(source, onLine)));
   return settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
 }
