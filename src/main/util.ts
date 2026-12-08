@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { StringDecoder } from 'string_decoder';
 import { detectPlatform } from '../shared/platform';
@@ -142,11 +143,35 @@ export function psLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
+/**
+ * Windows komut satırı sınırı ~32 KB'dır. Uzun betikler -EncodedCommand ile
+ * başlatılamıyor (ENAMETOOLONG); bu durumda UTF-8 BOM'lu geçici dosya -File ile
+ * çalıştırılır ve iş bitince silinir.
+ */
+const MAX_ENCODED_COMMAND = 24_000;
+
 /** PowerShell'i gizli, encoded komut olarak çalıştırır. */
 export function runPowerShell(script: string, onLine?: LogFn, timeout?: number): Promise<CommandResult> {
   // Progress akışı CLIXML üretir ve stderr'e yazar; JSON çıktısını bozmasın.
   const wrapped = `$ProgressPreference = 'SilentlyContinue'\n[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n${script}`;
   const encoded = Buffer.from(wrapped, 'utf16le').toString('base64');
+  if (platform === 'windows' && encoded.length > MAX_ENCODED_COMMAND) {
+    const file = path.join(os.tmpdir(), `pars-ps-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.ps1`);
+    try {
+      // BOM olmadan Windows PowerShell 5.1 UTF-8'i yerel kod sayfası sanıp Türkçe karakterleri bozar.
+      fs.writeFileSync(file, `\uFEFF${wrapped}`, 'utf8');
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    return runCommand(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file],
+      onLine,
+      timeout,
+    ).finally(() => {
+      try { fs.unlinkSync(file); } catch { /* dosya zaten silinmiş olabilir */ }
+    });
+  }
   return runCommand(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],

@@ -1,15 +1,15 @@
-# Pars Sistem Yöneticisi 2.0.10
+# Pars Sistem Yöneticisi 2.1.0
 
-Bu sürüm, 2.0.9 sonrasında yapılan ölü kod temizliğini içerir; kullanıcıya yönelik davranış değişikliği yoktur.
+Bu sürüm, uzun PowerShell betiklerinin başlatılamamasına neden olan hatayı düzeltir.
 
-## Temizlik
+## Düzeltmeler
 
-- Kullanılmayan **12 export** ve bunlara bağlı yardımcı fonksiyonlar/sabitler kaldırıldı (7 dosyada yaklaşık 150 satır).
-- Kaynak dosya erişilebilirliği, asset ve script kullanımı tarandı: kullanılmayan öğe kalmadı.
-- Güncellemeler sekmesi yalnızca uygulama içinden güncellenebilen kaynakları (winget, Chocolatey, npm, Scoop, Homebrew) listeler.
+- **Kayıt defteri taraması:** "Tara" düğmesi, tarama betiğini Windows komut satırı sınırı (32 KB) nedeniyle başlatamıyordu (`ENAMETOOLONG`). Betik artık sınır aşıldığında UTF-8 BOM'lu geçici bir dosya üzerinden çalıştırılıyor ve iş bitince siliniyor.
+- **Genel etki:** Aynı düzeltme malware taraması gibi uzun PowerShell betikleri kullanan tüm işlemleri kapsar; kısa betikler eskisi gibi doğrudan çalışır.
 
 ## Doğrulama
 
+- Kayıt defteri taraması gerçek sistemde çalıştırıldı: 2392 anahtar tarandı, 85 bulgu, geçerli JSON çıktısı.
+- Kısa betik yolu ve Türkçe karakter çıktısı ayrıca test edildi.
 - TypeScript ve Vite derlemesi başarılı.
-- `npm audit`: 0 güvenlik açığı.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.
