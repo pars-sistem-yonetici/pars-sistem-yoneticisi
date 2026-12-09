@@ -354,6 +354,7 @@ function requireUpgradeItem(pkg: Package): Package {
 /** Kaynağa göre güncelleme komutu; kimlik yukarıda doğrulanır. */
 function upgradeOne(pkg: Package, silent: boolean, onLine?: LogFn): Promise<number> {
   if (pkg.source === 'winget') return winget.upgrade(pkg, silent, onLine);
+  if (pkg.source === 'pip') return pip.upgrade(pkg, onLine);
   const ident = requireIdent(pkg.source as PackageSource, pkg.ident);
   let command: string;
   let args: string[];

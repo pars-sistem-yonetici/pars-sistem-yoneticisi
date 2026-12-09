@@ -109,6 +109,13 @@ export async function search(query: string, onLine?: LogFn): Promise<Package[]> 
   return parseSearch(result.stdout);
 }
 
+/** `pip install --upgrade <paket>`; listelemeyi yapan yorumlayıcı adayları sırayla denenir. */
+export async function upgrade(pkg: Package, onLine?: LogFn): Promise<number> {
+  const ident = requireIdent(pkg.ident);
+  const result = await invoke(['install', '--upgrade', ident], onLine, 10 * 60 * 1000);
+  return result.code;
+}
+
 export function requireIdent(ident: string): string {
   const value = String(ident || '').trim();
   if (!value || value.length > 128 || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)) {
