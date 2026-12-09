@@ -12,7 +12,7 @@
  * Guncellenen dosyalar:
  *   package.json, package-lock.json (ilk iki "version"),
  *   src/shared/i18n.ts ve src/renderer/App.tsx (baslik/altbilgi surumu),
- *   README.md, RELEASE_NOTES.md, RELEASE_NOTES_MACOS.md.
+ *   README.md, RELEASE_NOTES.md.
  * build/updates/latest.json bir yayin cikitisidir; burada yalnizca tutarligi
  * denetlenir, yeni ozetler `npm run publish -- --embed` ile uretilir.
  *
@@ -142,16 +142,6 @@ update('RELEASE_NOTES.md', (text) => {
     return `Setup ${version}.exe`;
   });
   if (count < 1) throw new Error('RELEASE_NOTES.md: surum basligi bulunamadi.');
-  return { text: next, count };
-});
-
-update('RELEASE_NOTES_MACOS.md', (text) => {
-  let count = 0;
-  const next = text.replace(/^# Pars Sistem Yöneticisi \d+\.\d+\.\d+/m, () => {
-    count += 1;
-    return `# Pars Sistem Yöneticisi ${version}`;
-  });
-  if (count < 1) throw new Error('RELEASE_NOTES_MACOS.md: surum basligi bulunamadi.');
   return { text: next, count };
 });
 

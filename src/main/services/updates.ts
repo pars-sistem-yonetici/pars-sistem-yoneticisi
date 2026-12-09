@@ -2,8 +2,8 @@ import { UPDATABLE_SOURCES } from '../../shared/constants';
 import { getCapabilities } from '../../shared/platform';
 import type { Package, PackageSource } from '../../shared/types';
 import { LogFn, runCommand } from '../util';
-import * as brew from './brew';
 import * as ignoredUpdates from './ignored-updates';
+import * as pip from './pip';
 import * as winget from './winget';
 
 /** Platformda mevcut olan ve güncellenebilen kaynaklar (ör. Windows: winget, choco, npm, scoop). */
@@ -90,18 +90,17 @@ async function listUpdatesRaw(source: PackageSource, onLine?: LogFn): Promise<Pa
       return parseChocoUpdates(result.text);
     }
     case 'npm': {
-      const command = getCapabilities().kind === 'windows' ? 'npm.cmd' : 'npm';
-      const result = await runCommand(command, ['outdated', '-g', '--json', '--no-audit', '--no-fund'], onLine, TIMEOUT);
+      const result = await runCommand('npm.cmd', ['outdated', '-g', '--json', '--no-audit', '--no-fund'], onLine, TIMEOUT);
       return parseNpmUpdates(result.text);
     }
     case 'scoop': {
       const result = await runCommand('scoop.cmd', ['status'], onLine, TIMEOUT);
       return parseScoopUpdates(result.text);
     }
-    case 'brew':
-      return brew.listUpdates(onLine);
+    case 'pip':
+      return pip.listUpdates(onLine);
     default:
-      // Güncellenemeyen kaynaklar (pip, uv, dotnet, apt, macports…) taranmaz.
+      // Güncellenemeyen kaynaklar (uv, bun, dotnet, psgallery…) taranmaz.
       return [];
   }
 }

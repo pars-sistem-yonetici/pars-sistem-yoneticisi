@@ -2,15 +2,12 @@ import { getCapabilities } from '../../shared/platform';
 import type { InstallItem, InstallProgress, InstallResult, Package, PackageManagerStatus, PackageSource, PendingRestart } from '../../shared/types';
 import { m, mf } from '../i18n-main';
 import { LogFn, runCommand } from '../util';
-import * as brew from './brew';
-import * as macports from './macports';
 import * as pip from './pip';
 import * as uv from './uv';
 import * as bun from './bun';
 import * as dotnet from './dotnet';
 import * as psgallery from './psgallery';
 import { isRebootCode, recordPendingRestart } from './pending-restart';
-import * as linux from './linux-packages';
 import { probeManager } from './prereqs';
 import * as winget from './winget';
 
@@ -25,13 +22,6 @@ const IDENT_PATTERNS: Record<PackageSource, RegExp> = {
   choco: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
   npm: /^(?:@[A-Za-z0-9][A-Za-z0-9._-]*\/)?[A-Za-z0-9][A-Za-z0-9._-]*$/,
   scoop: /^(?:[A-Za-z0-9][A-Za-z0-9._-]*\/)?[A-Za-z0-9][A-Za-z0-9._-]*$/,
-  brew: /^[A-Za-z0-9][A-Za-z0-9@+._/-]*$/,
-  apt: /^[A-Za-z0-9][A-Za-z0-9+._-]*$/,
-  dnf: /^[A-Za-z0-9][A-Za-z0-9+._-]*$/,
-  pacman: /^[A-Za-z0-9][A-Za-z0-9@+._-]*$/,
-  flatpak: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
-  snap: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
-  macports: /^[A-Za-z0-9][A-Za-z0-9@+._/-]*$/,
   pip: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
   uv: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
   bun: /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
@@ -40,9 +30,8 @@ const IDENT_PATTERNS: Record<PackageSource, RegExp> = {
 };
 
 const LABELS: Record<PackageSource, string> = {
-  winget: 'winget', choco: 'Chocolatey', npm: 'npm', scoop: 'Scoop', brew: 'Homebrew',
-  apt: 'APT', dnf: 'DNF', pacman: 'Pacman', flatpak: 'Flatpak', snap: 'Snap',
-  macports: 'MacPorts', pip: 'pip', uv: 'uv', bun: 'Bun', dotnet: '.NET Tool', psgallery: 'PSGallery',
+  winget: 'winget', choco: 'Chocolatey', npm: 'npm', scoop: 'Scoop',
+  pip: 'pip', uv: 'uv', bun: 'Bun', dotnet: '.NET Tool', psgallery: 'PSGallery',
 };
 
 /** Kaynağa göre paket kimliğini doğrular; komut satırına yalnızca geçerli değer gider. */
@@ -115,11 +104,8 @@ function commandFor(source: PackageSource, ident: string, silent: boolean): { co
       };
     case 'scoop':
       return { command: 'scoop.cmd', args: ['install', ident] };
-    case 'brew':
-      return { command: 'brew', args: ['install', ident] };
     default:
-      // Linux paket kaynakları salt okunurdur; yazma komutu üretilmez.
-      throw new Error(mf('{label}: yazma işlemleri bu platformda devre dışı.', '{label}: write actions are disabled on this platform.', { label: LABELS[source] }));
+      throw new Error(mf('{label}: yazma işlemleri desteklenmiyor.', '{label}: write actions are not supported.', { label: LABELS[source] }));
   }
 }
 
@@ -145,13 +131,6 @@ export async function managerStatus(): Promise<PackageManagerStatus[]> {
     choco: () => probeManager('choco'),
     npm: () => probeManager('npm'),
     scoop: () => probeManager('scoop'),
-    brew: () => brew.status(),
-    apt: () => linux.status('apt'),
-    dnf: () => linux.status('dnf'),
-    pacman: () => linux.status('pacman'),
-    flatpak: () => linux.status('flatpak'),
-    snap: () => linux.status('snap'),
-    macports: () => macports.status(),
     pip: () => pip.status(),
     uv: () => uv.status(),
     bun: () => bun.status(),
@@ -170,21 +149,7 @@ export async function managerStatus(): Promise<PackageManagerStatus[]> {
   }));
 }
 
-/** Salt-okunur Linux köprüsü: sürüm sorgusu, yazma işlemi içermez. */
-export function linuxVersion(sources: readonly PackageSource[]): ReturnType<typeof linux.statusFirstAvailable> {
-  return linux.statusFirstAvailable(sources);
-}
-
-/** Salt-okunur Linux köprüsü: arama sorgusu, yazma işlemi içermez. */
-export function linuxSearch(
-  sources: readonly PackageSource[],
-  query: string,
-  onLine?: LogFn,
-): ReturnType<typeof linux.searchAcross> {
-  return linux.searchAcross(sources, query, onLine);
-}
-
-/** Cross-platform arama: macOS/Linux/Windows'ta yeni kaynakları destekler. */
+/** Çoklu kaynak araması: winget, pip, uv, Bun, .NET Tool ve PSGallery. */
 export async function crossPlatformSearch(
   sources: readonly PackageSource[],
   query: string,
@@ -199,12 +164,6 @@ export async function crossPlatformSearch(
     try {
       let pkgs: Package[] = [];
       switch (source) {
-        case 'brew':
-          pkgs = await brew.search(query, onLine);
-          break;
-        case 'macports':
-          pkgs = await macports.search(query, onLine);
-          break;
         case 'pip':
           pkgs = await pip.search(query, onLine);
           break;
@@ -221,11 +180,7 @@ export async function crossPlatformSearch(
           pkgs = await psgallery.search(query, onLine);
           break;
         default:
-          if (linux.isLinuxSource(source)) {
-            pkgs = await linux.search(source, query, onLine);
-          } else if (source === 'winget') {
-            pkgs = await winget.search(query, onLine);
-          }
+          if (source === 'winget') pkgs = await winget.search(query, onLine);
       }
       for (const pkg of pkgs) {
         const key = `${pkg.source}:${pkg.ident}`;
@@ -370,10 +325,6 @@ function upgradeOne(pkg: Package, silent: boolean, onLine?: LogFn): Promise<numb
     case 'scoop':
       command = 'scoop.cmd';
       args = ['update', ident];
-      break;
-    case 'brew':
-      command = 'brew';
-      args = ['upgrade', ident];
       break;
     default:
       throw new Error(mf('Desteklenmeyen güncelleme kaynağı: {source}', 'Unsupported update source: {source}', { source: pkg.source }));

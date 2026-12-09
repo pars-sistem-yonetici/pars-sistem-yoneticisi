@@ -17,8 +17,6 @@
     "dist": "npm run build && electron-builder --publish never",
     "dist:offline": "npm run build && electron-builder --publish never --config.nsis.defines.OFFLINE_INSTALLER=1",
     "dist:portable": "npm run build && electron-builder --dir --publish never",
-    "dist:linux": "npm run build && electron-builder --linux --publish never",
-    "smoke:posix": "electron dist-electron/main/posix-smoke.js",
     "publish": "node scripts/publish-update.js",
     "build:blogger": "node scripts/build-blogger.js",
     "bump": "node scripts/bump-version.js"
@@ -80,70 +78,6 @@
         "to": "icons/tray.png"
       }
     ],
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ],
-      "icon": "build/icon-512.png",
-      "artifactName": "Pars.Sistem.Yoneticisi-${version}-${arch}.${ext}",
-      "identity": null,
-      "hardenedRuntime": false,
-      "gatekeeperAssess": false,
-      "category": "public.app-category.utilities"
-    },
-    "dmg": {
-      "title": "Pars Sistem Yoneticisi ${version}${arch}"
-    },
-    "linux": {
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon-512.png",
-      "artifactName": "Pars.Sistem.Yoneticisi-${version}-${arch}.${ext}",
-      "executableName": "ParsSistemYoneticisi",
-      "category": "Utility",
-      "synopsis": "System maintenance and software manager",
-      "description": "Read-only POSIX system maintenance and software management panel.",
-      "maintainer": "Pars Sistem Yoneticisi <umcullah@gmail.com>",
-      "vendor": "Pars Sistem Yoneticisi",
-      "desktop": {
-        "Name": "Pars Sistem Yoneticisi",
-        "Comment": "System maintenance and software manager",
-        "Terminal": "false",
-        "Type": "Application",
-        "Categories": "Utility;"
-      }
-    },
-    "appImage": {
-      "artifactName": "Pars.Sistem.Yoneticisi-${version}-x64.AppImage"
-    },
-    "deb": {
-      "artifactName": "Pars.Sistem.Yoneticisi-${version}-x64.deb"
-    },
     "win": {
       "target": [
         {

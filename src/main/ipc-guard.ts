@@ -7,12 +7,8 @@
  * bilinen alanlari dondurur.
  */
 
-import path from 'path';
 import { m, mf } from './i18n-main';
 import { MALWARE_ENGINE_IDS } from '../shared/types';
-import { detectPlatform } from '../shared/platform';
-
-const platform = detectPlatform(process.platform);
 
 export type Validator = (value: unknown, field: string) => unknown;
 
@@ -318,14 +314,8 @@ export const privacyTweak: Validator = shape({
 
 /** child, parent klasörünün içinde mi? (sembolik bağlantılar çözülmüş yollarla karşılaştırılır) */
 export function isInside(child: string, parent: string): boolean {
-  if (platform === 'windows') {
-    const relative = pathRelative(normalize(parent), normalize(child));
-    return relative === '' || (!relative.startsWith('..') && !absolute(relative));
-  }
-  // POSIX'te ters eğik çizgi geçerli bir dosya adı karakteridir; Windows
-  // normalizasyonu kullanılamaz. Çözülmüş yolları Node ile karşılaştırırız.
-  const relative = path.relative(path.resolve(parent), path.resolve(child));
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  const relative = pathRelative(normalize(parent), normalize(child));
+  return relative === '' || (!relative.startsWith('..') && !absolute(relative));
 }
 
 function normalize(value: string): string {

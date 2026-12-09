@@ -1,11 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { detectPlatform, getCapabilities } from '../shared/platform';
+import { PLATFORM, getCapabilities } from '../shared/platform';
 import type {
   AppApi, InstallItem, InstallProgress, InstallResult, LeftoverProgress, LogEntry, MalwareScanProgress, TabId, UpdateProgress,
 } from '../shared/types';
 
-const platform = detectPlatform(process.platform);
-const capabilities = getCapabilities(platform);
+const platform = PLATFORM;
+const capabilities = getCapabilities();
 
 const api: AppApi = {
   platform: () => platform,
@@ -25,7 +25,6 @@ const api: AppApi = {
   systemSnapshot: (drive) => ipcRenderer.invoke('system:snapshot', drive),
   systemDrives: () => ipcRenderer.invoke('system:drives'),
   systemDriveLabels: () => ipcRenderer.invoke('system:drive-labels'),
-  posixAudit: () => ipcRenderer.invoke('posix:audit'),
   wingetVersion: () => ipcRenderer.invoke('winget:version'),
   wingetSourceUpdate: () => ipcRenderer.invoke('winget:source-update'),
   wingetList: () => ipcRenderer.invoke('winget:list'),
@@ -48,7 +47,6 @@ const api: AppApi = {
   wingetUpgradeAll: (silent) => ipcRenderer.invoke('winget:upgrade-all', silent),
   wingetUninstall: (pkg, silent) => ipcRenderer.invoke('winget:uninstall', pkg, silent),
 
-  macportsSearch: (query) => ipcRenderer.invoke('macports:search', query),
   pipSearch: (query) => ipcRenderer.invoke('pip:search', query),
   uvSearch: (query) => ipcRenderer.invoke('uv:search', query),
   bunSearch: (query) => ipcRenderer.invoke('bun:search', query),
@@ -56,14 +54,12 @@ const api: AppApi = {
   psgallerySearch: (query) => ipcRenderer.invoke('psgallery:search', query),
   packageSearch: (query) => ipcRenderer.invoke('package:search', query),
 
-  macportsUpdates: () => ipcRenderer.invoke('macports:updates'),
   pipUpdates: () => ipcRenderer.invoke('pip:updates'),
   uvUpdates: () => ipcRenderer.invoke('uv:updates'),
   bunUpdates: () => ipcRenderer.invoke('bun:updates'),
   dotnetUpdates: () => ipcRenderer.invoke('dotnet:updates'),
   psgalleryUpdates: () => ipcRenderer.invoke('psgallery:updates'),
 
-  macportsStatus: () => ipcRenderer.invoke('macports:status'),
   pipStatus: () => ipcRenderer.invoke('pip:status'),
   uvStatus: () => ipcRenderer.invoke('uv:status'),
   bunStatus: () => ipcRenderer.invoke('bun:status'),

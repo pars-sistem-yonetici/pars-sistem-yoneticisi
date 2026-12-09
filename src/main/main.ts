@@ -2,15 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } from 'electron
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { detectPlatform, getCapabilities } from '../shared/platform';
+import { getCapabilities } from '../shared/platform';
 import { CATALOG } from '../shared/catalog';
 import { DNS_PROVIDER_IDS, PROFILE_IDS, REG_SCAN_SCOPES, REPAIR_KINDS } from '../shared/types';
 import type {
   AppUninstallResult, CleanTarget, DownloadResult, InstallItem, InstalledAppRef, LogEntry, MalwareEngine, MalwareScanProgress, Package, PackageSource, RegIssue, RegScanScope, ScheduleTask, Theme, WindowAction,
 } from '../shared/types';
 import * as appsService from './services/apps';
-import * as brewService from './services/brew';
-import * as macportsService from './services/macports';
 import * as pipService from './services/pip';
 import * as uvService from './services/uv';
 import * as bunService from './services/bun';
@@ -38,7 +36,6 @@ import * as managedPolicyService from './services/managedPolicy';
 import * as prereqService from './services/prereqs';
 import * as leftoversService from './services/leftovers';
 import * as malwareService from './services/malware';
-import * as malwarePosixService from './services/malware-posix';
 import * as malwareQuarantineService from './services/malware-quarantine';
 import * as packagesService from './services/packages';
 import * as privacyService from './services/privacy';
@@ -49,8 +46,6 @@ import * as shellExtensionsService from './services/shellExtensions';
 import * as settingsService from './services/settings';
 import * as startupService from './services/startup';
 import * as systemService from './services/system';
-import * as systemPosixService from './services/system-posix';
-import * as posixAuditService from './services/posix-audit';
 import * as tweaksService from './services/tweaks';
 import * as uninstallService from './services/uninstall';
 import * as updaterService from './services/updater';
@@ -67,8 +62,7 @@ import {
 import { m, mf } from './i18n-main';
 import { LogFn, nowTime } from './util';
 
-const platform = detectPlatform(process.platform);
-const capabilities = getCapabilities(platform);
+const capabilities = getCapabilities();
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -128,8 +122,6 @@ async function applyStartupSettings(): Promise<void> {
   // Geliştirme modunda Electron, başlangıç kaydına kendi electron.exe yolunu yazar.
   // Bu da açılışta "path-to-app" uyarısına yol açtığı için dev süreci kayıt yazmaz.
   if (!app.isPackaged) return;
-  // 1.5 POSIX kapsamı salt-okunur: başlangıç kaydı yazılmaz, mevcut kayda dokunulmaz.
-  if (!capabilities.allowWriteActions) return;
 
   const settings = settingsService.getSettings();
   const args = settings.startMinimizedToTray ? ['--start-tray'] : [];
@@ -302,9 +294,7 @@ function reject(field: string, detail: string): never {
 }
 
 function allowedOpenRoots(): string[] {
-  const local = capabilities.allowWriteActions
-    ? (process.env.LOCALAPPDATA || path.join(app.getPath('appData'), '..', 'Local'))
-    : app.getPath('appData');
+  const local = process.env.LOCALAPPDATA || path.join(app.getPath('appData'), '..', 'Local');
   return [
     app.getPath('userData'),
     app.getPath('downloads'),
@@ -315,14 +305,11 @@ function allowedOpenRoots(): string[] {
 }
 
 function deniedRoots(): string[] {
-  const roots = capabilities.kind === 'windows'
-    ? [
-      process.env.SystemRoot || 'C:\\Windows',
-      process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
-      process.env.ProgramFiles || 'C:\\Program Files',
-    ]
-    : ['/System', '/usr', '/bin', '/sbin', '/etc', '/var', '/Library', '/Applications', '/opt', '/private'];
-  return roots.map(canonical);
+  return [
+    process.env.SystemRoot || 'C:\\Windows',
+    process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
+    process.env.ProgramFiles || 'C:\\Program Files',
+  ].map(canonical);
 }
 
 /** Yalnızca uygulamanın kullandığı klasörler ve kullanıcının seçtiği klasörler açılabilir. */
@@ -383,35 +370,10 @@ const malwareCancellations = new Map<string, AbortController>();
 
 const UPDATE_SOURCE_OPTIONS: readonly ('all' | PackageSource)[] = ['all', ...updatesService.updateSources()];
 
-/** POSIX'te salt-okunur çekirdek dışındaki kanallar renderer'dan gelse bile reddedilir. */
-const UNSUPPORTED_ON_POSIX = new Set([
-  'winget:source-update', 'winget:install', 'winget:upgrade', 'winget:upgrade-all', 'winget:uninstall',
-  'winget:download', 'winget:list', 'winget:updates', 'winget:pin-list', 'winget:pin-add', 'winget:pin-remove',
-  'install:queue', 'update:queue', 'updates:ignore', 'updates:unignore',
-  'apps:installed', 'apps:uninstall', 'apps:leftovers', 'apps:leftovers-batch', 'leftovers:cancel', 'apps:delete-leftovers',
-  'bloatware:scan', 'bloatware:remove', 'disk:targets', 'disk:scan', 'disk:clean', 'disk:cleanup-log-path', 'disk:log-path',
-  'registry:scan', 'registry:delete', 'registry:backup-path', 'registry:export',
-  'startup:list', 'startup:timings', 'startup:set', 'firewall:scan', 'firewall:set', 'firewall:delete',
-  'firewall:backup-path', 'schedule:list', 'schedule:save', 'schedule:run', 'drivers:scan',
-  'drivers:download', 'drivers:install', 'drivers:backup', 'locale:folder',
-  'prereq:scan', 'prereq:install', 'prereq:auto-install', 'contextMenu:status',
-  'contextMenu:set', 'shell-ext:list', 'shell-ext:set', 'managedPolicy:files', 'managedPolicy:save',
-  'power:set', 'crash-reports:delete', 'crash-reports:delete-all',
-  'managedPolicy:apply', 'repair:run', 'repair:backup-folder', 'autoruns:scan', 'autoruns:set',
-  'privacy:list', 'privacy:set', 'tweaks:list', 'tweaks:set', 'tweaks:backup-folder', 'profile:list',
-  'profile:apply', 'dns:providers', 'dns:current', 'dns:benchmark', 'dns:switch', 'dns:reset',
-  'package:backup-folder', 'package:backup-list', 'package:read-backup', 'package:pick-list', 'package:import', 'package:export',
-  'files:delete', 'update:check', 'update:download', 'update:install',
-  'malware:quarantine', 'malware:quarantine-list', 'malware:quarantine-restore',
-  'malware:quarantine-delete', 'malware:delete-files',
-]);
-
 /** Argüman alan kanallar için tek merkezde şema tanımı. */
 const IPC_SCHEMAS: Record<string, Validator[]> = {
   'window:action': [oneOf(['minimize', 'maximize', 'close', 'close-to-tray'] as const)],
   'system:snapshot': [optionalDrive],
-  // Argüman almaz; yalnızca okuma yapan POSIX denetim raporunu döndürür.
-  'posix:audit': [],
   'winget:search': [searchQuery],
   'winget:install': [ident, bool],
   'winget:upgrade': [wingetPkg, bool],
@@ -421,20 +383,17 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'winget:pin-list': [],
   'winget:pin-add': [ident],
   'winget:pin-remove': [ident],
-  'macports:search': [searchQuery],
   'pip:search': [searchQuery],
   'uv:search': [searchQuery],
   'bun:search': [searchQuery],
   'dotnet:search': [searchQuery],
   'psgallery:search': [searchQuery],
   'package:search': [searchQuery],
-  'macports:updates': [],
   'pip:updates': [],
   'uv:updates': [],
   'bun:updates': [],
   'dotnet:updates': [],
   'psgallery:updates': [],
-  'macports:status': [],
   'pip:status': [],
   'uv:status': [],
   'bun:status': [],
@@ -502,43 +461,24 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'crash-reports:delete': [str({ min: 1, max: 200, pattern: /^[A-Za-z0-9._-]+$/ })],
 };
 
-/** Smoke testinin gerçek doğrulama/zenginleştirme zincirini çağırabilmesi için kayıtlar. */
-const registeredHandlers = new Map<string, IpcHandler>();
-
 /** Şeması olan kanallarda argümanları doğrulayıp sonra asıl handler'a geçirir. */
 function register(channel: string, handler: IpcHandler): void {
   ipcMain.removeHandler(channel);
-  let active: IpcHandler;
-  if (!capabilities.allowWriteActions && UNSUPPORTED_ON_POSIX.has(channel)) {
-    active = () => {
-      throw new IpcValidationError(m('Bu işlem bu platformda kullanılamaz.', 'This action is not available on this platform.'));
+  const validators = IPC_SCHEMAS[channel];
+  const active: IpcHandler = !validators || validators.length === 0
+    ? handler
+    : (event, ...args: unknown[]) => {
+      try {
+        const checked = validators.map((validate, index) => validate(args[index], `${channel}[${index}]`));
+        return handler(event, ...checked);
+      } catch (error) {
+        if (error instanceof IpcValidationError) emit(m('güvenlik', 'security'), error.message);
+        throw error;
+      }
     };
-  } else {
-    const validators = IPC_SCHEMAS[channel];
-    active = !validators || validators.length === 0
-      ? handler
-      : (event, ...args: unknown[]) => {
-        try {
-          const checked = validators.map((validate, index) => validate(args[index], `${channel}[${index}]`));
-          return handler(event, ...checked);
-        } catch (error) {
-          if (error instanceof IpcValidationError) emit(m('güvenlik', 'security'), error.message);
-          throw error;
-        }
-      };
-  }
-  registeredHandlers.set(channel, active);
   ipcMain.handle(channel, (event, ...args: unknown[]) => active(event, ...args));
 }
 
-/** Yalnızca POSIX smoke testi kullanır; gerçek IPC yolunu değiştirmez. */
-export function invokeForSmoke(channel: string, ...args: unknown[]): Promise<unknown> {
-  const handler = registeredHandlers.get(channel);
-  if (!handler) throw new Error(`Kayıtlı IPC kanalı yok: ${channel}`);
-  return Promise.resolve(handler({} as Electron.IpcMainInvokeEvent, ...args));
-}
-
-/** Dışarı POSIX IPC smoke testinden çağrılabilir; normal başlatma kendi akışını kullanır. */
 export function registerIpc(): void {
   /** Son taramanın hedefleri; temizlik kaydına gerçek öğe sayılarını yazmak için kullanılır. */
   let lastDiskTargets: CleanTarget[] = [];
@@ -559,22 +499,12 @@ export function registerIpc(): void {
     }
   });
 
-  register('system:snapshot', (_event, drive?: string) => capabilities.kind === 'windows'
-    ? systemService.snapshot(drive)
-    : systemPosixService.snapshot(drive));
-  register('system:drives', () => capabilities.kind === 'windows' ? systemService.drives() : systemPosixService.drives());
-  register('system:drive-labels', () => capabilities.kind === 'windows'
-    ? systemService.driveLabels()
-    : systemPosixService.driveLabels());
-  register('posix:audit', () => posixAuditService.audit());
+  register('system:snapshot', (_event, drive?: string) => systemService.snapshot(drive));
+  register('system:drives', () => systemService.drives());
+  register('system:drive-labels', () => systemService.driveLabels());
 
   register('winget:version', async () => {
-    const result = capabilities.kind === 'windows'
-      ? await winget.version()
-      : capabilities.kind === 'linux'
-        ? await installersService.linuxVersion(capabilities.packageSources)
-          .catch(() => ({ available: false, version: '' }))
-        : await brewService.status().catch(() => ({ available: false, version: '' }));
+    const result = await winget.version();
     settingsService.setSettings({ wingetAvailable: result.available, wingetVersion: result.version });
     return result;
   });
@@ -602,7 +532,7 @@ export function registerIpc(): void {
       installerType: '',
       size: undefined,
     };
-    if (capabilities.kind !== 'windows' || pkg.source !== 'winget') return fallback;
+    if (pkg.source !== 'winget') return fallback;
     try {
       return await winget.show(pkg, logger('winget'));
     } catch {
@@ -610,13 +540,8 @@ export function registerIpc(): void {
     }
   });
   register('tray:set-update-count', (_event, count: number) => { updateTray(count); });
-  register('winget:search', (_event, query: string) => capabilities.kind === 'windows'
-    ? winget.search(query, logger('winget'))
-    : capabilities.kind === 'linux'
-      ? installersService.linuxSearch(capabilities.packageSources, query, logger('linux'))
-      : brewService.search(query, logger('brew')));
+  register('winget:search', (_event, query: string) => winget.search(query, logger('winget')));
 
-  register('macports:search', (_event, query: string) => macportsService.search(query, logger('macports')));
   register('pip:search', (_event, query: string) => pipService.search(query, logger('pip')));
   register('uv:search', (_event, query: string) => uvService.search(query, logger('uv')));
   register('bun:search', (_event, query: string) => bunService.search(query, logger('bun')));
@@ -626,14 +551,12 @@ export function registerIpc(): void {
   register('package:search', (_event, query: string) =>
     installersService.crossPlatformSearch(capabilities.packageSources, query, logger('search')));
 
-  register('macports:updates', () => updatesService.listUpdates('macports', logger('macports')));
   register('pip:updates', () => updatesService.listUpdates('pip', logger('pip')));
   register('uv:updates', () => updatesService.listUpdates('uv', logger('uv')));
   register('bun:updates', () => updatesService.listUpdates('bun', logger('bun')));
   register('dotnet:updates', () => updatesService.listUpdates('dotnet', logger('dotnet')));
   register('psgallery:updates', () => updatesService.listUpdates('psgallery', logger('psgallery')));
 
-  register('macports:status', () => macportsService.status());
   register('pip:status', () => pipService.status());
   register('uv:status', () => uvService.status());
   register('bun:status', () => bunService.status());
@@ -850,10 +773,7 @@ export function registerIpc(): void {
       signal: controller.signal,
       onProgress: (progress: MalwareScanProgress) => { mainWindow?.webContents.send('malware:progress', progress); },
     };
-    const scan = capabilities.kind === 'windows'
-      ? malwareService.scanMalware(engines, options)
-      : malwarePosixService.scanMalwarePosix(engines, options);
-    return scan.finally(() => { malwareCancellations.delete(id); });
+    return malwareService.scanMalware(engines, options).finally(() => { malwareCancellations.delete(id); });
   });
   register('malware:cancel', (_event, requestId: string) => {
     malwareCancellations.get(requestId)?.abort();
@@ -1055,9 +975,6 @@ export function registerIpc(): void {
   });
 }
 
-// Smoke testi yalnızca IPC handler'larını kaydeder; pencere, tepsi ve zamanlayıcı açmaz.
-const smokeMode = process.env.PARS_IPC_SMOKE === '1';
-
 // CLI modu: --cli ile pencere açmadan komut çalıştırılır
 const cliArgs = process.argv.slice(2);
 const isCliMode = cliArgs.includes('--cli');
@@ -1098,7 +1015,7 @@ if (isCliMode && cliCommand) {
 }
 
 // Tek örnek: ikinci başlatma mevcut pencereyi öne getirip kapanır.
-const singleInstance = smokeMode || app.requestSingleInstanceLock();
+const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) {
   app.quit();
 } else {
@@ -1148,9 +1065,7 @@ if (!singleInstance) {
     void applyStartupSettings();
     setupTray();
     createWindow();
-    if (capabilities.allowWriteActions) {
-      stopScheduler = schedulerService.startScheduler(logger(m('zamanlama', 'scheduling')));
-    }
+    stopScheduler = schedulerService.startScheduler(logger(m('zamanlama', 'scheduling')));
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -1159,8 +1074,7 @@ if (!singleInstance) {
   });
 
   app.on('window-all-closed', () => {
-    // macOS'ta uygulama tepside kalır; Linux'ta pencere kapanınca süreç biter.
-    if (capabilities.kind !== 'macos') app.quit();
+    app.quit();
   });
 
   app.on('before-quit', () => {

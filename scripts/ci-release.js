@@ -208,6 +208,13 @@ const setupSize = fs.statSync(setupAsset).size;
 const portableSha256 = hashFile(portableSource, 'sha256');
 const portableSize = fs.statSync(portableSource).size;
 
+// Windows özet dosyası release'e yüklenir; elle üretim gerektirmesin.
+fs.writeFileSync(
+  path.join(root, 'release', 'SHA256SUMS-Windows.txt'),
+  `${setupSha256.toUpperCase()}  ${setupAssetName}\n${portableSha256.toUpperCase()}  ${portableAssetName}\n`,
+  'utf8',
+);
+
 // 2) Kisa surum notu: RELEASE_NOTES.md icindeki ilk bos olmayan, baslik olmayan satir.
 let notes = `Surum ${version}`;
 const notesFile = path.join(root, 'RELEASE_NOTES.md');

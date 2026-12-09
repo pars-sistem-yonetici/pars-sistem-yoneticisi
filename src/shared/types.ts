@@ -15,7 +15,7 @@ export interface WingetPin {
   blocking: boolean;
 }
 
-export type PackageSource = 'winget' | 'choco' | 'npm' | 'scoop' | 'brew' | 'apt' | 'dnf' | 'pacman' | 'flatpak' | 'snap' | 'macports' | 'pip' | 'uv' | 'bun' | 'dotnet' | 'psgallery';
+export type PackageSource = 'winget' | 'choco' | 'npm' | 'scoop' | 'pip' | 'uv' | 'bun' | 'dotnet' | 'psgallery';
 
 /** Uygulama içi güncelleme görünürlük kuralı; winget pin'inden bağımsızdır. */
 export interface IgnoredUpdateRule {
@@ -55,22 +55,19 @@ export interface PackageDetails {
 export const TAB_IDS = [
   'home', 'updates', 'apps', 'packages', 'bloatware', 'startup', 'firewall', 'malware', 'disk', 'duplicates',
   'analysis', 'repair', 'drivers', 'recommended', 'registry', 'schedule', 'search', 'autoruns', 'privacy',
-  'tweaks', 'profiles', 'dns', 'contextmenu', 'posixaudit', 'debugging', 'settings', 'processes', 'power',
+  'tweaks', 'profiles', 'dns', 'contextmenu', 'debugging', 'settings', 'processes', 'power',
 ] as const;
 export type TabId = (typeof TAB_IDS)[number];
 
-export type PlatformKind = 'windows' | 'macos' | 'linux';
+export type PlatformKind = 'windows';
 
-/** Renderer'a açılan platform yetenekleri; yazma işlemleri POSIX'te kapalıdır. */
+/** Renderer'a açılan platform yetenekleri. Uygulama yalnızca Windows için derlenir. */
 export interface PlatformCapabilities {
   kind: PlatformKind;
   label: string;
-  experimental: boolean;
   tabs: readonly TabId[];
   packageSources: readonly PackageSource[];
   malwareEngines: readonly MalwareEngine[];
-  allowWriteActions: boolean;
-  allowSelfUpdate: boolean;
 }
 
 export interface InstallItem {
@@ -938,32 +935,6 @@ export interface DnsSwitchResult {
   previous: string[];
 }
 
-/** Kudu'dan uyarlanan POSIX denetimlerinin salt-okunur veri modeli. */
-export type PosixAuditStatus = 'enabled' | 'disabled' | 'running' | 'stopped' | 'finding' | 'unavailable';
-
-export type PosixAuditSectionId =
-  | 'startup' | 'services' | 'network' | 'browsers' | 'privacy' | 'malware' | 'cleanup' | 'trash';
-
-export interface PosixAuditRow {
-  label: string;
-  detail: string;
-  status?: PosixAuditStatus;
-  size?: number;
-  count?: number;
-}
-
-export interface PosixAuditSection {
-  id: PosixAuditSectionId;
-  rows: PosixAuditRow[];
-  error?: string;
-}
-
-export interface PosixAuditReport {
-  platform: 'macos' | 'linux';
-  startedAt: string;
-  sections: PosixAuditSection[];
-}
-
 export interface AppApi {
   platform: () => PlatformKind;
   capabilities: () => PlatformCapabilities;
@@ -974,7 +945,6 @@ export interface AppApi {
   systemSnapshot: (drive?: string) => Promise<SystemSnapshot>;
   systemDrives: () => Promise<string[]>;
   systemDriveLabels: () => Promise<Record<string, string>>;
-  posixAudit: () => Promise<PosixAuditReport>;
   wingetVersion: () => Promise<{ available: boolean; version: string }>;
   wingetSourceUpdate: () => Promise<number>;
   wingetList: () => Promise<Package[]>;
@@ -1006,7 +976,6 @@ export interface AppApi {
   wingetPinAdd: (ident: string) => Promise<number>;
   wingetPinRemove: (ident: string) => Promise<number>;
 
-  macportsSearch: (query: string) => Promise<Package[]>;
   pipSearch: (query: string) => Promise<Package[]>;
   uvSearch: (query: string) => Promise<Package[]>;
   bunSearch: (query: string) => Promise<Package[]>;
@@ -1014,14 +983,12 @@ export interface AppApi {
   psgallerySearch: (query: string) => Promise<Package[]>;
   packageSearch: (query: string) => Promise<Package[]>;
 
-  macportsUpdates: () => Promise<Package[]>;
   pipUpdates: () => Promise<Package[]>;
   uvUpdates: () => Promise<Package[]>;
   bunUpdates: () => Promise<Package[]>;
   dotnetUpdates: () => Promise<Package[]>;
   psgalleryUpdates: () => Promise<Package[]>;
 
-  macportsStatus: () => Promise<{ available: boolean; version: string }>;
   pipStatus: () => Promise<{ available: boolean; version: string }>;
   uvStatus: () => Promise<{ available: boolean; version: string }>;
   bunStatus: () => Promise<{ available: boolean; version: string }>;

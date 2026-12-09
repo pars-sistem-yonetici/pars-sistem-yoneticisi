@@ -1,5 +1,4 @@
 import { execFileSync } from 'child_process';
-import { getCapabilities } from '../../shared/platform';
 import type { PowerPlan } from '../../shared/types';
 
 const POWER_GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -23,7 +22,6 @@ export function parsePowerPlans(output: string): PowerPlan[] {
 }
 
 export function listPowerPlans(): PowerPlan[] {
-  if (getCapabilities().kind !== 'windows') return [];
   try {
     const output = execFileSync('powercfg.exe', ['/list'], {
       encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15_000, windowsHide: true,
@@ -35,7 +33,6 @@ export function listPowerPlans(): PowerPlan[] {
 }
 
 export function setPowerPlan(guid: string): { ok: boolean; message: string } {
-  if (getCapabilities().kind !== 'windows') return { ok: false, message: 'Yalnızca Windows' };
   try {
     execFileSync('powercfg.exe', ['/setactive', guid], {
       encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15_000, windowsHide: true,

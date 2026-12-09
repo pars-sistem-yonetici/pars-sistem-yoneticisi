@@ -1,4 +1,3 @@
-import { getCapabilities } from '../../shared/platform';
 import type { ProcessInfo } from '../../shared/types';
 import { powershellJson } from '../util';
 
@@ -40,7 +39,6 @@ interface RawProcess {
 }
 
 export async function listProcesses(): Promise<ProcessInfo[]> {
-  if (getCapabilities().kind !== 'windows') return [];
   try {
     const parsed = await powershellJson<RawProcess | RawProcess[]>(PROCESS_SCRIPT, undefined, 30_000);
     const list = Array.isArray(parsed) ? parsed : [parsed];

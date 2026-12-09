@@ -5,10 +5,6 @@ import * as updatesService from './updates';
 import * as appsService from './apps';
 import * as ignoredUpdatesService from './ignored-updates';
 import * as powerService from './power';
-import { detectPlatform, getCapabilities } from '../../shared/platform';
-
-const platform = detectPlatform(process.platform);
-const capabilities = getCapabilities(platform);
 
 interface ApiServerOptions {
   port: number;
@@ -110,7 +106,7 @@ export class ApiServer {
 
       const health = {
         ok: true,
-        platform,
+        platform: 'windows',
         version: app.getVersion(),
         pendingUpdates: pending,
         timestamp: new Date().toISOString(),
@@ -140,10 +136,6 @@ export class ApiServer {
   }
 
   private async handlePowerPlans(res: http.ServerResponse): Promise<void> {
-    if (capabilities.kind !== 'windows') {
-      this.sendJson(res, 400, { error: 'Yalnızca Windows desteklenir.' });
-      return;
-    }
     try {
       this.sendJson(res, 200, { plans: powerService.listPowerPlans() });
     } catch (error) {

@@ -54,18 +54,6 @@ jobs:
       - name: Kurulum ve portable exe üret
         run: npx electron-builder --publish never
 
-      - name: macOS ve Linux dosyalarını ve özetlerini al
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          # Yalnızca macOS/Linux paketleri alınır. Windows exe'leri bu adımdan önce
-          # derlendi; aynı sürüm yeniden yayınlanırken release'deki eski exe'lerin
-          # (--clobber ile) yeni derlemeyi ezmesi engellenir.
-          gh release download ${{ env.RELEASE_VERSION }} --dir release --clobber --pattern '*.dmg' --pattern '*.zip' --pattern '*.AppImage' --pattern '*.deb' --pattern 'SHA256SUMS-*.txt'
-          if (-not (Test-Path 'release/SHA256SUMS-macOS.txt')) { throw "macOS özet dosyası release icinde yok." }
-          if (-not (Test-Path 'release/SHA256SUMS-Linux.txt')) { throw "Linux özet dosyası release icinde yok." }
 
       - name: Manifest ve site dosyalarını hazırla
         shell: pwsh
@@ -90,6 +78,7 @@ jobs:
           files: |
             release/Pars.Sistem.Yoneticisi.Setup.${{ env.RELEASE_VERSION }}.exe
             release/ParsSistemYoneticisi-Portable.exe
+            release/SHA256SUMS-Windows.txt
 
       - name: Site güncellemelerini main'e gönder
         shell: pwsh

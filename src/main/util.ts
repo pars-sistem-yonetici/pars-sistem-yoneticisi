@@ -3,10 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { StringDecoder } from 'string_decoder';
-import { detectPlatform } from '../shared/platform';
 import { m, mf } from './i18n-main';
-
-const platform = detectPlatform(process.platform);
 
 export type LogFn = (line: string) => void;
 
@@ -155,7 +152,7 @@ export function runPowerShell(script: string, onLine?: LogFn, timeout?: number):
   // Progress akışı CLIXML üretir ve stderr'e yazar; JSON çıktısını bozmasın.
   const wrapped = `$ProgressPreference = 'SilentlyContinue'\n[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n${script}`;
   const encoded = Buffer.from(wrapped, 'utf16le').toString('base64');
-  if (platform === 'windows' && encoded.length > MAX_ENCODED_COMMAND) {
+  if (encoded.length > MAX_ENCODED_COMMAND) {
     const file = path.join(os.tmpdir(), `pars-ps-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.ps1`);
     try {
       // BOM olmadan Windows PowerShell 5.1 UTF-8'i yerel kod sayfası sanıp Türkçe karakterleri bozar.
@@ -245,31 +242,21 @@ export function isProtectedPath(target: string): boolean {
   const lower = resolved.toLowerCase().replace(/[\\/]+$/, '');
   const env = process.env;
   const home = path.resolve(env.USERPROFILE || env.HOME || '');
-  const roots = (platform === 'windows'
-    ? [
-      path.parse(resolved).root,
-      env.WINDIR || 'C:\\Windows',
-      env.ProgramFiles || 'C:\\Program Files',
-      env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
-      env.PROGRAMDATA || 'C:\\ProgramData',
-      home,
-      path.join(home, 'AppData'),
-      path.join(home, 'Desktop'),
-      env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'),
-      env.APPDATA || path.join(home, 'AppData', 'Roaming'),
-    ]
-    : [
-      path.parse(resolved).root,
-      '/System', '/usr', '/bin', '/sbin', '/etc', '/var', '/Library', '/Applications', '/opt', '/private',
-      home,
-      path.join(home, 'Library'),
-      path.join(home, '.config'),
-      path.join(home, 'Desktop'),
-      path.join(home, 'Downloads'),
-    ]).map((item) => path.resolve(item).toLowerCase().replace(/[\\/]+$/, ''));
+  const roots = [
+    path.parse(resolved).root,
+    env.WINDIR || 'C:\\Windows',
+    env.ProgramFiles || 'C:\\Program Files',
+    env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
+    env.PROGRAMDATA || 'C:\\ProgramData',
+    home,
+    path.join(home, 'AppData'),
+    path.join(home, 'Desktop'),
+    env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'),
+    env.APPDATA || path.join(home, 'AppData', 'Roaming'),
+  ].map((item) => path.resolve(item).toLowerCase().replace(/[\\/]+$/, ''));
 
   if (roots.includes(lower)) return true;
-  return resolved.split(path.sep).filter(Boolean).length < (platform === 'windows' ? 3 : 2);
+  return resolved.split(path.sep).filter(Boolean).length < 3;
 }
 
 /** Uygulamanın kendi çalışma klasörü hiçbir zaman temizlenmez. */
@@ -402,12 +389,7 @@ export function commandCandidates(command: string, fallbacks: string[] = []): st
 }
 
 export function expandVars(value: string): string {
-  let result = value.replace(/%([^%]+)%/g, (_match, name: string) => process.env[name] || '');
-  if (platform !== 'windows') {
-    result = result.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
-      (_match, braced: string, plain: string) => process.env[braced || plain] || '');
-  }
-  return result;
+  return value.replace(/%([^%]+)%/g, (_match, name: string) => process.env[name] || '');
 }
 
 export function normalizeName(value: string): string {

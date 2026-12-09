@@ -2,8 +2,8 @@
 
 # Pars Sistem Yöneticisi
 
-Windows, macOS ve Linux için sistem bakımı ve yazılım yönetimi paneli. Windows'ta winget tabanlı
-yazma özellikleri sunar; macOS ve Linux'ta salt-okunur bir çekirdek çalışır.
+Windows 10/11 için sistem bakımı ve yazılım yönetimi paneli. winget tabanlı yazma özellikleri,
+zorunlu yedek ve açık onay modeliyle sunulur.
 
 [![Son sürüm](https://img.shields.io/github/v/release/pars-sistem-yonetici/pars-sistem-yoneticisi?label=s%C3%BCr%C3%BCm&style=for-the-badge)](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/latest)
 [![İndirmeler](https://img.shields.io/github/downloads/pars-sistem-yonetici/pars-sistem-yoneticisi/total?label=indirme&style=for-the-badge)](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases)
@@ -13,17 +13,15 @@ yazma özellikleri sunar; macOS ve Linux'ta salt-okunur bir çekirdek çalışı
 
 ## ⬇️ İndirme
 
-Tüm platformlar için son paketler [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/latest)
+Son paketler [GitHub Releases](https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/latest)
 sayfasında ve [indirme portalında](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) toplanır.
 
 | Platform | Paket |
 | --- | --- |
 | Windows 10/11 x64 | Kurulum (`Pars.Sistem.Yoneticisi.Setup.*.exe`) ve taşınabilir (`ParsSistemYoneticisi-Portable.exe`) |
-| macOS 13+ | arm64 ve x64 için `.dmg` + `.zip` |
-| Linux x64 | `.AppImage` ve `.deb` |
 
-- **Doğrulama:** SHA-256 özetleri [indirme sayfasında](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html), release içindeki `SHA256SUMS-Windows.txt`, `SHA256SUMS-macOS.txt` ve `SHA256SUMS-Linux.txt` dosyalarında yer alır.
-- **Güncelleme:** Windows sürümü kendi güncellemesini denetler, SHA-512 ile doğrular ve onayınızla kurar. macOS/Linux'ta yeni sürüm elle indirilir.
+- **Doğrulama:** SHA-256 özetleri [indirme sayfasında](https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html) ve release içindeki `SHA256SUMS-Windows.txt` dosyasında yer alır.
+- **Güncelleme:** Uygulama kendi güncellemesini denetler, SHA-512 ile doğrular ve onayınızla kurar.
 - **winget:** Katalog onayından sonra tek satır kurulum:
 
   ```powershell
@@ -32,7 +30,7 @@ sayfasında ve [indirme portalında](https://pars-sistem-yonetici.github.io/pars
 
   Manifest taslağı `winget/` klasöründedir.
 
-> Paketler imzasızdır. Windows SmartScreen, macOS Gatekeeper ve Linux çalıştırma izni uyarıları görülebilir; özet doğrulaması dosya bütünlüğünü kontrol eder.
+> Paketler imzasızdır; Windows SmartScreen uyarısı görülebilir. Özet doğrulaması dosya bütünlüğünü kontrol eder.
 
 ## 🧩 Ne yapar?
 
@@ -40,7 +38,7 @@ sayfasında ve [indirme portalında](https://pars-sistem-yonetici.github.io/pars
 | --- | --- |
 | **Yazılım yönetimi** | Güncelleme taraması (winget, Chocolatey, npm, Scoop ve daha fazlası), kurulu uygulama yönetimi, paket yedeği/geri yükleme, 297 uygulamalık kütüphane, uygulama arama |
 | **Sistem bakımı** | Disk temizleme, dosya tarayıcı, disk analizi, sistem onarımı, sürücüler, başlangıç ve zamanlı görev yönetimi, zamanlanmış bakım |
-| **Güvenlik** | Güvenlik duvarı denetimi, sekiz motorlu salt-okunur kötü amaçlı yazılım taraması, kayıt defteri denetimi, POSIX Denetimi (macOS/Linux) |
+| **Güvenlik** | Güvenlik duvarı denetimi, sekiz motorlu kötü amaçlı yazılım taraması, kayıt defteri denetimi |
 | **Kişiselleştirme** | Sistem ayarları, optimizasyon profilleri, DNS karşılaştırma, gizlilik ayarları, sağ tık menüsü |
 | **Yapılandırma** | Tema ve dil, hariç tutulan klasörler, gerekli bileşenler, yedek klasörleri, güncelleme kaynağı |
 
@@ -50,9 +48,7 @@ ve **Yapılandırma** gruplarında toplanır. Ayrıntılı kullanım kılavuzu
 
 ## 🖥️ Platform kapsamı
 
-- **Windows 10/11 x64:** Tam kapsam. Yönetici olarak çalışır; yazma işlemleri açık onay, geri yükleme noktası ve zorunlu yedek ile yapılır.
-- **macOS 13+ arm64/x64:** Salt-okunur çekirdek ve POSIX Denetimi paneli. Yazma kanalları ve self-update kapalıdır; imzasız dağıtım nedeniyle Gatekeeper uyarısı normaldir.
-- **Linux x64:** Salt-okunur çekirdek ve POSIX Denetimi paneli. apt/dnf/pacman/flatpak/snap yalnızca arama ve listeleme için kullanılır.
+- **Windows 10/11 x64:** Tek hedef platform. Yönetici olarak çalışır; yazma işlemleri açık onay, geri yükleme noktası ve zorunlu yedek ile yapılır.
 
 ## 🔐 Güvenlik yaklaşımı
 
@@ -77,8 +73,6 @@ npm install
 npm run dev         # Vite + Electron geliştirme modu
 npm run build       # TypeScript + Vite derlemesi
 npm run dist        # release/ içine NSIS + portable exe
-npm run dist:linux  # release/ içine AppImage + deb (Linux runner önerilir)
-npm run smoke:posix # POSIX IPC smoke testi
 npm run publish     # publish/updates içine latest.json + setup exe
 ```
 
@@ -128,9 +122,8 @@ projenin Pages adresindeki `downloads/latest.json` dosyasıdır.
 ## 🌐 Tanıtım sitesi
 
 `website/` klasörü grafit/altın paletli statik siteyi içerir; yayınlanan site `docs/` üzerinden GitHub
-Pages ile sunulur. `docs/` ve `website/` CI tarafından eşitlenir, elle düzenlenmez. Windows/macOS
-yayını `.github/workflows/release.yml`, Linux yayını `.github/workflows/release-linux.yml` ile manuel
-başlatılır.
+Pages ile sunulur. `docs/` ve `website/` CI tarafından eşitlenir, elle düzenlenmez. Windows yayını
+`.github/workflows/release.yml` ile manuel başlatılır.
 
 ## ☕ Destek ve lisans
 
@@ -146,8 +139,8 @@ Proje **MIT Lisansı** ile dağıtılır. Copyright (c) 2026 Pars Sistem Yöneti
 
 # 🇬🇧 Pars System Manager
 
-A system-maintenance and software-management panel for Windows, macOS and Linux. Windows offers
-winget-based write features; macOS and Linux run a read-only core.
+A system-maintenance and software-management panel for Windows 10/11. winget-based write features
+are offered with mandatory backups and explicit consent.
 
 **Language / Dil:** [🇹🇷 Türkçe](#turkce) · [🇬🇧 English](#english)
 
@@ -159,12 +152,9 @@ or the [download portal](https://pars-sistem-yonetici.github.io/pars-sistem-yone
 | Platform | Package |
 | --- | --- |
 | Windows 10/11 x64 | Installer (`Pars.Sistem.Yoneticisi.Setup.*.exe`) and portable (`ParsSistemYoneticisi-Portable.exe`) |
-| macOS 13+ | `.dmg` + `.zip` for arm64 and x64 |
-| Linux x64 | `.AppImage` and `.deb` |
 
-SHA-256 checksums are listed on the download page and in the release's `SHA256SUMS-*.txt` files. Packages
-are unsigned, so SmartScreen, Gatekeeper or a Linux execution-permission warning may appear; checksum
-verification confirms file integrity.
+SHA-256 checksums are listed on the download page and in the release's `SHA256SUMS-Windows.txt` file.
+Packages are unsigned, so a SmartScreen warning may appear; checksum verification confirms file integrity.
 
 ## 🧩 What it does
 
@@ -172,19 +162,14 @@ verification confirms file integrity.
   management, package backup/restore, a 297-app library and app search.
 - **System maintenance:** disk cleanup, file scanner, disk analysis, system repair, drivers, startup and
   scheduled-task management, scheduled maintenance.
-- **Security:** firewall audit, an eight-engine read-only malware scan, registry audit and POSIX Audit
-  (macOS/Linux).
+- **Security:** firewall audit, an eight-engine malware scan, registry audit.
 - **Personalization:** system settings, optimization profiles, DNS comparison, privacy settings, context menu.
 - **Configuration:** theme and language, exclusions, required components, backup folders, update source.
 
 ## 🖥️ Platform scope
 
-- **Windows 10/11 x64:** Full feature set. Runs elevated; write actions require explicit consent, a
-  restore point and mandatory backups.
-- **macOS 13+ arm64/x64:** Read-only core and the POSIX Audit panel. Write channels and self-update are
-  disabled; a Gatekeeper warning is expected because packages are unsigned.
-- **Linux x64:** Read-only core and the POSIX Audit panel. apt/dnf/pacman/flatpak/snap are used for
-  search and listing only.
+- **Windows 10/11 x64:** The only target platform. Runs elevated; write actions require explicit
+  consent, a restore point and mandatory backups.
 
 ## 🔐 Security approach
 
@@ -205,8 +190,6 @@ npm install
 npm run dev         # Vite + Electron development
 npm run build       # TypeScript + Vite build
 npm run dist        # NSIS + portable exe into release/
-npm run dist:linux  # AppImage + deb into release/
-npm run smoke:posix # POSIX IPC smoke test
 npm run publish     # latest.json + setup exe into publish/updates
 ```
 

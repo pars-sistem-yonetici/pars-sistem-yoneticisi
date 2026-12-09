@@ -353,12 +353,6 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'GCC (MinGW)', ident: 'gcc', category: 'Paket Yöneticileri', description: 'C/C++ derleyici', source: 'scoop', icon: brandIcon('gnu'), homepage: 'https://gcc.gnu.org' },
 
   // MacPorts (macOS)
-  { name: 'MacPorts', ident: 'macports', category: 'Paket Yöneticileri', description: 'macOS paket yöneticisi', source: 'macports', homepage: 'https://www.macports.org' },
-  { name: 'Git (MacPorts)', ident: 'git', category: 'Paket Yöneticileri', description: 'Sürüm kontrol sistemi', source: 'macports', icon: brandIcon('git'), homepage: 'https://git-scm.com' },
-  { name: 'Python (MacPorts)', ident: 'python3', category: 'Paket Yöneticileri', description: 'Python çalışma zamanı', source: 'macports', icon: brandIcon('python'), homepage: 'https://www.python.org' },
-  { name: 'Node.js (MacPorts)', ident: 'nodejs', category: 'Paket Yöneticileri', description: 'JavaScript çalışma zamanı', source: 'macports', icon: brandIcon('nodedotjs'), homepage: 'https://nodejs.org' },
-  { name: 'curl (MacPorts)', ident: 'curl', category: 'Paket Yöneticileri', description: 'HTTP istemcisi', source: 'macports', icon: brandIcon('curl'), homepage: 'https://curl.se' },
-  { name: 'wget (MacPorts)', ident: 'wget', category: 'Paket Yöneticileri', description: 'Dosya indirici', source: 'macports', homepage: 'https://www.gnu.org/software/wget' },
 
   // pip (cross-platform)
   { name: 'pip', ident: 'pip', category: 'Paket Yöneticileri', description: 'Python paket yöneticisi', source: 'pip', icon: brandIcon('python'), homepage: 'https://pip.pypa.io' },

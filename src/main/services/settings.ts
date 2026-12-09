@@ -3,10 +3,10 @@ import os from 'os';
 import path from 'path';
 import { app } from 'electron';
 import { DEFAULT_UPDATE_SOURCE } from '../../shared/constants';
-import { detectPlatform, getCapabilities } from '../../shared/platform';
+import { getCapabilities } from '../../shared/platform';
 import type { Settings } from '../../shared/types';
 
-const capabilities = getCapabilities(detectPlatform(process.platform));
+const capabilities = getCapabilities();
 
 const DEFAULTS: Settings = {
   language: 'tr',
