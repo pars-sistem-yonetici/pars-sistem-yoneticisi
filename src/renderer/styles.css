@@ -1009,7 +1009,7 @@ tbody tr:last-child td { border-bottom: none; }
 .manager-dot.ok { color: var(--green); }
 .manager-dot.warn { color: var(--warn); }
 
-.library-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.library-layout { display: flex; flex-direction: column; gap: 14px; }
 .library-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .library-card { cursor: pointer; }
 .library-card.selected,
@@ -1071,12 +1071,15 @@ tbody tr:last-child td { border-bottom: none; }
 .kit-card.added .kit-action { color: var(--green); }
 @media (max-width: 760px) { .kit-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .kit-card { transition: none; } .kit-card:hover { transform: none; } }
-/* Seçim paneli her genişlikte ızgaranın üstünde ve kaydırmada sabit kalır. */
+/* Seçim paneli ızgaranın altında; seçim varken alta yapışıp görünür kalır. */
 .library-selection {
-  order: -1; position: sticky; top: 12px; z-index: 5;
-  max-height: calc(100vh - 24px); overflow: auto;
+  order: 1;
   border: 1px solid var(--line); border-radius: 13px;
   padding: 14px; background: linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+.library-selection.has-selection {
+  position: sticky; bottom: 12px; z-index: 5;
+  max-height: 38vh; overflow: auto;
 }
 .library-selection h3 { font-size: 14px; margin: 0 0 6px; }
 .library-selection > p { font-size: 11px; margin: 0 0 10px; }
@@ -1095,7 +1098,7 @@ tbody tr:last-child td { border-bottom: none; }
 .software-detail { flex: 0 0 auto; font-size: 11px; }
 .pending-restart-card { border-color: rgba(var(--warn-rgb), .45); }
 /* Yapışkan panel kartlara yer bıraksın. */
-.library-selection .selected-list { max-height: 28vh; }
+.library-selection .selected-list { max-height: 18vh; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--overlay); display: grid; place-items: center; padding: 24px; backdrop-filter: blur(3px); }
 .modal-backdrop.modal-front { z-index: 120; }

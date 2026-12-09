@@ -3899,7 +3899,7 @@ export default function App() {
                   ))}
                   {!filteredRecommended.length && <p className="empty">{t('Kriterlere uygun yazılım yok.')}</p>}
                 </div>
-                <aside className="library-selection">
+                <aside className={`library-selection${selectedRecommended.length ? ' has-selection' : ''}`}>
                   <h3><UiIcon label="Seçilen uygulamalar" />{t('Seçilen uygulamalar')}</h3>
                   <p className="muted">{t('Kurulum için aşağıdaki uygulamalar seçildi.')}</p>
                   {selectedRecommended.length ? (
