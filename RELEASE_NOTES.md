@@ -1,15 +1,20 @@
-# Pars Sistem Yöneticisi 2.1.0
+# Pars Sistem Yöneticisi 2.1.1
 
-Bu sürüm, uzun PowerShell betiklerinin başlatılamamasına neden olan hatayı düzeltir.
+Bu sürüm, Uygulama Kütüphanesi'nin seçim ve filtre alanlarını iyileştirir.
 
-## Düzeltmeler
+## Arayüz
 
-- **Kayıt defteri taraması:** "Tara" düğmesi, tarama betiğini Windows komut satırı sınırı (32 KB) nedeniyle başlatamıyordu (`ENAMETOOLONG`). Betik artık sınır aşıldığında UTF-8 BOM'lu geçici bir dosya üzerinden çalıştırılıyor ve iş bitince siliniyor.
-- **Genel etki:** Aynı düzeltme malware taraması gibi uzun PowerShell betikleri kullanan tüm işlemleri kapsar; kısa betikler eskisi gibi doğrudan çalışır.
+- **Seçilen uygulamalar paneli:** Artık kütüphanenin altında. Seçim yapıldığında alta yapışarak kaydırma sırasında görünür kalır; "Yükle" düğmesine her zaman ulaşılabilir. Boşken içeriği kaplamaz.
+- **Simgeler:** Seçilen uygulamalar listesinde her uygulamanın simgesi (yüklenemezse baş harf rozeti) gösterilir.
+- **Kompakt filtreler:** Paket yöneticisi ve kategori alanları sadeleştirildi; durum metinleri kaldırıldı, düğmeler küçültülüp tek satırda kaydırılabilir hale getirildi.
+
+## Güvenlik modeli
+
+Yönetici onayı, açık kullanıcı onayı, zorunlu geri yükleme noktası ve salt-okunur tarama varsayılanı değişmedi. macOS ve Linux'ta yazma kanalları ve self-update kapalıdır.
 
 ## Doğrulama
 
-- Kayıt defteri taraması gerçek sistemde çalıştırıldı: 2392 anahtar tarandı, 85 bulgu, geçerli JSON çıktısı.
-- Kısa betik yolu ve Türkçe karakter çıktısı ayrıca test edildi.
+- Uygulamadaki 27 sekme uçtan uca açıldı; konsol hatası veya yakalanmamış istisna yok.
+- Güç planı listesi, İşlem Yöneticisi, kayıt defteri taraması ve güncelleme taraması uygulama içinde gerçek sistem verileriyle doğrulandı.
 - TypeScript ve Vite derlemesi başarılı.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.
