@@ -859,6 +859,13 @@ tbody tr:last-child td { border-bottom: none; }
 .dock-meta::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .dock-meta.ok { color: var(--green); }
 .dock-meta.warn { color: var(--warn); }
+/* Kütüphane filtreleri: durum metinleri olmadan tek satırda daha sade. */
+.dock-bar.dock-compact { padding: 4px 6px; gap: 6px; }
+.dock-compact + .dock-compact { margin-top: 6px; }
+.dock-compact .dock-title { font-size: 10px; padding: 0 6px 0 2px; }
+.dock-compact .dock-btn { padding: 5px 8px; font-size: 11px; border-radius: 8px; gap: 4px; }
+.dock-compact .dock-btn .ui-icon { font-size: 11px; margin-right: 0; }
+.dock-compact .dock-items { gap: 2px; }
 @media (max-width: 760px) {
   .dock-bar { align-items: flex-start; flex-direction: column; }
   .dock-title { border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 5px; }

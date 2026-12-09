@@ -459,7 +459,7 @@ function Avatar({ name, src, color = '#2c2c31' }: { name: string; src?: string; 
 }
 
 /** Paket yöneticisi ve kategori filtreleri için yatay dock seçici. */
-function SourceDock({ value, onChange, statuses, t, title, titleIcon, sources = ALLOWED_SOURCES }: {
+function SourceDock({ value, onChange, statuses, t, title, titleIcon, sources = ALLOWED_SOURCES, compact = false }: {
   value: 'all' | PackageSource;
   onChange: (source: 'all' | PackageSource) => void;
   statuses: PackageManagerStatus[];
@@ -467,6 +467,7 @@ function SourceDock({ value, onChange, statuses, t, title, titleIcon, sources = 
   title: string;
   titleIcon: string;
   sources?: Array<'all' | PackageSource>;
+  compact?: boolean;
 }) {
   const icons: Record<'all' | PackageSource, string> = {
     all: 'SquareCheck', winget: 'AppWindow', choco: 'Package', npm: 'Package', scoop: 'Boxes', brew: 'Boxes',
@@ -479,7 +480,7 @@ function SourceDock({ value, onChange, statuses, t, title, titleIcon, sources = 
     macports: 'MacPorts', pip: 'pip', uv: 'uv', bun: 'Bun', dotnet: '.NET Tool', psgallery: 'PSGallery',
   };
   return (
-    <div className="dock-bar" role="group" aria-label={title}>
+    <div className={`dock-bar${compact ? ' dock-compact' : ''}`} role="group" aria-label={title}>
       <span className="dock-title"><UiIcon icon={titleIcon} />{title}</span>
       <div className="dock-items">
         {sources.map((source) => {
@@ -498,7 +499,7 @@ function SourceDock({ value, onChange, statuses, t, title, titleIcon, sources = 
             >
               <UiIcon icon={icons[source]} />
               <span className="dock-btn-label">{labels[source]}</span>
-              {meta && <span className={`dock-meta ${status?.available ? 'ok' : 'warn'}`}>{meta}</span>}
+              {!compact && meta && <span className={`dock-meta ${status?.available ? 'ok' : 'warn'}`}>{meta}</span>}
             </button>
           );
         })}
@@ -507,14 +508,15 @@ function SourceDock({ value, onChange, statuses, t, title, titleIcon, sources = 
   );
 }
 
-function CategoryDock({ value, onChange, categories, t }: {
+function CategoryDock({ value, onChange, categories, t, compact = false }: {
   value: string;
   onChange: (category: string) => void;
   categories: string[];
   t: (text: string) => string;
+  compact?: boolean;
 }) {
   return (
-    <div className="dock-bar" role="group" aria-label={t('Kategori')}>
+    <div className={`dock-bar${compact ? ' dock-compact' : ''}`} role="group" aria-label={t('Kategori')}>
       <span className="dock-title"><UiIcon icon="LayoutGrid" />{t('Kategori')}</span>
       <div className="dock-items">
         {categories.map((category) => (
@@ -3810,11 +3812,11 @@ export default function App() {
               </div>
               <SourceDock
                 value={recSource} onChange={setRecSource} statuses={managerStatus} t={t}
-                title={t('Paket yöneticisi')} titleIcon="Settings"
+                title={t('Paket yöneticisi')} titleIcon="Settings" compact
               />
               <CategoryDock
                 value={recCategory} onChange={setRecCategory}
-                categories={['Tümü', ...CATEGORIES]} t={(text) => catalogText(t(text), lang)}
+                categories={['Tümü', ...CATEGORIES]} t={(text) => catalogText(t(text), lang)} compact
               />
               <section className="kit-section" aria-labelledby="kit-heading">
                 <div className="kit-head">
