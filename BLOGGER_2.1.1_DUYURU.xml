@@ -1,0 +1,94 @@
+<div xmlns="http://www.w3.org/1999/xhtml" lang="tr" class="pars-duyuru">
+  <h2>Pars Sistem Yöneticisi 2.1.1 yayımlandı</h2>
+  <p><time datetime="2026-12-09">9 Aralık 2026</time></p>
+  <p>
+    <strong>Pars Sistem Yöneticisi 2.1.1</strong> yayımlandı. Windows, macOS ve Linux paketleri tek bir
+    <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.1.1">2.1.1 release</a>
+    altında toplandı; bu release GitHub <strong>Latest</strong> olarak işaretlidir.
+  </p>
+
+  <h3>Bu sürümde</h3>
+  <ul>
+    <li><strong>Seçilen uygulamalar paneli:</strong> Uygulama Kütüphanesi’nde artık sayfanın altında. Seçim yapıldığında alta yapışarak kaydırma sırasında görünür kalır; “Yükle” düğmesine her zaman ulaşılabilir. Panel boşken içeriği kaplamaz.</li>
+    <li><strong>Simgeler:</strong> Seçilen uygulamalar listesinde her uygulamanın simgesi (yüklenemezse baş harf rozeti) gösterilir.</li>
+    <li><strong>Kompakt filtreler:</strong> Paket yöneticisi ve kategori seçicileri sadeleştirildi; durum metinleri kaldırıldı, düğmeler küçültülüp tek satırda kaydırılabilir hale getirildi.</li>
+    <li><strong>Önceki düzeltmeler:</strong> Güç planı listesi, İşlem Yöneticisi verileri ve uzun PowerShell betikleriyle çalışan kayıt defteri taraması önceki sürümlerde düzeltildi; ayrıntılar <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases">sürüm notlarında</a>.</li>
+  </ul>
+
+  <h3>İndirme</h3>
+  <ul>
+    <li>
+      <strong>Windows 10/11 x64:</strong>
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi.Setup.2.1.1.exe">Kurulum .exe</a>
+      ·
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/ParsSistemYoneticisi-Portable.exe">Portable .exe</a>
+    </li>
+    <li>
+      <strong>macOS:</strong>
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi-2.1.1-arm64.dmg">arm64 .dmg</a>
+      ·
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi-2.1.1-arm64.zip">arm64 .zip</a>
+      ·
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi-2.1.1-x64.dmg">x64 .dmg</a>
+      ·
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi-2.1.1-x64.zip">x64 .zip</a>
+    </li>
+    <li>
+      <strong>Linux x64:</strong>
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi-2.1.1-x64.AppImage">AppImage</a>
+      ·
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi-2.1.1-x64.deb">.deb</a>
+    </li>
+    <li>
+      <strong>Doğrulama:</strong>
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/SHA256SUMS-Windows.txt">SHA256SUMS-Windows.txt</a>
+      ·
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/SHA256SUMS-macOS.txt">SHA256SUMS-macOS.txt</a>
+      ·
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/SHA256SUMS-Linux.txt">SHA256SUMS-Linux.txt</a>
+      ·
+      <a href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html">İndirme sayfası</a>
+    </li>
+  </ul>
+
+  <h3>SHA-256 özetleri</h3>
+  <table border="1" cellpadding="6" cellspacing="0">
+    <thead>
+      <tr><th>Platform</th><th>Dosya</th><th>SHA-256</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Windows</td><td>Pars.Sistem.Yoneticisi.Setup.2.1.1.exe</td><td><code>2c5b8798a35fda470c997158d8a8975391e6ba731b89bcaf42fb1a294b05a63e</code></td></tr>
+      <tr><td>Windows</td><td>ParsSistemYoneticisi-Portable.exe</td><td><code>d9155b8d0a702de7a423e686bcf155bb84be8233eb0c00571254f046747ccfac</code></td></tr>
+      <tr><td>macOS arm64</td><td>Pars.Sistem.Yoneticisi-2.1.1-arm64.dmg</td><td><code>4c8a13bf55d89cd9672a13c1dd8e84fa2b042f8b0204ca8757fed0041990a91e</code></td></tr>
+      <tr><td>macOS arm64</td><td>Pars.Sistem.Yoneticisi-2.1.1-arm64.zip</td><td><code>093d8d1e5f518c48cc4b2f8306e48573961e8498cc622ef227e72a210cb7512b</code></td></tr>
+      <tr><td>macOS x64</td><td>Pars.Sistem.Yoneticisi-2.1.1-x64.dmg</td><td><code>f630d5df85472264dc9115d20716f81bbd97451dbbbb9b454f3cc86784f4eb73</code></td></tr>
+      <tr><td>macOS x64</td><td>Pars.Sistem.Yoneticisi-2.1.1-x64.zip</td><td><code>f165792fa52b4e1bd6e252acf8698c5da67ac2a648aea93d3faa44a1bcc15fc0</code></td></tr>
+      <tr><td>Linux x64</td><td>Pars.Sistem.Yoneticisi-2.1.1-x64.AppImage</td><td><code>5f6f0ee35f388219418bd2c727835847a050b1faf53d1515bfae5b92f8992ac8</code></td></tr>
+      <tr><td>Linux x64</td><td>Pars.Sistem.Yoneticisi-2.1.1-x64.deb</td><td><code>ad997e0a533a04660f171d8f95695e24e4c972eabdf12f37de9a65927ca6268f</code></td></tr>
+    </tbody>
+  </table>
+  <p>
+    Paketler imzalanmamıştır. Windows SmartScreen, macOS Gatekeeper ve Linux çalıştırma uyarıları normaldir;
+    kurulumdan önce özetleri doğrulayın. macOS için DMG’yi Sürükle &amp; Bırak ile kurabilir, Gatekeeper uyarısını
+    <strong>Sistem Ayarları → Gizlilik ve Güvenlik → Yine de aç</strong> yolundan onaylayabilirsiniz.
+  </p>
+
+  <h3>Güvenlik ve kapsam</h3>
+  <ul>
+    <li><strong>Windows:</strong> yönetici izni, açık onay, zorunlu yedek ve salt-okunur tarama modeli korunur. <code>UserChoice</code>, COM/CLSID, hizmet, SharedDLLs, Font ve ODBC kayıtları otomatik silinmez.</li>
+    <li><strong>Kötü amaçlı yazılım modülü:</strong> tarama salt-okunurdur; zaman sınırları ve hariç tutulan yollar korunur. Windows’ta yalnızca sizin seçtiğiniz dosyalar açık onayla karantinaya alınabilir, geri yüklenebilir veya kalıcı silinebilir. İşlem sonlandırma ve kayıt yazma yapılmaz; macOS/Linux salt-okunur kalır.</li>
+    <li><strong>macOS:</strong> salt-okunur çekirdek; registry/UAC/servis yazma sekmeleri gizlidir, self-update kapalıdır, <code>defender</code> motoru bulunmaz.</li>
+    <li><strong>Linux:</strong> AppImage ve <code>.deb</code> paketleri; apt/dnf/pacman/flatpak/snap yalnızca arama ve listeleme için salt-okunur kullanılır. Yazma eylemleri ve self-update kapalıdır.</li>
+    <li><strong>Güncelleme:</strong> Windows uygulaması güncellemeleri GitHub Pages üzerindeki <code>downloads/latest.json</code> dosyasından kontrol eder; indirme ve kurulum yalnızca sizin onayınızla başlar, dosya SHA-512 ile doğrulanır. macOS ve Linux’ta self-update kapalıdır; yeni sürüm elle indirilir.</li>
+  </ul>
+
+  <h3>Bağlantılar</h3>
+  <ul>
+    <li><a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi">Kaynak depo</a></li>
+    <li><a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.1.1">2.1.1 sürümü (Latest)</a></li>
+    <li><a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/wiki/Home">Kullanım kılavuzu (wiki)</a></li>
+    <li><a href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/">Tanıtım sitesi</a></li>
+    <li><a href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html">İndirme sayfası</a></li>
+  </ul>
+  <p><em>Pars Sistem Yöneticisi · Sistem Bakım Merkezi · v2.1.1</em></p>
+</div>
