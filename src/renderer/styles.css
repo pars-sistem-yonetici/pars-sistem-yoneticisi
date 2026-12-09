@@ -1086,7 +1086,9 @@ tbody tr:last-child td { border-bottom: none; }
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; font-size: 12px;
 }
-.selected-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selected-list li .selected-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.selected-list li .selected-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selected-list .avatar { width: 20px; height: 20px; flex-basis: 20px; font-size: 10px; border-radius: 5px; }
 .library-install { width: 100%; }
 .library-retry { width: 100%; margin-top: 8px; }
 .software-foot code { flex: 1 1 auto; min-width: 0; }

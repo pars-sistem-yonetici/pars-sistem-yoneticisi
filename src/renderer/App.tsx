@@ -3906,7 +3906,10 @@ export default function App() {
                     <ul className="selected-list">
                       {selectedRecommended.map((item) => (
                         <li key={recKey(item)}>
-                          <span>{catalogText(item.name, lang)}</span>
+                          <span className="selected-item">
+                            <Avatar name={catalogText(item.name, lang)} src={favicon(item)} />
+                            <span className="selected-name">{catalogText(item.name, lang)}</span>
+                          </span>
                           <button className="btn btn-small" onClick={() => toggle(setSelectedRec, recKey(item))}>{t('Kaldır')}</button>
                         </li>
                       ))}
