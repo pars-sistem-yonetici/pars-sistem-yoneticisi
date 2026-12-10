@@ -4,7 +4,7 @@ Bu sürüm uygulamayı **Windows 10/11'e özgüler**: macOS ve Linux portu tamam
 
 ## Öne çıkanlar
 
-- **Windows-only (kırıcı değişiklik):** macOS ve Linux desteği kaldırıldı. Uygulama artık yalnızca Windows 10/11 x64 için derlenir ve yayınlanır. Çok platformlu son sürüm (2.1.1) Release'te geçmiş olarak kalır.
+- **Windows-only (kırıcı değişiklik):** macOS ve Linux desteği kaldırıldı. Uygulama artık yalnızca Windows 10/11 x64 için derlenir ve yayınlanır. Çok platformlu eski sürümler artık yayında değildir.
 - **pip güncellemeleri:** Güncellemeler sekmesinde pip paketleri yeniden listelenir ve artık uygulanabilir (`pip install --upgrade`). Önceden görünüp güncellenemiyorlardı.
 - **Daha küçük ilk yükleme:** React ve ikon bağımlılıkları ayrı paketlere bölündü (ana paket 661 → 611 kB).
 
