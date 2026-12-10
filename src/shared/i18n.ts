@@ -1216,6 +1216,8 @@ export const EN: Record<string, string> = {
   "Henüz bildirim yok.": "No notifications yet.",
   "Son işlem geri alınabilir": "The last action can be undone",
   "Geri Al": "Undo",
+  "İşlem, komut satırı veya kullanıcı ara…": "Search process, command line or user…",
+  "Filtreye uyan işlem yok.": "No processes match the filter.",
 };
 
 /** Kötü amaçlı yazılım taramasında PowerShell tarafından üretilen sabit bulgu başlıkları. */

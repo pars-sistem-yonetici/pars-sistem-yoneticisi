@@ -767,6 +767,28 @@ export default function App() {
   // İşlem Yöneticisi
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
   const [processesLoading, setProcessesLoading] = useState(false);
+  const [processQuery, setProcessQuery] = useState('');
+  const [processSort, setProcessSort] = useState<{ key: 'pid' | 'name' | 'cpu' | 'memory'; dir: 'asc' | 'desc' }>({ key: 'cpu', dir: 'desc' });
+  const visibleProcesses = useMemo(() => {
+    const query = processQuery.toLocaleLowerCase('tr-TR').trim();
+    const filtered = query
+      ? processes.filter((proc) => `${proc.pid} ${proc.name} ${proc.commandLine} ${proc.userName}`.toLocaleLowerCase('tr-TR').includes(query))
+      : processes;
+    const direction = processSort.dir === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      if (processSort.key === 'name') return a.name.localeCompare(b.name, 'tr-TR') * direction;
+      if (processSort.key === 'pid') return (a.pid - b.pid) * direction;
+      if (processSort.key === 'memory') return (a.memory - b.memory) * direction;
+      return (a.cpu - b.cpu) * direction;
+    });
+  }, [processes, processQuery, processSort]);
+  const toggleProcessSort = (key: 'pid' | 'name' | 'cpu' | 'memory') => {
+    setProcessSort((prev) => prev.key === key
+      ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+      : { key, dir: key === 'pid' || key === 'name' ? 'asc' : 'desc' });
+  };
+  const processSortMark = (key: 'pid' | 'name' | 'cpu' | 'memory') =>
+    processSort.key === key ? (processSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
   // Güç Planı
   const [powerPlans, setPowerPlans] = useState<PowerPlan[]>([]);
   const [powerLoading, setPowerLoading] = useState(false);
@@ -1125,6 +1147,13 @@ export default function App() {
       setProcessesLoading(false);
     }
   }, []);
+  const processesRequested = useRef(false);
+  // Sekme ilk açıldığında listeyi bir kez otomatik yükle.
+  useEffect(() => {
+    if (tab !== 'processes' || processesRequested.current) return;
+    processesRequested.current = true;
+    void refreshProcesses();
+  }, [tab, refreshProcesses]);
 
   const refreshPowerPlans = useCallback(async () => {
     setPowerLoading(true);
@@ -4224,6 +4253,8 @@ export default function App() {
                   <p className="muted">{t('Çalışan işlemleri listeler. Yüksek CPU veya bellek kullanan işlemleri görebilirsiniz.')}</p>
                 </div>
                 <div className="toolbar-actions">
+                  <input className="search" placeholder={t('İşlem, komut satırı veya kullanıcı ara…')} value={processQuery} onChange={(event) => setProcessQuery(event.target.value)} />
+                  <span className="badge">{visibleProcesses.length === processes.length ? processes.length : `${visibleProcesses.length}/${processes.length}`}</span>
                   <button className="btn" disabled={processesLoading} onClick={() => void refreshProcesses()}><UiIcon label="Yenile" />{t('Yenile')}</button>
                 </div>
               </div>
@@ -4231,16 +4262,16 @@ export default function App() {
                 <table>
                   <thead>
                     <tr>
-                      <th>{t('PID')}</th>
-                      <th>{t('İşlem')}</th>
-                      <th>{t('CPU')}</th>
-                      <th>{t('Bellek')}</th>
+                      <th><button type="button" className={`th-sort ${processSort.key === 'pid' ? 'active' : ''}`} onClick={() => toggleProcessSort('pid')}>{t('PID')}{processSortMark('pid')}</button></th>
+                      <th><button type="button" className={`th-sort ${processSort.key === 'name' ? 'active' : ''}`} onClick={() => toggleProcessSort('name')}>{t('İşlem')}{processSortMark('name')}</button></th>
+                      <th><button type="button" className={`th-sort ${processSort.key === 'cpu' ? 'active' : ''}`} onClick={() => toggleProcessSort('cpu')}>{t('CPU')}{processSortMark('cpu')}</button></th>
+                      <th><button type="button" className={`th-sort ${processSort.key === 'memory' ? 'active' : ''}`} onClick={() => toggleProcessSort('memory')}>{t('Bellek')}{processSortMark('memory')}</button></th>
                       <th>{t('Komut Satırı')}</th>
                       <th>{t('Kullanıcı')}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {processes.map((proc) => (
+                    {visibleProcesses.map((proc) => (
                       <tr key={proc.pid}>
                         <td className="mono">{proc.pid}</td>
                         <td>{proc.name}</td>
@@ -4250,8 +4281,8 @@ export default function App() {
                         <td className="mono small">{proc.userName}</td>
                       </tr>
                     ))}
-                    {!processes.length && !processesLoading && (
-                      <tr><td colSpan={6} className="empty">{t('İşlem bulunamadı.')}</td></tr>
+                    {!visibleProcesses.length && !processesLoading && (
+                      <tr><td colSpan={6} className="empty">{t(processes.length ? 'Filtreye uyan işlem yok.' : 'İşlem bulunamadı.')}</td></tr>
                     )}
                   </tbody>
                 </table>
