@@ -2,7 +2,7 @@
   "name": "pars-sistem-yoneticisi-ts",
   "version": "3.0.0",
   "private": true,
-  "description": "Windows, macOS ve Linux için sistem bakım ve yazılım yöneticisi (TypeScript / Electron)",
+  "description": "Windows 10/11 için sistem bakım ve yazılım yöneticisi (TypeScript / Electron)",
   "license": "MIT",
   "author": {
     "name": "Pars Sistem Yoneticisi",

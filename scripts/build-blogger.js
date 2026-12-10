@@ -75,7 +75,7 @@ BLOGGER YAYIN TALİMATI
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#171719" />
-  <meta name="description" content="Pars Sistem Yöneticisi — Windows, macOS ve Linux için sistem bakımı, yazılım yönetimi, güvenlik denetimi ve güvenli temizleme paneli." />
+  <meta name="description" content="Pars Sistem Yöneticisi — Windows 10/11 için sistem bakımı, yazılım yönetimi, güvenlik denetimi ve güvenli temizleme paneli." />
   <title>Pars Sistem Yöneticisi — Sistem Bakım Merkezi</title>
   <link rel="icon" href="${iconData}" />
   <style>

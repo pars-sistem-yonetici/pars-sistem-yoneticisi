@@ -1,6 +1,6 @@
 /**
  * Bun JavaScript/TypeScript paket yöneticisi için salt-okunur yardımcılar.
- * Windows, macOS, Linux'te çalışır; `bun pm outdated --json` kullanır.
+ * Windows'ta çalışır; `bun pm outdated --json` kullanır.
  */
 import { execFile } from 'child_process';
 import type { Package } from '../../shared/types';

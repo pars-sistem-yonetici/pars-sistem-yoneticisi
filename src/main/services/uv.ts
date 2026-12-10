@@ -1,6 +1,6 @@
 /**
  * uv (Astral) Python paket yöneticisi için salt-okunur yardımcılar.
- * Windows, macOS, Linux'te çalışır; `uv pip list --outdated --format=json` kullanır.
+ * Windows'ta çalışır; `uv pip list --outdated --format=json` kullanır.
  */
 import { execFile } from 'child_process';
 import type { Package } from '../../shared/types';

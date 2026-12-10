@@ -80,7 +80,7 @@ import type {
 } from '../shared/types';
 
 const api: AppApi = window.api;
-/** Platform yetenekleri preload üzerinden gelir; POSIX'te yazma sekmeleri gizlidir. */
+/** Platform yetenekleri preload üzerinden gelir. */
 const CAPABILITIES = api.capabilities();
 const ALLOWED_SOURCES: Array<'all' | PackageSource> = ['all', ...CAPABILITIES.packageSources];
 /** Güncellemeler sekmesi yalnızca uygulama içinden güncellenebilen kaynakları gösterir. */
@@ -125,7 +125,7 @@ const ALL_MALWARE_ENGINES: Array<{ id: MalwareEngine; label: string }> = [
   { id: 'hosts', label: 'HOSTS ve DNS' },
   { id: 'browser', label: 'Tarayıcı eklentileri' },
 ];
-/** Defender yalnızca Windows'ta vardır; POSIX'te motor listesinden çıkarılır. */
+/** Defender yalnızca Windows'ta vardır; motor listesi buna göre filtrelenir. */
 const MALWARE_ENGINES = ALL_MALWARE_ENGINES.filter((engine) => CAPABILITIES.malwareEngines.includes(engine.id));
 
 const MALWARE_SEVERITY_FILTERS: Array<{ id: 'all' | MalwareSeverity; label: string }> = [
@@ -1283,7 +1283,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // POSIX deneysel kapsamda kayıt/güvenlik duvarı/zamanlama kanalları kapalıdır.
     void api.registryBackupPath().then(setBackupPath).catch(() => undefined);
     void api.firewallBackupPath().then(setFirewallBackupPath).catch(() => undefined);
     void api.scheduleList().then(setSchedules).catch(() => undefined);
@@ -3401,9 +3400,7 @@ export default function App() {
               <div className="toolbar">
                 <div>
                   <h2><UiIcon label="Kötü amaçlı yazılım taraması" />{t('Kötü amaçlı yazılım taraması')}</h2>
-                  <p className="muted">{CAPABILITIES.kind === 'windows'
-                    ? t('Çoklu motorlu yerel denetim: imzalar, sezgisel analiz, betik analizi, sistem bütünlüğü, kalıcılık, Defender, HOSTS/DNS ve tarayıcı eklentileri.')
-                    : t('Deneysel salt okunur POSIX denetimi: imzalar, sezgisel analiz, betik analizi, sistem bütünlüğü, kalıcılık, HOSTS/DNS ve tarayıcı eklentileri.')}</p>
+                  <p className="muted">{t('Çoklu motorlu yerel denetim: imzalar, sezgisel analiz, betik analizi, sistem bütünlüğü, kalıcılık, Defender, HOSTS/DNS ve tarayıcı eklentileri.')}</p>
                 </div>
                 <div className="toolbar-actions">
                   <button className="btn btn-primary" disabled={!malwareEngines.length || !!busy} onClick={startMalwareScan}><UiIcon label="Taramayı başlat" />{t('Taramayı başlat')}</button>
@@ -4084,7 +4081,7 @@ export default function App() {
               <div className="toolbar">
                 <div>
                   <h2><UiIcon label="Uygulama ara ve indir" />{t('Uygulama ara ve indir')}</h2>
-                  <p className="muted">{t('Tüm paket kaynaklarında (winget, Chocolatey, npm, Scoop, Homebrew, MacPorts, pip, uv, Bun, .NET Tool, PSGallery) arama yapın; indirin veya doğrudan kurun.')}</p>
+                  <p className="muted">{t('Tüm paket kaynaklarında (winget, Chocolatey, npm, Scoop, pip, uv, Bun, .NET Tool, PSGallery) arama yapın; indirin veya doğrudan kurun.')}</p>
                 </div>
               </div>
               <form className="search-bar" onSubmit={(event) => {
@@ -4705,7 +4702,7 @@ export default function App() {
             </div>
             </>
               <div className="card settings-card">
-                <h2><UiIcon label={CAPABILITIES.kind === 'windows' ? 'winget durumu' : CAPABILITIES.kind === 'linux' ? 'Paket yöneticisi durumu' : 'Homebrew durumu'} />{CAPABILITIES.kind === 'windows' ? t('winget durumu') : CAPABILITIES.kind === 'linux' ? t('Paket yöneticisi durumu') : t('Homebrew durumu')}</h2>
+                <h2><UiIcon label="winget durumu" />{t('winget durumu')}</h2>
                 <dl className="summary">
                   <div><dt>{t('Durum')}</dt><dd>{settings.wingetAvailable ? t('Kullanılabilir') : t('Bulunamadı')}</dd></div>
                   <div><dt>{t('Sürüm')}</dt><dd className="mono">{settings.wingetVersion || '—'}</dd></div>

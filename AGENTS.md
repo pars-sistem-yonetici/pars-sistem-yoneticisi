@@ -1,6 +1,6 @@
 # YazilimYoneticisiTS — proje kuralları
 
-Aktif kaynak proje. Node 20+, TypeScript 5.7, Electron 34, React 19, Vite 6, electron-builder 25. Yalnızca Windows 10/11 için derlenir; macOS/Linux portu kaldırılmıştır.
+Aktif kaynak proje. Node 20+, TypeScript 5.7, Electron 34, React 19, Vite 6, electron-builder 25. Yalnızca Windows 10/11 için derlenir.
 
 ## Yapı
 

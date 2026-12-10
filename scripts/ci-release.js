@@ -81,46 +81,15 @@ function versionText(text) {
   // gibi noktali dosya adinda geciyor. Sonraki karakter ".exe" oldugunda
   // da eslesmeye izin vererek hicbir eski surumun yayinda kalmamasini sagla.
   const versionLookahead = String.raw`(?=\.exe\b|(?![.\d]))`;
-  // Kaynak derleme sürümleri tarihsel bilgidir; genel değiştirme onları bozmasın.
-  const protectedParts = [];
-  let result = text.replace(
-    /Windows paketlerinin iç sürümü \d+\.\d+\.\d+, macOS paketleri \d+\.\d+\.\d+, Linux paketleri \d+\.\d+\.\d+ kaynak derlemelerindendir; \d+\.\d+\.\d+ birleşik dağıtım etiketidir\./g,
-    (full) => {
-      protectedParts.push(full);
-      return `\u0000KORUNAN${protectedParts.length - 1}\u0000`;
-    },
-  );
-  // Workflow yalnızca platform bazlı özet dosyaları üretiyor.
-  result = result.replace(/SHA256SUMS-\d+\.\d+\.\d+\.txt/g, 'SHA256SUMS-macOS.txt');
-  result = result
+  return text
     .replace(new RegExp(String.raw`(Setup[ .])\d+\.\d+\.\d+(\.exe)`, 'g'), (_full, prefix, ext) => `${prefix}${version}${ext}`)
     .replace(new RegExp(String.raw`(%[0-9A-Fa-f]{2})\d+\.\d+\.\d+` + versionLookahead, 'g'), (_full, encoded) => `${encoded}${version}`)
     .replace(new RegExp(String.raw`(?<![\d.%])\d+\.\d+\.\d+` + versionLookahead, 'g'), version);
-  return result.replace(/\u0000KORUNAN(\d+)\u0000/g, (_full, index) => protectedParts[Number(index)]);
-}
-
-/** release/ klasöründeki SHA256SUMS dosyalarını dosya adına göre okur. */
-function checksumMap(file) {
-  const result = {};
-  const full = path.join(root, 'release', file);
-  if (!fs.existsSync(full)) return result;
-  for (const line of fs.readFileSync(full, 'utf8').split(/\r?\n/)) {
-    const match = line.trim().match(/^([0-9a-f]{64})\s+\*?(.+)$/i);
-    if (match) result[path.basename(match[2].trim())] = match[1].toLowerCase();
-  }
-  return result;
-}
-
-function sumFor(map, pattern) {
-  const name = Object.keys(map).find((item) => pattern.test(item));
-  return name ? map[name] : '';
 }
 
 // Site sablonlarindaki yer tutucularini doldurur. Bir ozet dosyasi henuz
 // release'de yoksa ilgili yer tutucu korunur; bos hex yazilmaz.
 function templateText(text) {
-  const macSums = checksumMap('SHA256SUMS-macOS.txt');
-  const linuxSums = checksumMap('SHA256SUMS-Linux.txt');
   const values = {
     '{{SETUP_URL}}': setupUrl,
     '{{PORTABLE_URL}}': portableUrl,
@@ -131,12 +100,6 @@ function templateText(text) {
     '{{SETUP_SIZE}}': String(setupSize),
     '{{PORTABLE_SIZE}}': String(portableSize),
     '{{RELEASE_URL}}': `https://github.com/${owner}/${repo}/releases/tag/${version}`,
-    '{{MACOS_ARM64_DMG_SHA}}': sumFor(macSums, /arm64.*\.dmg$/i),
-    '{{MACOS_ARM64_ZIP_SHA}}': sumFor(macSums, /arm64.*\.zip$/i),
-    '{{MACOS_X64_DMG_SHA}}': sumFor(macSums, /x64.*\.dmg$/i),
-    '{{MACOS_X64_ZIP_SHA}}': sumFor(macSums, /x64.*\.zip$/i),
-    '{{LINUX_APPIMAGE_SHA}}': sumFor(linuxSums, /x64.*\.AppImage$/i),
-    '{{LINUX_DEB_SHA}}': sumFor(linuxSums, /x64\.deb$/i),
   };
   let out = text;
   for (const [key, value] of Object.entries(values)) {
@@ -155,17 +118,9 @@ function templateText(text) {
 let hashPairsCache = null;
 function hashPairs() {
   if (hashPairsCache) return hashPairsCache;
-  const macSums = checksumMap('SHA256SUMS-macOS.txt');
-  const linuxSums = checksumMap('SHA256SUMS-Linux.txt');
   const wanted = [
     ['data-setup-checksum', setupSha256],
     ['data-portable-checksum', portableSha256],
-    ['data-macos-arm64-dmg-checksum', sumFor(macSums, /arm64.*\.dmg$/i)],
-    ['data-macos-arm64-zip-checksum', sumFor(macSums, /arm64.*\.zip$/i)],
-    ['data-macos-x64-dmg-checksum', sumFor(macSums, /x64.*\.dmg$/i)],
-    ['data-macos-x64-zip-checksum', sumFor(macSums, /x64.*\.zip$/i)],
-    ['data-linux-appimage-checksum', sumFor(linuxSums, /x64.*\.AppImage$/i)],
-    ['data-linux-deb-checksum', sumFor(linuxSums, /x64\.deb$/i)],
   ];
   const pairs = [];
   for (const source of [path.join(webDir, 'download.html'), path.join(docsDir, 'download.html')]) {

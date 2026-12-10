@@ -6,7 +6,7 @@ export const DEFAULT_UPDATE_SOURCE = 'https://pars-sistem-yonetici.github.io/par
 
 /**
  * Güncellemeler sekmesinde listelenen ve uygulama içinden güncellenebilen kaynaklar.
- * Diğer paket yöneticileri (pip, uv, dotnet, apt, macports…) yalnızca arama/listeleme
+ * Diğer paket yöneticileri (uv, bun, dotnet, psgallery) yalnızca arama/listeleme
  * içindir; güncelleme kuyruğu bu kaynakları kabul etmez.
  */
 export const UPDATABLE_SOURCES: readonly PackageSource[] = ['winget', 'choco', 'npm', 'scoop', 'pip'];

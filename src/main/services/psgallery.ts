@@ -1,6 +1,6 @@
 /**
  * PowerShell Gallery (PSGallery) için salt-okunur yardımcılar.
- * Windows'ta PowerShell 5.1+, macOS/Linux'te PowerShell Core (pwsh) ile çalışır.
+ * Windows'ta PowerShell 5.1+ ile çalışır.
  * `Get-InstalledModule`, `Find-Module` komutları kullanılır.
  */
 import { execFile } from 'child_process';

@@ -1,6 +1,6 @@
 /**
  * .NET Tool (dotnet tool) paket yöneticisi için salt-okunur yardımcılar.
- * Windows, macOS, Linux'te çalışır; `dotnet tool list --global` kullanır.
+ * Windows'ta çalışır; `dotnet tool list --global` kullanır.
  * Güncelleme kontrolü için NuGet API'si veya `dotnet tool update --global --dry-run` kullanılabilir.
  */
 import { execFile } from 'child_process';

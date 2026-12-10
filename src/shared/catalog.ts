@@ -352,7 +352,6 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'CMake', ident: 'cmake', category: 'Paket Yöneticileri', description: 'Çapraz platform derleme sistemi', source: 'scoop', icon: brandIcon('cmake'), homepage: 'https://cmake.org' },
   { name: 'GCC (MinGW)', ident: 'gcc', category: 'Paket Yöneticileri', description: 'C/C++ derleyici', source: 'scoop', icon: brandIcon('gnu'), homepage: 'https://gcc.gnu.org' },
 
-  // MacPorts (macOS)
 
   // pip (cross-platform)
   { name: 'pip', ident: 'pip', category: 'Paket Yöneticileri', description: 'Python paket yöneticisi', source: 'pip', icon: brandIcon('python'), homepage: 'https://pip.pypa.io' },
@@ -376,7 +375,7 @@ export const CATALOG: RecommendedSoftware[] = [
   { name: 'dotnet-aspnet-codegenerator', ident: 'dotnet-aspnet-codegenerator', category: 'Paket Yöneticileri', description: 'ASP.NET Core kod oluşturucu', source: 'dotnet', homepage: 'https://learn.microsoft.com/aspnet/core/fundamentals/tools/dotnet-aspnet-codegenerator' },
   { name: 'dotnet-format', ident: 'dotnet-format', category: 'Paket Yöneticileri', description: 'Kod biçimlendirme aracı', source: 'dotnet', homepage: 'https://github.com/dotnet/format' },
 
-  // PowerShell Gallery (Windows/macOS/Linux)
+  // PowerShell Gallery
   { name: 'PowerShell Gallery', ident: 'PSGallery', category: 'Paket Yöneticileri', description: 'PowerShell modül deposu', source: 'psgallery', homepage: 'https://www.powershellgallery.com' },
   { name: 'PSReadLine', ident: 'PSReadLine', category: 'Paket Yöneticileri', description: 'PowerShell satır düzenleyici', source: 'psgallery', homepage: 'https://github.com/PowerShell/PSReadLine' },
   { name: 'Pester', ident: 'Pester', category: 'Paket Yöneticileri', description: 'PowerShell test çerçevesi', source: 'psgallery', homepage: 'https://pester.dev' },

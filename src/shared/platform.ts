@@ -4,10 +4,7 @@ import type { PackageSource, PlatformCapabilities, PlatformKind } from './types'
 /** Uygulama yalnızca Windows için derlenir; platform algılama kaldırıldı. */
 export const PLATFORM: PlatformKind = 'windows';
 
-/**
- * Ana süreç ve renderer'da kullanılabilen paket kaynakları.
- * Linux/macOS kaynakları (apt, dnf, pacman, flatpak, snap, brew, macports) kaldırıldı.
- */
+/** Ana süreç ve renderer'da kullanılabilen Windows paket kaynakları. */
 const WINDOWS_SOURCES: readonly PackageSource[] = [
   'winget', 'choco', 'npm', 'scoop', 'pip', 'uv', 'bun', 'dotnet', 'psgallery',
 ];
