@@ -310,6 +310,8 @@ function requireUpgradeItem(pkg: Package): Package {
 function upgradeOne(pkg: Package, silent: boolean, onLine?: LogFn): Promise<number> {
   if (pkg.source === 'winget') return winget.upgrade(pkg, silent, onLine);
   if (pkg.source === 'pip') return pip.upgrade(pkg, onLine);
+  if (pkg.source === 'dotnet') return dotnet.upgrade(pkg, onLine);
+  if (pkg.source === 'psgallery') return psgallery.upgrade(pkg, onLine);
   const ident = requireIdent(pkg.source as PackageSource, pkg.ident);
   let command: string;
   let args: string[];

@@ -16,7 +16,7 @@ async function invoke(args: string[], onLine?: LogFn, timeout = TIMEOUT): Promis
     try {
       const result = await runCommand(command, args, onLine, timeout);
       if (result.code === 0) return { code: result.code, stdout: result.text, stderr: result.stderr };
-      lastError = new Error(result.stderr || result.text || `exit ${result.code}`);
+      if (result.code !== -1) lastError = new Error(result.stderr || result.text || `exit ${result.code}`);
     } catch (error) {
       lastError = error as Error;
     }
@@ -66,14 +66,15 @@ export async function status(): Promise<{ available: boolean; version: string }>
 export function parseList(text: string): Package[] {
   const rows: Package[] = [];
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  // Format: Package Id  Version  Commands  Manifest
-  for (const line of lines) {
-    if (/^Package Id/i.test(line) || /^---/.test(line)) continue;
+  // Başlık yerelleştirilir ("Paket Kimliği / Sürüm / Komutlar"); ayırıcı satırdan
+  // sonrasını okuyup sürüm alanında rakam arayarak sahte satırları ele.
+  const separator = lines.findIndex((line) => /^-{3,}/.test(line));
+  for (const line of lines.slice(separator + 1)) {
     const parts = line.split(/\s+/);
     if (parts.length < 2) continue;
     const ident = parts[0];
     const version = versionToken(parts[1]);
-    if (!validIdent(ident) || !version) continue;
+    if (!validIdent(ident) || !version || !/\d/.test(version)) continue;
     rows.push({ name: ident, ident, version, available: '', source: 'dotnet' });
   }
   return rows;
@@ -132,4 +133,11 @@ export function requireIdent(ident: string): string {
     throw new Error('.NET Tool: geçersiz paket kimliği.');
   }
   return value;
+}
+
+/** `dotnet tool update --global <paket>`; kurulu global aracı son sürüme yükseltir. */
+export async function upgrade(pkg: Package, onLine?: LogFn): Promise<number> {
+  const ident = requireIdent(pkg.ident);
+  const result = await invoke(['tool', 'update', '--global', ident], onLine, 10 * 60 * 1000);
+  return result.code;
 }

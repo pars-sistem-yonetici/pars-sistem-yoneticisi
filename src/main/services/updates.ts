@@ -2,8 +2,10 @@ import { UPDATABLE_SOURCES } from '../../shared/constants';
 import { getCapabilities } from '../../shared/platform';
 import type { Package, PackageSource } from '../../shared/types';
 import { LogFn, runCommand } from '../util';
+import * as dotnet from './dotnet';
 import * as ignoredUpdates from './ignored-updates';
 import * as pip from './pip';
+import * as psgallery from './psgallery';
 import * as winget from './winget';
 
 /** Platformda mevcut olan ve güncellenebilen kaynaklar (ör. Windows: winget, choco, npm, scoop). */
@@ -99,6 +101,10 @@ async function listUpdatesRaw(source: PackageSource, onLine?: LogFn): Promise<Pa
     }
     case 'pip':
       return pip.listUpdates(onLine);
+    case 'dotnet':
+      return dotnet.listUpdates(onLine);
+    case 'psgallery':
+      return psgallery.listUpdates(onLine);
     default:
       // Güncellenemeyen kaynaklar (uv, bun, dotnet, psgallery…) taranmaz.
       return [];

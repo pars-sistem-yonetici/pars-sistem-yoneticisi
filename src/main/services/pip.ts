@@ -18,7 +18,7 @@ async function invoke(args: string[], onLine?: LogFn, timeout = TIMEOUT): Promis
     try {
       const result = await runCommand(command, cmdArgs, onLine, timeout);
       if (result.code === 0) return { code: result.code, stdout: result.text, stderr: result.stderr };
-      lastError = new Error(result.stderr || result.text || `exit ${result.code}`);
+      if (result.code !== -1) lastError = new Error(result.stderr || result.text || `exit ${result.code}`);
     } catch (error) {
       lastError = error as Error;
     }

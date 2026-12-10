@@ -9,7 +9,7 @@ export const DEFAULT_UPDATE_SOURCE = 'https://pars-sistem-yonetici.github.io/par
  * Diğer paket yöneticileri (uv, bun, dotnet, psgallery) yalnızca arama/listeleme
  * içindir; güncelleme kuyruğu bu kaynakları kabul etmez.
  */
-export const UPDATABLE_SOURCES: readonly PackageSource[] = ['winget', 'choco', 'npm', 'scoop', 'pip'];
+export const UPDATABLE_SOURCES: readonly PackageSource[] = ['winget', 'choco', 'npm', 'scoop', 'pip', 'dotnet', 'psgallery'];
 
 /** Ayarlar ve alt menüde kullanılan resmi bağlantılar. */
 export const APP_LINKS = {

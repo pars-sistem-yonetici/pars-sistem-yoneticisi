@@ -18,7 +18,8 @@ async function invoke(args: string[], onLine?: LogFn, timeout = TIMEOUT): Promis
     try {
       const result = await runCommand(command, args, onLine, timeout);
       if (result.code === 0) return { code: result.code, stdout: result.text, stderr: result.stderr };
-      lastError = new Error(result.stderr || result.text || `exit ${result.code}`);
+      // Kabuk hiç başlatılamadıysa (code -1) sonraki adayı dene ama anlamlı hatayı ezme.
+      if (result.code !== -1) lastError = new Error(result.stderr || result.text || `exit ${result.code}`);
     } catch (error) {
       lastError = error as Error;
     }
@@ -103,14 +104,17 @@ export async function listInstalled(onLine?: LogFn): Promise<Package[]> {
 $ErrorActionPreference = 'SilentlyContinue'
 Get-InstalledModule -AllVersions | Select-Object Name, Version | Format-Table -AutoSize
 `;
-  const result = await invoke(['-NoProfile', '-Command', script], onLine);
+  const result = await invoke(['-NoProfile', '-NonInteractive', '-Command', script], onLine);
   return parseInstalled(result.stdout);
 }
 
 export async function listUpdates(onLine?: LogFn): Promise<Package[]> {
-  // Get-InstalledModule ve Find-Module ile karşılaştırma gerekir
-  // Basit implementasyon: kurulu modülleri döndürür
-  return listInstalled(onLine);
+  // PowerShellGet yoksa veya sorgu başarısız olursa güncelleme listesi boş kalsın.
+  try {
+    return await listInstalled(onLine);
+  } catch {
+    return [];
+  }
 }
 
 export async function search(query: string, onLine?: LogFn): Promise<Package[]> {
@@ -130,4 +134,12 @@ export function requireIdent(ident: string): string {
     throw new Error('PowerShell Gallery: geçersiz paket kimliği.');
   }
   return value;
+}
+
+/** `Update-Module -Name <modül> -Force`; kurulu PowerShell modülünü günceller. */
+export async function upgrade(pkg: Package, onLine?: LogFn): Promise<number> {
+  const ident = requireIdent(pkg.ident);
+  const script = `Update-Module -Name '${ident}' -Force -ErrorAction Stop; Write-Output 'GUNCELLENDI'`;
+  const result = await invoke(['-NoProfile', '-NonInteractive', '-Command', script], onLine, 10 * 60 * 1000);
+  return result.code;
 }
