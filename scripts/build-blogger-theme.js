@@ -481,7 +481,7 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
             </div>
 
             <div class="section-head" id="platformlar" style="margin-top:42px">
-              <h2 class="section-title">Üç platform, tek sürüm</h2>
+              <h2 class="section-title">Tek platform: Windows</h2>
               <p class="section-sub">{{VERSION}} sürümü Windows 10/11 x64 içindir. Tek platform sayesinde güvenlik modeli tüm işlemlerde aynıdır.</p>
             </div>
             <div class="grid">
@@ -530,7 +530,7 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
 
           <div class="block reveal" id="indir">
             <p class="kicker">İndir</p>
-            <h2 class="section-title">Üç platform, tek release</h2>
+            <h2 class="section-title">Windows kurulum ve portable</h2>
             <p class="section-sub">Windows kurulum ve portable dosyaları {{VERSION}} release’indedir. Her dosyanın SHA-256 özeti aşağıdadır.</p>
             <div class="dlgrid">
               <div class="dlcard main reveal" style="--d:.06s">
