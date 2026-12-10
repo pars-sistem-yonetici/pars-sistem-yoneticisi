@@ -1,0 +1,108 @@
+'use strict';
+
+/**
+ * Uygulamanın saf mantığını (ayrıştırıcılar, doğrulayıcılar, katalog tutarlılığı)
+ * Node'un yerleşik test çalıştırıcısıyla sınar. Electron bağımlılığı taklit edilir;
+ * derleme çıktısı dist-electron kullanılır (`npm run build` önce çalışır).
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const Module = require('node:module');
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'pars-test-'));
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === 'electron') {
+    return {
+      app: { getPath: () => userData, getVersion: () => '0.0.0-test', getName: () => 'Pars', isPackaged: false },
+      ipcMain: { handle() {}, removeHandler() {} },
+      BrowserWindow: class {},
+      shell: {},
+      dialog: {},
+    };
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+const root = path.resolve(__dirname, '..');
+const load = (relative) => require(path.join(root, 'dist-electron', relative));
+
+const catalog = load('shared/catalog.js');
+const platform = load('shared/platform.js');
+const power = load('main/services/power.js');
+const updates = load('main/services/updates.js');
+const winget = load('main/services/winget.js');
+const ipcGuard = load('main/ipc-guard.js');
+
+test('katalog seçim anahtarları benzersiz', () => {
+  const keys = catalog.CATALOG.map(catalog.recKey);
+  assert.equal(new Set(keys).size, keys.length);
+});
+
+test('her kit katalogda tamamen çözülür', () => {
+  assert.ok(catalog.KITS.length > 0);
+  for (const kit of catalog.KITS) {
+    assert.equal(catalog.kitItems(kit).length, kit.keys.length, `${kit.id} eksik anahtar içeriyor`);
+  }
+});
+
+test('platform yalnızca Windows yetenekleri sunar', () => {
+  const capabilities = platform.getCapabilities();
+  assert.equal(capabilities.kind, 'windows');
+  assert.ok(!capabilities.tabs.includes('posixaudit'));
+  assert.ok(!capabilities.packageSources.includes('apt'));
+  assert.ok(!capabilities.packageSources.includes('brew'));
+});
+
+test('güç planları yerelleştirilmiş powercfg çıktısından doğru ayrıştırılır', () => {
+  const output = [
+    'Existing Power Schemes (* Active)',
+    '-----------------------------------',
+    'Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Dengeli) *',
+    'Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Yüksek performans)',
+    'geçersiz satır',
+  ].join('\r\n');
+  const plans = power.parsePowerPlans(output);
+  assert.equal(plans.length, 2);
+  assert.deepEqual(plans[0], { guid: '381b4222-f694-41f0-9685-ff5bb260df2e', name: 'Dengeli', active: true });
+  assert.equal(plans[1].active, false);
+});
+
+test('Chocolatey güncelleme satırları ayrıştırılır, sabitlenen atlanır', () => {
+  const rows = updates.parseChocoUpdates('7zip|19.00|24.09|false\r\npinli|1.0|2.0|true\r\nbozuk satır');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].ident, '7zip');
+  assert.equal(rows[0].available, '24.09');
+});
+
+test('npm güncelleme JSON çıktısı ayrıştırılır', () => {
+  const rows = updates.parseNpmUpdates('uyarı\n{"typescript":{"current":"5.6.0","latest":"5.7.0"},"guncel":{"current":"1.0.0","latest":"1.0.0"}}');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].ident, 'typescript');
+});
+
+test('Scoop durum tablosu ayrıştırılır', () => {
+  const rows = updates.parseScoopUpdates('Name  Version  Latest\n----  -------  ------\ngit   2.40.0   2.41.0\n');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].ident, 'git');
+});
+
+test('winget bilinmeyen sürümü güncelleme saymaz', () => {
+  const pkg = (available) => ({ name: 'x', ident: 'x.y', version: '1.0', available, source: 'winget' });
+  assert.equal(winget.hasUpdate(pkg('Unknown')), false);
+  assert.equal(winget.hasUpdate(pkg('n/a')), false);
+  assert.equal(winget.hasUpdate(pkg('2.0')), true);
+});
+
+test('IPC doğrulayıcıları tip ve sınırları uygular', () => {
+  assert.equal(ipcGuard.str({ max: 5 })('abcde', 'alan'), 'abcde');
+  assert.throws(() => ipcGuard.str({ max: 5 })('abcdef', 'alan'));
+  assert.equal(ipcGuard.bool(true, 'alan'), true);
+  assert.throws(() => ipcGuard.bool('true', 'alan'));
+  assert.equal(ipcGuard.oneOf(['a', 'b'])('a', 'alan'), 'a');
+  assert.throws(() => ipcGuard.oneOf(['a', 'b'])('c', 'alan'));
+});
