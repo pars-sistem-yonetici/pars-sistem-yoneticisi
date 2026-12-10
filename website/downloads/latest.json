@@ -1,6 +1,6 @@
 {
   "version": "3.0.0",
-  "notes": "Bu sürüm uygulamayı Windows 10/11'e özgüler: macOS ve Linux portu tamamen kaldırıldı.",
+  "notes": "Windows 10/11 x64 için yeni sürüm: kütüphane arayüzü iyileştirmeleri ve pip güncellemeleri.",
   "fileName": "Pars Sistem Yoneticisi Setup 3.0.0.exe",
   "sha512": "56890bc5ce0339617553156ce2c8123c14c15481ff5f843315827296e684584e5a574972c1e4a149fa677d9f6c563593cc69729d0087859c9cf1d98f99391be2",
   "sha256": "d5b8c3fb8f28913b0386c9a4a8524e769baa87da708004f5d16ad087d8c93aec",

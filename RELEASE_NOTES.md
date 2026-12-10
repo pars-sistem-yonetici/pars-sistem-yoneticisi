@@ -1,18 +1,12 @@
 # Pars Sistem Yöneticisi 3.0.0
 
-Bu sürüm uygulamayı **Windows 10/11'e özgüler**: macOS ve Linux portu tamamen kaldırıldı.
+Windows 10/11 x64 için yeni sürüm: kütüphane arayüzü iyileştirmeleri ve pip güncellemeleri.
 
 ## Öne çıkanlar
 
-- **Windows-only (kırıcı değişiklik):** macOS ve Linux desteği kaldırıldı. Uygulama artık yalnızca Windows 10/11 x64 için derlenir ve yayınlanır. Çok platformlu eski sürümler artık yayında değildir.
-- **pip güncellemeleri:** Güncellemeler sekmesinde pip paketleri yeniden listelenir ve artık uygulanabilir (`pip install --upgrade`). Önceden görünüp güncellenemiyorlardı.
+- **Windows-only (kırıcı değişiklik):** Uygulama artık yalnızca Windows 10/11 x64 için derlenir ve yayınlanır.
+- **pip güncellemeleri:** Güncellemeler sekmesinde pip paketleri yeniden listelenir ve artık uygulanabilir (`pip install --upgrade`).
 - **Daha küçük ilk yükleme:** React ve ikon bağımlılıkları ayrı paketlere bölündü (ana paket 661 → 611 kB).
-
-## Kaldırılanlar
-
-- POSIX Denetimi paneli ile macOS/Linux sistem ve kötü amaçlı yazılım servisleri
-- Homebrew, MacPorts ve Linux paket yöneticisi kaynakları
-- macOS/Linux derleme hedefleri, release workflow'ları ve platforma özel betikler
 
 ## Güvenlik modeli
 
