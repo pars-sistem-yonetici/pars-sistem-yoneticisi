@@ -1,20 +1,26 @@
-# Pars Sistem Yöneticisi 2.1.1
+# Pars Sistem Yöneticisi 3.0.0
 
-Bu sürüm, Uygulama Kütüphanesi'nin seçim ve filtre alanlarını iyileştirir.
+Bu sürüm uygulamayı **Windows 10/11'e özgüler**: macOS ve Linux portu tamamen kaldırıldı.
 
-## Arayüz
+## Öne çıkanlar
 
-- **Seçilen uygulamalar paneli:** Artık kütüphanenin altında. Seçim yapıldığında alta yapışarak kaydırma sırasında görünür kalır; "Yükle" düğmesine her zaman ulaşılabilir. Boşken içeriği kaplamaz.
-- **Simgeler:** Seçilen uygulamalar listesinde her uygulamanın simgesi (yüklenemezse baş harf rozeti) gösterilir.
-- **Kompakt filtreler:** Paket yöneticisi ve kategori alanları sadeleştirildi; durum metinleri kaldırıldı, düğmeler küçültülüp tek satırda kaydırılabilir hale getirildi.
+- **Windows-only (kırıcı değişiklik):** macOS ve Linux desteği kaldırıldı. Uygulama artık yalnızca Windows 10/11 x64 için derlenir ve yayınlanır. Çok platformlu son sürüm (2.1.1) Release'te geçmiş olarak kalır.
+- **pip güncellemeleri:** Güncellemeler sekmesinde pip paketleri yeniden listelenir ve artık uygulanabilir (`pip install --upgrade`). Önceden görünüp güncellenemiyorlardı.
+- **Daha küçük ilk yükleme:** React ve ikon bağımlılıkları ayrı paketlere bölündü (ana paket 661 → 611 kB).
+
+## Kaldırılanlar
+
+- POSIX Denetimi paneli ile macOS/Linux sistem ve kötü amaçlı yazılım servisleri
+- Homebrew, MacPorts ve Linux paket yöneticisi kaynakları
+- macOS/Linux derleme hedefleri, release workflow'ları ve platforma özel betikler
 
 ## Güvenlik modeli
 
-Yönetici onayı, açık kullanıcı onayı, zorunlu geri yükleme noktası ve salt-okunur tarama varsayılanı değişmedi. macOS ve Linux'ta yazma kanalları ve self-update kapalıdır.
+Yönetici onayı, açık kullanıcı onayı, zorunlu geri yükleme noktası, yedeksiz işlem yapılmaması ve IPC şema doğrulaması değişmedi.
 
 ## Doğrulama
 
-- Uygulamadaki 27 sekme uçtan uca açıldı; konsol hatası veya yakalanmamış istisna yok.
-- Güç planı listesi, İşlem Yöneticisi, kayıt defteri taraması ve güncelleme taraması uygulama içinde gerçek sistem verileriyle doğrulandı.
 - TypeScript ve Vite derlemesi başarılı.
+- Uygulama içinde 27 sekme açıldı; konsol hatası veya yakalanmamış istisna yok.
+- Güç planı, işlem listesi, kayıt defteri taraması, güncelleme taraması ve pip güncelleme listesi gerçek sistem verileriyle doğrulandı.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.
