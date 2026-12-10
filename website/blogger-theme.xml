@@ -6,7 +6,7 @@
   <title><data:blog.pageTitle/></title>
   <b:skin><![CDATA[
 /* =========================================================
-   Pars Sistem Yoneticisi -tam- Blogger temasi 2.1.1
+   Pars Sistem Yoneticisi -tam- Blogger temasi 3.0.0
    Grafit / amber. Tum icerik temanin icindedir.
    ========================================================= */
 :root {
@@ -356,9 +356,9 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
           <div>
             <span class="eyebrow">Sistem bakım merkezi</span>
             <h1><a expr:href="data:blog.homepageUrl"><data:blog.title/></a></h1>
-            <p>Windows 10/11 için sistem bakımı ve yazılım yönetimi tek panelde. Güncel sürüm:<b> 2.1.1</b></p>
+            <p>Windows 10/11 için sistem bakımı ve yazılım yönetimi tek panelde. Güncel sürüm:<b> 3.0.0</b></p>
             <div class="pillrow">
-              <span class="pill">Sürüm <b>v2.1.1</b></span>
+              <span class="pill">Sürüm <b>v3.0.0</b></span>
               <span class="pill">Windows 10/11 x64</span>
               <span class="pill">İmzasız · SHA doğrulamalı</span>
             </div>
@@ -369,7 +369,7 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
           </div>
           <div class="release-card">
             <span class="tag">Güncel sürüm</span>
-            <div class="ver">2.1.1</div>
+            <div class="ver">3.0.0</div>
             <div class="desc">Doğrudan GitHub Releases üzerinden indirilir.</div>
             <div class="rows">
               <div class="release-row"><span>Windows</span><b>85,5 MB kurulum · 85,3 MB portable</b></div>
@@ -401,13 +401,13 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
 
             <div class="section-head" id="platformlar" style="margin-top:42px">
               <h2 class="section-title">Üç platform, tek sürüm</h2>
-              <p class="section-sub">2.1.1 sürümü Windows 10/11 x64 içindir. Tek platform sayesinde güvenlik modeli tüm işlemlerde aynıdır.</p>
+              <p class="section-sub">3.0.0 sürümü Windows 10/11 x64 içindir. Tek platform sayesinde güvenlik modeli tüm işlemlerde aynıdır.</p>
             </div>
             <div class="grid">
               <div class="card reveal"><div class="num">▣</div><h3>Windows 10/11 x64</h3><p>Tam kapsam: winget ile yazılım yönetimi, kayıt defteri, güvenlik duvarı, sürücüler, sağ tık menüsü ve sistem ayarları. Yıkıcı işlemler yönetici izni, açık onay ve zorunlu yedek gerektirir.</p></div>
 
             </div>
-            <p class="section-sub" style="margin-top:16px">SHA-256 özetleri ve tüm paketler aynı release’de: <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/2.1.1">2.1.1 release</a>.</p>
+            <p class="section-sub" style="margin-top:16px">SHA-256 özetleri ve tüm paketler aynı release’de: <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/3.0.0">3.0.0 release</a>.</p>
           </div>
 
           <div class="block reveal" id="vitrin">
@@ -441,7 +441,7 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
             <p class="section-sub">Windows kurulumu yaklaşık 1 dakika sürer ve Windows 10/11 x64 gerektirir.</p>
             <div class="steps">
               <div class="step reveal" style="--d:.05s"><b>Kurulum dosyasını indirin</b><span>Aşağıdaki “Kurulumu indir” düğmesini kullanın.</span></div>
-              <div class="step reveal" style="--d:.12s"><b>SHA-256 özetini doğrulayın</b><span>PowerShell: <code class="mono">Get-FileHash .\Pars.Sistem.Yoneticisi.Setup.2.1.1.exe -Algorithm SHA256</code></span></div>
+              <div class="step reveal" style="--d:.12s"><b>SHA-256 özetini doğrulayın</b><span>PowerShell: <code class="mono">Get-FileHash .\Pars.Sistem.Yoneticisi.Setup.3.0.0.exe -Algorithm SHA256</code></span></div>
               <div class="step reveal" style="--d:.19s"><b>Kurulumu başlatın</b><span>“Windows korudu” uyarısında <b>Daha fazla bilgi → Yine de çalıştır</b> seçin.</span></div>
               <div class="step reveal" style="--d:.26s"><b>Yönetici olarak açın</b><span>Sistem değişiklikleri için uygulama yönetici izni isteyecektir.</span></div>
             </div>
@@ -450,21 +450,21 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
           <div class="block reveal" id="indir">
             <p class="kicker">İndir</p>
             <h2 class="section-title">Üç platform, tek release</h2>
-            <p class="section-sub">Windows kurulum ve portable dosyaları 2.1.1 release’indedir. Her dosyanın SHA-256 özeti aşağıdadır.</p>
+            <p class="section-sub">Windows kurulum ve portable dosyaları 3.0.0 release’indedir. Her dosyanın SHA-256 özeti aşağıdadır.</p>
             <div class="dlgrid">
               <div class="dlcard main reveal" style="--d:.06s">
                 <h3>Kurulum sürümü · Önerilen</h3>
-                <div class="meta">Pars.Sistem.Yoneticisi.Setup.2.1.1.exe · 85,5 MB · NSIS</div>
-                <a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi.Setup.2.1.1.exe">Kurulumu indir</a>
+                <div class="meta">Pars.Sistem.Yoneticisi.Setup.3.0.0.exe · 85,5 MB · NSIS</div>
+                <a class="btn" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.0.0/Pars.Sistem.Yoneticisi.Setup.3.0.0.exe">Kurulumu indir</a>
                 <span class="hash-label">SHA-256</span>
-                <code class="hash">2c5b8798a35fda470c997158d8a8975391e6ba731b89bcaf42fb1a294b05a63e</code>
+                <code class="hash">d5b8c3fb8f28913b0386c9a4a8524e769baa87da708004f5d16ad087d8c93aec</code>
               </div>
               <div class="dlcard reveal" style="--d:.14s">
                 <h3>Portable sürüm</h3>
                 <div class="meta">ParsSistemYoneticisi-Portable.exe · 85,3 MB · Kurulum gerektirmez</div>
-                <a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/ParsSistemYoneticisi-Portable.exe">Portable indir</a>
+                <a class="btn-2" href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.0.0/ParsSistemYoneticisi-Portable.exe">Portable indir</a>
                 <span class="hash-label">SHA-256</span>
-                <code class="hash">d9155b8d0a702de7a423e686bcf155bb84be8233eb0c00571254f046747ccfac</code>
+                <code class="hash">5650c143872ba759815dd95adb4a07ae41621bb9be94f12fa81c8ba50b5fbebd</code>
               </div>
             </div>
             <div class="note"><b>İmza ve doğrulama:</b> Paketler kod imzasıyla yayınlanmadı. Windows SmartScreen uyarısı normaldir; indirmeden önce SHA-256 özetini doğrulayın.</div>
@@ -506,7 +506,7 @@ details.faq p { margin: 0; padding: 0 18px 16px; color: var(--muted); font-size:
     <b:widget id="HTML1" locked="false" title="Alt bilgi" type="HTML" version="2">
       <b:includable id="main">
         <div class="footer-inner">
-          <span>Pars Sistem Yöneticisi · Sürüm 2.1.1 · Windows 10/11 x64</span>
+          <span>Pars Sistem Yöneticisi · Sürüm 3.0.0 · Windows 10/11 x64</span>
           <span><a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi">Kaynak kod</a> · <a href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/">Web sitesi</a> · <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases">Tüm sürümler</a></span>
         </div>
       </b:includable>

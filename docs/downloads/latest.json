@@ -1,13 +1,13 @@
 {
-  "version": "2.1.1",
-  "notes": "Bu sürüm, Uygulama Kütüphanesi'nin seçim ve filtre alanlarını iyileştirir.",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.1.1.exe",
-  "sha512": "c95ed3be2cc385c2021b3bffa505e8379e62c5b300987c20b1ae74cdda958bffc09322e7449cd7302a8ca66375e4594c5ccfd79f347f35d9fd80067745ec6ba6",
-  "sha256": "2c5b8798a35fda470c997158d8a8975391e6ba731b89bcaf42fb1a294b05a63e",
-  "size": 85537601,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/Pars.Sistem.Yoneticisi.Setup.2.1.1.exe",
+  "version": "3.0.0",
+  "notes": "Bu sürüm uygulamayı Windows 10/11'e özgüler: macOS ve Linux portu tamamen kaldırıldı.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.0.0.exe",
+  "sha512": "56890bc5ce0339617553156ce2c8123c14c15481ff5f843315827296e684584e5a574972c1e4a149fa677d9f6c563593cc69729d0087859c9cf1d98f99391be2",
+  "sha256": "d5b8c3fb8f28913b0386c9a4a8524e769baa87da708004f5d16ad087d8c93aec",
+  "size": 85520871,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.0.0/Pars.Sistem.Yoneticisi.Setup.3.0.0.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "d9155b8d0a702de7a423e686bcf155bb84be8233eb0c00571254f046747ccfac",
-  "portableSize": 85323378,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.1.1/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "5650c143872ba759815dd95adb4a07ae41621bb9be94f12fa81c8ba50b5fbebd",
+  "portableSize": 85306744,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.0.0/ParsSistemYoneticisi-Portable.exe"
 }
