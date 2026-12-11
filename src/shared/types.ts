@@ -285,7 +285,10 @@ export type { ManagedPolicyFixId } from './managedPolicy';
 
 /** 'tr' ve 'en' tam çevirili; diğer kodlar Electron dil paketlerinden/ek çeviri dosyalarından gelir. */
 export type Language = string;
-export type Theme = 'windows11' | 'fluent';
+export type Theme = 'windows11' | 'fluent' | 'system';
+/** Arayüz aksan rengi; tema (açık/koyu) ile birlikte uygulanır. */
+export const ACCENT_IDS = ['amber', 'blue', 'green', 'violet', 'rose'] as const;
+export type AccentColor = (typeof ACCENT_IDS)[number];
 export type WindowAction = 'minimize' | 'maximize' | 'close' | 'close-to-tray';
 /** Kapat düğmesine basıldığında ne yapılacağı. 'ask' her seferinde sorar. */
 export type CloseBehavior = 'ask' | 'tray' | 'quit';
@@ -369,8 +372,8 @@ export interface Settings {
   restorePointBeforeChanges: boolean;
   /** Arayüz yazı tipi boyutu ölçeği: 'small' | 'base' | 'large'. */
   fontSize: 'small' | 'base' | 'large';
-  /** Sistem temasına göre (gece/gündüz) otomatik dark/light geçiş. */
-  autoTheme: boolean;
+  /** Vurgu rengi; düğmeler, aktif öğeler ve ikonlar bu paleti izler. */
+  accent: AccentColor;
   /** Otomatik tarama etkin mi (malware + kayıt defteri). */
   autoScan: boolean;
   /** Otomatik tarama aralığı (saat): 1, 6, 12, 24. */

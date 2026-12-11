@@ -6,6 +6,7 @@ import { APP_LINKS, DEFAULT_UPDATE_SOURCE, UPDATABLE_SOURCES } from '../shared/c
 import { translate, translateFormat, translateMalwareDetail, translateMalwareTitle } from '../shared/i18n';
 import { REG_SCAN_SCOPES } from '../shared/types';
 import type {
+  AccentColor,
   AppApi,
   AppUpdateInfo,
   AutorunItem,
@@ -127,6 +128,34 @@ const ALL_MALWARE_ENGINES: Array<{ id: MalwareEngine; label: string }> = [
 ];
 /** Defender yalnızca Windows'ta vardır; motor listesi buna göre filtrelenir. */
 const MALWARE_ENGINES = ALL_MALWARE_ENGINES.filter((engine) => CAPABILITIES.malwareEngines.includes(engine.id));
+
+/** Aksan renkleri: açık ve koyu tema için ayrı paletler. */
+const ACCENTS: Record<AccentColor, {
+  light: { accent: string; rgb: string; active: string; text: string; from: string; to: string };
+  dark: { accent: string; rgb: string; active: string; text: string; from: string; to: string };
+}> = {
+  amber: {
+    light: { accent: '#9a6700', rgb: '154, 103, 0', active: '#7a5200', text: '#ffffff', from: '#c8952f', to: '#9a6700' },
+    dark: { accent: '#e6b450', rgb: '230, 180, 80', active: '#f7d183', text: '#1a1205', from: '#e6b450', to: '#b9882f' },
+  },
+  blue: {
+    light: { accent: '#1d4ed8', rgb: '29, 78, 216', active: '#1e40af', text: '#ffffff', from: '#3b82f6', to: '#1d4ed8' },
+    dark: { accent: '#60a5fa', rgb: '96, 165, 250', active: '#bfdbfe', text: '#0b1220', from: '#60a5fa', to: '#2563eb' },
+  },
+  green: {
+    light: { accent: '#15803d', rgb: '21, 128, 61', active: '#166534', text: '#ffffff', from: '#22c55e', to: '#15803d' },
+    dark: { accent: '#4ade80', rgb: '74, 222, 128', active: '#bbf7d0', text: '#052e16', from: '#4ade80', to: '#16a34a' },
+  },
+  violet: {
+    light: { accent: '#6d28d9', rgb: '109, 40, 217', active: '#5b21b6', text: '#ffffff', from: '#8b5cf6', to: '#6d28d9' },
+    dark: { accent: '#a78bfa', rgb: '167, 139, 250', active: '#ddd6fe', text: '#120a2a', from: '#a78bfa', to: '#7c3aed' },
+  },
+  rose: {
+    light: { accent: '#be123c', rgb: '190, 18, 60', active: '#9f1239', text: '#ffffff', from: '#f43f5e', to: '#be123c' },
+    dark: { accent: '#fb7185', rgb: '251, 113, 133', active: '#fecdd3', text: '#2a0710', from: '#fb7185', to: '#e11d48' },
+  },
+};
+const ACCENT_LABELS: Record<AccentColor, string> = { amber: 'Amber', blue: 'Mavi', green: 'Yeşil', violet: 'Mor', rose: 'Gül' };
 
 const MALWARE_SEVERITY_FILTERS: Array<{ id: 'all' | MalwareSeverity; label: string }> = [
   { id: 'all', label: 'Tümü' },
@@ -713,10 +742,17 @@ export default function App() {
     document.addEventListener('keydown', onPaletteKey);
     return () => document.removeEventListener('keydown', onPaletteKey);
   }, [paletteOpen, paletteItems, paletteIndex, openTabFromPalette]);
+  const paletteReturnFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (!paletteOpen) return;
-    setPaletteQuery('');
-    setPaletteIndex(0);
+    if (paletteOpen) {
+      paletteReturnFocus.current = document.activeElement as HTMLElement | null;
+      setPaletteQuery('');
+      setPaletteIndex(0);
+    } else {
+      // Palet kapanınca odağı açan öğeye geri ver (klavye kullanımı için).
+      paletteReturnFocus.current?.focus?.();
+      paletteReturnFocus.current = null;
+    }
   }, [paletteOpen]);
   const initialized = useRef(false);
   const prereqPrompted = useRef(false);
@@ -828,6 +864,8 @@ export default function App() {
   };
   const processSortMark = (key: 'pid' | 'name' | 'cpu' | 'memory') =>
     processSort.key === key ? (processSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+  const processAriaSort = (key: 'pid' | 'name' | 'cpu' | 'memory'): 'ascending' | 'descending' | 'none' =>
+    processSort.key === key ? (processSort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
   // Güç Planı
   const [powerPlans, setPowerPlans] = useState<PowerPlan[]>([]);
   const [powerLoading, setPowerLoading] = useState(false);
@@ -1128,7 +1166,7 @@ export default function App() {
         'language', 'theme', 'autoUpdateScan', 'autoLeftoverScan', 'silentInstall',
         'enterpriseSilentPrereqs', 'startWithWindows', 'startMinimizedToTray', 'closeBehavior',
         'updateSource', 'updateCheckOnStartup', 'backupRetention', 'restorePointBeforeChanges',
-        'fontSize', 'autoTheme', 'autoScan', 'autoScanInterval', 'drive', 'excludedFolders', 'excludedExtensions',
+        'fontSize', 'accent', 'autoScan', 'autoScanInterval', 'drive', 'excludedFolders', 'excludedExtensions',
       ];
       for (const key of keys) {
         if (parsed[key] !== undefined) {
@@ -1286,19 +1324,14 @@ export default function App() {
     document.documentElement.style.setProperty('--font-scale', String(scale));
   }, [settings?.fontSize]);
 
-  // Otomatik gece modu dinleyici
+  // "Sistem" teması: işletim sisteminin açık/koyu tercihini izle.
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   useEffect(() => {
-    if (!settings?.autoTheme) return;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (event: MediaQueryListEvent) => {
-      const next: Theme = event.matches ? 'fluent' : 'windows11';
-      document.documentElement.dataset.theme = next;
-      setSettings((prev) => prev ? { ...prev, theme: next } : prev);
-      void api.setSettings({ theme: next }).catch(() => undefined);
-    };
+    const handler = (event: MediaQueryListEvent) => setSystemDark(event.matches);
     media.addEventListener('change', handler);
     return () => media.removeEventListener('change', handler);
-  }, [settings?.autoTheme]);
+  }, []);
 
   useEffect(() => {
     const cleanup = api.onMalwareProgress((progress) => {
@@ -1357,17 +1390,38 @@ export default function App() {
   }, []);
 
   const currentTheme: Theme = settings?.theme ?? 'windows11';
-  const appliedTheme: Theme = currentTheme;
+  const appliedTheme = currentTheme === 'system' ? (systemDark ? 'fluent' : 'windows11') : currentTheme;
 
   useEffect(() => {
     document.documentElement.dataset.theme = appliedTheme;
   }, [appliedTheme]);
 
+  // Aksan rengi: seçili palet, çözülen temaya göre CSS değişkenlerine yazılır.
+  useEffect(() => {
+    const palette = ACCENTS[settings?.accent ?? 'amber'][appliedTheme === 'fluent' ? 'dark' : 'light'];
+    const root = document.documentElement;
+    root.style.setProperty('--accent', palette.accent);
+    root.style.setProperty('--accent-rgb', palette.rgb);
+    root.style.setProperty('--accent-2', palette.accent);
+    root.style.setProperty('--accent-2-rgb', palette.rgb);
+    root.style.setProperty('--accent-soft', `rgba(${palette.rgb}, .14)`);
+    root.style.setProperty('--nav-icon-color', palette.accent);
+    root.style.setProperty('--active-text', palette.active);
+    root.style.setProperty('--btn-primary-bg', `linear-gradient(135deg, ${palette.from}, ${palette.to})`);
+    root.style.setProperty('--btn-primary-border', palette.accent);
+    root.style.setProperty('--btn-primary-text', palette.text);
+    root.style.setProperty('--btn-primary-hover', `linear-gradient(135deg, ${palette.from}, ${palette.from})`);
+  }, [settings?.accent, appliedTheme]);
+
   function applyTheme(value: Theme) {
-    document.documentElement.dataset.theme = value;
     setSettings((prev) => prev ? { ...prev, theme: value } : prev);
     setThemeMenuOpen(false);
     void api.setSettings({ theme: value }).catch((error: Error) => notify('error', error.message));
+  }
+
+  function applyAccent(value: AccentColor) {
+    setSettings((prev) => prev ? { ...prev, accent: value } : prev);
+    void api.setSettings({ accent: value }).catch((error: Error) => notify('error', error.message));
   }
 
   useEffect(() => {
@@ -2699,6 +2753,7 @@ export default function App() {
 
   return (
     <div className="app-root">
+      <a className="skip-link" href="#main-content">{t('İçeriğe atla')}</a>
       <header
         className="window-bar"
         onDoubleClick={(event) => {
@@ -2724,7 +2779,7 @@ export default function App() {
               aria-haspopup="menu"
               onClick={() => setThemeMenuOpen((open) => !open)}
             >
-              <Glyph name={currentTheme === 'fluent' ? 'Sparkles' : 'Sun'} size={15} />
+              <Glyph name={currentTheme === 'system' ? 'SunMoon' : appliedTheme === 'fluent' ? 'Moon' : 'Sun'} size={15} />
             </button>
             {themeMenuOpen && (
               <div className="theme-menu" role="menu" onKeyDown={(event) => {
@@ -2745,8 +2800,17 @@ export default function App() {
                   className={currentTheme === 'fluent' ? 'active' : ''}
                   onClick={() => applyTheme('fluent')}
                 >
-                  <span className="theme-icon" aria-hidden="true"><Glyph name="Sparkles" size={14} /></span>
-                  {t('Fluent Amber')}
+                  <span className="theme-icon" aria-hidden="true"><Glyph name="Moon" size={14} /></span>
+                  {t('Koyu Mod')}
+                </button>
+                <button
+                  role="menuitemradio"
+                  aria-checked={currentTheme === 'system'}
+                  className={currentTheme === 'system' ? 'active' : ''}
+                  onClick={() => applyTheme('system')}
+                >
+                  <span className="theme-icon" aria-hidden="true"><Glyph name="SunMoon" size={14} /></span>
+                  {t('Sistem')}
                 </button>
               </div>
             )}
@@ -2951,7 +3015,7 @@ export default function App() {
           </div>
         </header>
 
-        <div className="content" ref={contentRef}>
+        <div className="content" id="main-content" ref={contentRef}>
           {tab === 'home' && (
             <section className="page page-home">
               <header className="page-head">
@@ -4321,10 +4385,10 @@ export default function App() {
                 <table>
                   <thead>
                     <tr>
-                      <th><button type="button" className={`th-sort ${processSort.key === 'pid' ? 'active' : ''}`} onClick={() => toggleProcessSort('pid')}>{t('PID')}{processSortMark('pid')}</button></th>
-                      <th><button type="button" className={`th-sort ${processSort.key === 'name' ? 'active' : ''}`} onClick={() => toggleProcessSort('name')}>{t('İşlem')}{processSortMark('name')}</button></th>
-                      <th><button type="button" className={`th-sort ${processSort.key === 'cpu' ? 'active' : ''}`} onClick={() => toggleProcessSort('cpu')}>{t('CPU')}{processSortMark('cpu')}</button></th>
-                      <th><button type="button" className={`th-sort ${processSort.key === 'memory' ? 'active' : ''}`} onClick={() => toggleProcessSort('memory')}>{t('Bellek')}{processSortMark('memory')}</button></th>
+                      <th aria-sort={processAriaSort('pid')}><button type="button" className={`th-sort ${processSort.key === 'pid' ? 'active' : ''}`} onClick={() => toggleProcessSort('pid')}>{t('PID')}{processSortMark('pid')}</button></th>
+                      <th aria-sort={processAriaSort('name')}><button type="button" className={`th-sort ${processSort.key === 'name' ? 'active' : ''}`} onClick={() => toggleProcessSort('name')}>{t('İşlem')}{processSortMark('name')}</button></th>
+                      <th aria-sort={processAriaSort('cpu')}><button type="button" className={`th-sort ${processSort.key === 'cpu' ? 'active' : ''}`} onClick={() => toggleProcessSort('cpu')}>{t('CPU')}{processSortMark('cpu')}</button></th>
+                      <th aria-sort={processAriaSort('memory')}><button type="button" className={`th-sort ${processSort.key === 'memory' ? 'active' : ''}`} onClick={() => toggleProcessSort('memory')}>{t('Bellek')}{processSortMark('memory')}</button></th>
                       <th>{t('Komut Satırı')}</th>
                       <th>{t('Kullanıcı')}</th>
                     </tr>
@@ -4464,8 +4528,26 @@ export default function App() {
                     onChange={(event) => applyTheme(event.target.value as Theme)}
                   >
                     <option value="windows11">{t('Açık Mod')}</option>
-                    <option value="fluent">{t('Fluent Amber')}</option>
+                    <option value="fluent">{t('Koyu Mod')}</option>
+                    <option value="system">{t('Sistem')}</option>
                   </select>
+                </div>
+                <div className="setting-row">
+                  <div><strong>{t('Aksan rengi')}</strong><small>{t('Düğmeler, aktif öğeler ve ikonlar bu rengi izler.')}</small></div>
+                  <div className="accent-picker" role="group" aria-label={t('Aksan rengi')}>
+                    {(Object.keys(ACCENTS) as AccentColor[]).map((accentId) => (
+                      <button
+                        key={accentId}
+                        type="button"
+                        className={`accent-swatch ${(settings.accent ?? 'amber') === accentId ? 'active' : ''}`}
+                        style={{ background: ACCENTS[accentId][appliedTheme === 'fluent' ? 'dark' : 'light'].accent }}
+                        aria-label={t(ACCENT_LABELS[accentId])}
+                        aria-pressed={(settings.accent ?? 'amber') === accentId}
+                        title={t(ACCENT_LABELS[accentId])}
+                        onClick={() => applyAccent(accentId)}
+                      />
+                    ))}
+                  </div>
                 </div>
                 <div className="setting-row">
                   <div><strong>{t('Yazı boyutu')}</strong><small>{t('Arayüz yazı tipi boyutunu değiştirir.')}</small></div>
@@ -4478,12 +4560,6 @@ export default function App() {
                     <option value="large">{t('Büyük')}</option>
                   </select>
                 </div>
-                <Toggle
-                  label={t('Otomatik gece modu')}
-                  hint={t('Sistem temasına göre (gece/gündüz) dark/light arasında geçiş yapar.')}
-                  checked={settings.autoTheme}
-                  onChange={(value) => { setSettings((prev) => prev ? { ...prev, autoTheme: value } : prev); void api.setSettings({ autoTheme: value }); }}
-                />
                 <Toggle
                   label={t('Otomatik tarama')}
                   hint={t('Belirli aralıklarla malware ve kayıt defteri taraması yapar.')}

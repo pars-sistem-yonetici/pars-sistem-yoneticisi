@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell, Tray } from 'electron';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -219,9 +219,10 @@ function setupTray(): void {
   }
 }
 
-/** Tema seçenekleri yalnızca açık tema ve Fluent Amber olduğu için arka plan sabittir. */
+/** Pencerenin ilk boyama rengi; "Sistem" teması işletim sistemi tercihine göre çözülür. */
 function themeBackground(theme: Theme): string {
-  return theme === 'fluent' ? '#0e1013' : '#f3f3f3';
+  const dark = theme === 'fluent' || (theme === 'system' && nativeTheme.shouldUseDarkColors);
+  return dark ? '#0e1013' : '#f3f3f3';
 }
 
 function createWindow(): void {

@@ -1222,6 +1222,15 @@ export const EN: Record<string, string> = {
   "Komut paleti": "Command palette",
   "Sekme ara…": "Search tabs…",
   "Eşleşen sekme yok.": "No matching tab.",
+  "Koyu Mod": "Dark Mode",
+  "Aksan rengi": "Accent color",
+  "Düğmeler, aktif öğeler ve ikonlar bu rengi izler.": "Buttons, active items and icons follow this color.",
+  "Amber": "Amber",
+  "Mavi": "Blue",
+  "Yeşil": "Green",
+  "Mor": "Purple",
+  "Gül": "Rose",
+  "İçeriğe atla": "Skip to content",
 };
 
 /** Kötü amaçlı yazılım taramasında PowerShell tarafından üretilen sabit bulgu başlıkları. */

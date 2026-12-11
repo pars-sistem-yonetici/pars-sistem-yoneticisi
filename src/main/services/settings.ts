@@ -4,7 +4,7 @@ import path from 'path';
 import { app } from 'electron';
 import { DEFAULT_UPDATE_SOURCE } from '../../shared/constants';
 import { getCapabilities } from '../../shared/platform';
-import type { Settings } from '../../shared/types';
+import { ACCENT_IDS, type Settings } from '../../shared/types';
 
 const capabilities = getCapabilities();
 
@@ -26,7 +26,7 @@ const DEFAULTS: Settings = {
   backupRetention: 10,
   restorePointBeforeChanges: true,
   fontSize: 'base',
-  autoTheme: false,
+  accent: 'amber',
   autoScan: false,
   autoScanInterval: 24,
   apiServerEnabled: false,
@@ -57,7 +57,7 @@ export function getSettings(): Settings {
     cache.closeBehavior = ['ask', 'tray', 'quit'].includes(String(parsed.closeBehavior))
       ? parsed.closeBehavior as Settings['closeBehavior']
       : 'ask';
-    cache.theme = ['windows11', 'fluent'].includes(String(parsed.theme))
+    cache.theme = ['windows11', 'fluent', 'system'].includes(String(parsed.theme))
       ? parsed.theme as Settings['theme']
       : 'windows11';
     cache.updateCheckOnStartup = parsed.updateCheckOnStartup !== false;
@@ -66,7 +66,7 @@ export function getSettings(): Settings {
     cache.fontSize = ['small', 'base', 'large'].includes(String(parsed.fontSize))
       ? parsed.fontSize as Settings['fontSize']
       : 'base';
-    cache.autoTheme = parsed.autoTheme === true;
+    cache.accent = ACCENT_IDS.includes(parsed.accent as never) ? parsed.accent as Settings['accent'] : 'amber';
     cache.autoScan = parsed.autoScan === true;
     cache.autoScanInterval = [1, 6, 12, 24].includes(Number(parsed.autoScanInterval))
       ? Number(parsed.autoScanInterval)
@@ -97,9 +97,12 @@ export function setSettings(patch: Partial<Settings>): Settings {
       : 'ask';
   }
   if (patch.theme !== undefined) {
-    cache.theme = ['windows11', 'fluent'].includes(String(patch.theme))
+    cache.theme = ['windows11', 'fluent', 'system'].includes(String(patch.theme))
       ? patch.theme as Settings['theme']
       : 'windows11';
+  }
+  if (patch.accent !== undefined) {
+    cache.accent = ACCENT_IDS.includes(patch.accent) ? patch.accent : 'amber';
   }
   if (patch.updateCheckOnStartup !== undefined) cache.updateCheckOnStartup = patch.updateCheckOnStartup !== false;
   if (patch.backupRetention !== undefined) cache.backupRetention = normalizeRetention(patch.backupRetention);

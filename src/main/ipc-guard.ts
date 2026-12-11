@@ -8,7 +8,7 @@
  */
 
 import { m, mf } from './i18n-main';
-import { MALWARE_ENGINE_IDS } from '../shared/types';
+import { ACCENT_IDS, MALWARE_ENGINE_IDS } from '../shared/types';
 
 export type Validator = (value: unknown, field: string) => unknown;
 
@@ -249,7 +249,8 @@ export const updateInfo: Validator = shape({
 
 export const settingsPatch: Validator = shape({
   language: { validate: str({ max: 64 }), optional: true },
-  theme: { validate: oneOf(['windows11', 'fluent'] as const), optional: true },
+  theme: { validate: oneOf(['windows11', 'fluent', 'system'] as const), optional: true },
+  accent: { validate: oneOf(ACCENT_IDS), optional: true },
   wingetVersion: { validate: str({ allowEmpty: true, max: 128 }), optional: true },
   wingetAvailable: { validate: bool, optional: true },
   autoUpdateScan: { validate: bool, optional: true },
