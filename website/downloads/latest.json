@@ -1,13 +1,13 @@
 {
-  "version": "3.0.0",
-  "notes": "Windows 10/11 x64 için yeni sürüm: kütüphane arayüzü iyileştirmeleri ve pip güncellemeleri.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.0.0.exe",
-  "sha512": "56890bc5ce0339617553156ce2c8123c14c15481ff5f843315827296e684584e5a574972c1e4a149fa677d9f6c563593cc69729d0087859c9cf1d98f99391be2",
-  "sha256": "d5b8c3fb8f28913b0386c9a4a8524e769baa87da708004f5d16ad087d8c93aec",
-  "size": 85520871,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.0.0/Pars.Sistem.Yoneticisi.Setup.3.0.0.exe",
+  "version": "3.1.0",
+  "notes": "Bu sürüm paket yönetimini genişletir, otomatik testleri ekler ve uygulama paketini küçültür.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.1.0.exe",
+  "sha512": "68269e31284125a364e539f40e161f952e9601eee8c0ebe727b79702cae5d1a98c4f5f56532a19f29316931341f1700baa3ed9809ebafad26d79174688b79922",
+  "sha256": "9ecc609201548de6a58dd95c20c834a6bd2f423d2feeb37a0e6caf224dde5fcb",
+  "size": 85505079,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.1.0/Pars.Sistem.Yoneticisi.Setup.3.1.0.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "5650c143872ba759815dd95adb4a07ae41621bb9be94f12fa81c8ba50b5fbebd",
-  "portableSize": 85306744,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.0.0/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "82d1f345c8a2eadb6b01d21b547f61b8081f47499cfe65564f8ae94fc836efdd",
+  "portableSize": 85290974,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.1.0/ParsSistemYoneticisi-Portable.exe"
 }
