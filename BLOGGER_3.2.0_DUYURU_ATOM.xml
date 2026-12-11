@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="text">Pars Sistem Yöneticisi</title>
+  <subtitle type="text">Sistem bakım merkezi</subtitle>
+  <updated>2026-12-11T12:00:00.000+03:00</updated>
+  <id>tag:blogger.com,1999:blog-0000000000000000001</id>
+  <link rel="http://schemas.google.com/g/2005#feed" type="application/atom+xml" href="https://parssistemyoneticisi.blogspot.com/feeds/posts/default" />
+  <link rel="alternate" type="text/html" href="https://parssistemyoneticisi.blogspot.com/" />
+  <generator version="7.00" uri="https://www.blogger.com">Blogger</generator>
+  <entry>
+    <id>tag:blogger.com,1999:blog-0000000000000000001.post-0000000000000000019</id>
+    <published>2026-12-11T12:00:00.000+03:00</published>
+    <updated>2026-12-11T12:00:00.000+03:00</updated>
+    <title type="text">Pars Sistem Yöneticisi 3.2.0 yayımlandı (Windows)</title>
+    <link rel="alternate" type="text/html" href="https://parssistemyoneticisi.blogspot.com/" />
+    <category scheme="http://schemas.google.com/g/2005#kind" term="http://schemas.google.com/blogger/2008/kind#post" />
+    <category scheme="http://www.blogger.com/atom/ns#" term="Pars Sistem Yöneticisi" />
+    <category scheme="http://www.blogger.com/atom/ns#" term="3.2.0" />
+    <category scheme="http://www.blogger.com/atom/ns#" term="Windows" />
+    <category scheme="http://www.blogger.com/atom/ns#" term="Arayüz" />
+    <content type="html"><![CDATA[
+<div xmlns="http://www.w3.org/1999/xhtml" lang="tr" class="pars-duyuru">
+  <h2>Pars Sistem Yöneticisi 3.2.0 yayımlandı</h2>
+  <p><time datetime="2026-12-11">11 Aralık 2026</time></p>
+  <p>
+    <strong>Pars Sistem Yöneticisi 3.2.0</strong> yayımlandı. Bu sürüm arayüzü baştan sona yeniler:
+    yeni kabuk, ortak bileşen kütüphanesi, komut paleti, tema modu ve aksan rengi. Windows 10/11 x64 için
+    <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/3.2.0">3.2.0 release</a>
+    sayfasındaki paketleri kullanabilirsiniz.
+  </p>
+
+  <h3>Bu sürümde</h3>
+  <ul>
+    <li><strong>Yeni kabuk:</strong> Fluent Graphite tasarım dili - sade kenar çubuğu, aktif sekme göstergesi, ince pencere çubuğu; renk, boşluk, yarıçap ve hareket için semantik token katmanı.</li>
+    <li><strong>Komut paleti:</strong> <code>Ctrl+K</code> ile sekmeler arasında arama; ok tuşları, Enter ve Escape ile klavye kullanımı.</li>
+    <li><strong>Ortak bileşenler:</strong> buton, girdi, kart, tablo (yapışkan başlık), rozet, çip, modal, bildirim ve iskelet yükleme için tek stil.</li>
+    <li><strong>Sayfalar:</strong> Anasayfa yeniden düzenlendi (sağlık hero kartı, iki sütunlu alt bölüm); Güncellemeler sayfasında başlık deseni ve içerik sırası; Ayarlar'a başlık deseni.</li>
+    <li><strong>Tema ve aksan:</strong> Açık / Koyu / Sistem teması ve 5 aksan rengi (Amber, Mavi, Yeşil, Mor, Gül). "Sistem" işletim sisteminin tercihini canlı izler.</li>
+    <li><strong>Erişilebilirlik:</strong> içeriğe atla bağlantısı, sıralanabilir tablo başlıklarında <code>aria-sort</code>, komut paleti kapanınca odağın geri verilmesi, görünür odak halkaları ve hareket azaltma desteği.</li>
+  </ul>
+
+  <h3>İndirme</h3>
+  <ul>
+    <li>
+      <strong>Windows 10/11 x64:</strong>
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.0/Pars.Sistem.Yoneticisi.Setup.3.2.0.exe">Kurulum .exe</a>
+      ·
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.0/ParsSistemYoneticisi-Portable.exe">Portable .exe</a>
+    </li>
+    <li>
+      <strong>Doğrulama:</strong>
+      <a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.0/SHA256SUMS-Windows.txt">SHA256SUMS-Windows.txt</a>
+      ·
+      <a href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html">İndirme sayfası</a>
+    </li>
+  </ul>
+
+  <h3>SHA-256 özetleri</h3>
+  <table border="1" cellpadding="6" cellspacing="0">
+    <thead>
+      <tr><th>Platform</th><th>Dosya</th><th>SHA-256</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Windows</td><td>Pars.Sistem.Yoneticisi.Setup.3.2.0.exe</td><td><code>51d2058430841c2d01e2f3aae419d5b666bb9b6304f1da9e0afcef4a0c8e5ad1</code></td></tr>
+      <tr><td>Windows</td><td>ParsSistemYoneticisi-Portable.exe</td><td><code>503478731b224df0b2b026416e0f9ac3082f2a59dd69e9d94768190ff8f28cd1</code></td></tr>
+    </tbody>
+  </table>
+  <p>
+    Paketler imzalanmamıştır. Windows SmartScreen uyarısı normaldir; kurulumdan önce özetleri doğrulayın.
+  </p>
+
+  <h3>Güvenlik ve kapsam</h3>
+  <ul>
+    <li><strong>Windows:</strong> yönetici izni, açık onay, zorunlu yedek ve salt-okunur tarama modeli korunur. <code>UserChoice</code>, COM/CLSID, hizmet, SharedDLLs, Font ve ODBC kayıtları otomatik silinmez.</li>
+    <li><strong>Kötü amaçlı yazılım modülü:</strong> tarama salt-okunurdur; zaman sınırları ve hariç tutulan yollar korunur. Yalnızca sizin seçtiğiniz dosyalar açık onayla karantinaya alınabilir, geri yüklenebilir veya kalıcı silinebilir. İşlem sonlandırma ve kayıt yazma yapılmaz.</li>
+    <li><strong>Güncelleme:</strong> Uygulama güncellemeleri GitHub Pages üzerindeki <code>downloads/latest.json</code> dosyasından kontrol edilir; indirme ve kurulum yalnızca sizin onayınızla başlar, dosya SHA-512 ile doğrulanır.</li>
+  </ul>
+
+  <h3>Bağlantılar</h3>
+  <ul>
+    <li><a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi">Kaynak depo</a></li>
+    <li><a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/tag/3.2.0">3.2.0 sürümü (Latest)</a></li>
+    <li><a href="https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/wiki/Home">Kullanım kılavuzu (wiki)</a></li>
+    <li><a href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/">Tanıtım sitesi</a></li>
+    <li><a href="https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/download.html">İndirme sayfası</a></li>
+  </ul>
+  <p><em>Pars Sistem Yöneticisi · Sistem Bakım Merkezi · v3.2.0</em></p>
+</div>
+]]></content>
+  </entry>
+</feed>
