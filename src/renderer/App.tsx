@@ -646,6 +646,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [navCollapsed, setNavCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState('');
+  const [paletteIndex, setPaletteIndex] = useState(0);
   const [contextMenu, setContextMenu] = useState<ContextMenuStatus | null>(null);
   const [shellExtensions, setShellExtensions] = useState<ShellExtensionItem[]>([]);
   const [shellExtensionBusy, setShellExtensionBusy] = useState<string | null>(null);
@@ -679,6 +682,42 @@ export default function App() {
   const lang: Language = settings?.language ?? 'tr';
   const t = useCallback((text: string) => translate(text, lang, dictionary), [lang, dictionary]);
   const tf = useCallback((text: string, vars: Record<string, string | number>) => translateFormat(text, lang, vars, dictionary), [lang, dictionary]);
+  const paletteItems = useMemo(() => {
+    const query = paletteQuery.toLocaleLowerCase('tr-TR').trim();
+    return TABS.filter((item) => !query || `${t(item.label)} ${item.id}`.toLocaleLowerCase('tr-TR').includes(query)).slice(0, 12);
+  }, [paletteQuery, t]);
+  const openTabFromPalette = useCallback((id: Tab) => {
+    setTab(id);
+    setPaletteOpen(false);
+  }, []);
+  useEffect(() => {
+    const onPaletteKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+        return;
+      }
+      if (!paletteOpen) return;
+      if (event.key === 'Escape') { setPaletteOpen(false); return; }
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setPaletteIndex((index) => Math.min(index + 1, Math.max(0, paletteItems.length - 1)));
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setPaletteIndex((index) => Math.max(index - 1, 0));
+      } else if (event.key === 'Enter' && paletteItems[paletteIndex]) {
+        event.preventDefault();
+        openTabFromPalette(paletteItems[paletteIndex].id);
+      }
+    };
+    document.addEventListener('keydown', onPaletteKey);
+    return () => document.removeEventListener('keydown', onPaletteKey);
+  }, [paletteOpen, paletteItems, paletteIndex, openTabFromPalette]);
+  useEffect(() => {
+    if (!paletteOpen) return;
+    setPaletteQuery('');
+    setPaletteIndex(0);
+  }, [paletteOpen]);
   const initialized = useRef(false);
   const prereqPrompted = useRef(false);
   const updatePrompted = useRef(false);
@@ -2878,6 +2917,9 @@ export default function App() {
             )}
           </div>
           <div className="top-stats">
+            <button className="palette-trigger" onClick={() => setPaletteOpen(true)} title="Ctrl+K">
+              <UiIcon icon="Search" />{t('Ara…')}<kbd>Ctrl K</kbd>
+            </button>
             <span><b>{updates.length}</b> {t('güncelleme')}</span>
             <span><b>{driverScan?.updates.length ?? 0}</b> {t('sürücü güncellemesi')}</span>
             <span><b>{regIssues.length || regStats?.broken || 0}</b> {t('kayıt sorunu')}</span>
@@ -5647,6 +5689,38 @@ export default function App() {
       )}
 
       {confirm && <ConfirmDialog state={confirm} lang={lang} onClose={() => setConfirm(null)} />}
+      {paletteOpen && (
+        <div className="palette-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPaletteOpen(false); }}>
+          <div className="palette" role="dialog" aria-modal="true" aria-label={t('Komut paleti')}>
+            <input
+              className="palette-input"
+              autoFocus
+              placeholder={t('Sekme ara…')}
+              value={paletteQuery}
+              onChange={(event) => { setPaletteQuery(event.target.value); setPaletteIndex(0); }}
+            />
+            <div className="palette-list">
+              {paletteItems.map((item, index) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`palette-item ${index === paletteIndex ? 'active' : ''}`}
+                  onMouseEnter={() => setPaletteIndex(index)}
+                  onClick={() => openTabFromPalette(item.id)}
+                >
+                  <UiIcon icon={item.icon} />{t(item.label)}
+                </button>
+              ))}
+              {!paletteItems.length && <div className="palette-empty">{t('Eşleşen sekme yok.')}</div>}
+            </div>
+            <div className="palette-hint">
+              <span><kbd>↑</kbd><kbd>↓</kbd> gez</span>
+              <span><kbd>Enter</kbd> aç</span>
+              <span><kbd>Esc</kbd> kapat</span>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );

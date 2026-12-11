@@ -1218,6 +1218,10 @@ export const EN: Record<string, string> = {
   "Geri Al": "Undo",
   "İşlem, komut satırı veya kullanıcı ara…": "Search process, command line or user…",
   "Filtreye uyan işlem yok.": "No processes match the filter.",
+  "Ara…": "Search…",
+  "Komut paleti": "Command palette",
+  "Sekme ara…": "Search tabs…",
+  "Eşleşen sekme yok.": "No matching tab.",
 };
 
 /** Kötü amaçlı yazılım taramasında PowerShell tarafından üretilen sabit bulgu başlıkları. */
