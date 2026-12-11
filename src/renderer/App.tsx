@@ -2953,11 +2953,41 @@ export default function App() {
 
         <div className="content" ref={contentRef}>
           {tab === 'home' && (
-            <section className="page">
+            <section className="page page-home">
+              <header className="page-head">
+                <div>
+                  <h2><UiIcon label="Anasayfa" />{t('Anasayfa')}</h2>
+                  <p className="muted">{t('Sistem durumu ve hızlı işlemler')}</p>
+                </div>
+                <div className="page-actions">
+                  <button className="btn" onClick={() => void run(t('Bilgiler yenileniyor'), refreshSnapshot)}><UiIcon label="Yenile" />{t('Yenile')}</button>
+                  <button className="btn" disabled={reportBusy} onClick={() => void generateHtmlReport()}><UiIcon label="Rapor dışa aktar" />{reportBusy ? t('Oluşturuluyor…') : t('Rapor indir')}</button>
+                </div>
+              </header>
+
+              <div className="card health-card">
+                <div
+                  className="health-ring"
+                  style={{ background: `conic-gradient(${healthScore >= 80 ? 'var(--green)' : healthScore >= 50 ? 'var(--warn)' : 'var(--danger)'} ${Math.max(0, Math.min(100, healthScore)) * 3.6}deg, var(--track) 0deg)` }}
+                >
+                  <div className="health-ring-inner"><b>{healthScore}</b><small>/100</small></div>
+                </div>
+                <div className="health-body">
+                  <h3><UiIcon label="Sistem sağlığı" />{t('Sistem Sağlık Skoru')}</h3>
+                  <p className="muted small">{t('Güncelleme, güvenlik, disk ve kayıt defteri durumlarına göre hesaplanır.')}</p>
+                  <div className="health-factors">
+                    <span className="health-factor"><b>{updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length}</b>{t('güncelleme')}</span>
+                    <span className="health-factor"><b>{malwareFindings.filter((f) => f.severity === 'critical').length}</b>{t('kritik bulgu')}</span>
+                    <span className="health-factor"><b>{driveSnapshots.filter((s) => s.diskPercent > 85).length}</b>{t('dolu disk')}</span>
+                    <span className="health-factor"><b>{regIssues.filter((i) => i.risk === 'critical').length}</b>{t('kayıt sorunu')}</span>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid-3">
                 <Meter icon="cpu" label={t('CPU Kullanımı')} value={snapshot?.cpuPercent ?? 0} text={`${snapshot?.cpuPercent.toFixed(0) ?? '—'}%`} tone="var(--meter-cpu)" />
                 <Meter icon="ram" label={t('RAM Kullanımı')} value={snapshot?.memoryPercent ?? 0} text={`${snapshot?.memoryPercent.toFixed(0) ?? '—'}% · ${sizeText(snapshot?.memoryAvailable ?? 0)} ${t('Boş')}`} tone="var(--meter-ram)" />
-                <Meter icon="disk" label={`${t('Boş Depolama')} (${snapshot?.diskPath || (CAPABILITIES.kind === 'windows' ? 'C:\\' : '/')})`} value={snapshot?.diskPercent ?? 0} text={`${sizeText(snapshot?.diskFree ?? 0)} / ${sizeText(snapshot?.diskTotal ?? 0)}`} tone="var(--meter-disk)" />
+                <Meter icon="disk" label={`${t('Boş Depolama')} (${snapshot?.diskPath || 'C:\\'})`} value={snapshot?.diskPercent ?? 0} text={`${sizeText(snapshot?.diskFree ?? 0)} / ${sizeText(snapshot?.diskTotal ?? 0)}`} tone="var(--meter-disk)" />
               </div>
               {pendingRestarts.length > 0 && (
                 <div className="card pending-restart-card">
@@ -2976,46 +3006,43 @@ export default function App() {
                   </div>
                 </div>
               )}
-              <div className="card">
-                <div className="card-head">
-                  <h3><UiIcon label="Tüm diskler" />{t('Tüm diskler')}</h3>
-                  <button className="btn btn-small" onClick={() => void run(t('Disk bilgileri yenileniyor'), refreshSnapshot)}><UiIcon label="Yenile" />{t('Yenile')}</button>
-                </div>
-                <div className="drive-grid">
-                  {driveSnapshots.map((drive) => (
-                    <div className="drive-card" key={drive.diskPath}>
-                      <div className="drive-card-head">
-                        <div className="drive-card-name">
-                          <b>{drive.diskPath}</b>
-                          <small>{driveLabels[drive.diskPath] || driveLabels[drive.diskPath.slice(0, 2)] || t('Yerel Disk')}</small>
+              <div className="home-columns">
+                <div className="card">
+                  <div className="card-head">
+                    <h3><UiIcon label="Tüm diskler" />{t('Tüm diskler')}</h3>
+                    <button className="btn btn-small" onClick={() => void run(t('Disk bilgileri yenileniyor'), refreshSnapshot)}><UiIcon label="Yenile" />{t('Yenile')}</button>
+                  </div>
+                  <div className="drive-grid">
+                    {driveSnapshots.map((drive) => (
+                      <div className="drive-card" key={drive.diskPath}>
+                        <div className="drive-card-head">
+                          <div className="drive-card-name">
+                            <b>{drive.diskPath}</b>
+                            <small>{driveLabels[drive.diskPath] || driveLabels[drive.diskPath.slice(0, 2)] || t('Yerel Disk')}</small>
+                          </div>
+                          <span className="muted small">{drive.diskPercent.toFixed(0)}%</span>
                         </div>
-                        <span className="muted small">{drive.diskPercent.toFixed(0)}%</span>
+                        <div className="meter-track"><div className="meter-fill" style={{ width: `${drive.diskPercent}%`, background: 'var(--meter-disk)' }} /></div>
+                        <div className="muted small mono">{sizeText(drive.diskFree)} / {sizeText(drive.diskTotal)}</div>
                       </div>
-                      <div className="meter-track"><div className="meter-fill" style={{ width: `${drive.diskPercent}%`, background: 'var(--meter-disk)' }} /></div>
-                      <div className="muted small mono">{sizeText(drive.diskFree)} / {sizeText(drive.diskTotal)}</div>
-                    </div>
-                  ))}
-                  {!driveSnapshots.length && (
-                    <div className="disk-loading" role="status" aria-live="polite">
-                      <span className="disk-spin" aria-hidden="true" />
-                      <span>{t(drivesLoading ? 'Disk bilgileri alınıyor…' : 'Disk bilgisi alınamadı.')}</span>
-                    </div>
-                  )}
+                    ))}
+                    {!driveSnapshots.length && (
+                      <div className="disk-loading" role="status" aria-live="polite">
+                        <span className="disk-spin" aria-hidden="true" />
+                        <span>{t(drivesLoading ? 'Disk bilgileri alınıyor…' : 'Disk bilgisi alınamadı.')}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <div className="card">
-                <h3><UiIcon label="Sistem sağlığı" />{t('Sistem Sağlık Skoru')}</h3>
-                <span className={`badge ${healthScore >= 80 ? 'badge-green' : healthScore >= 50 ? 'badge-warn' : 'badge-danger'}`}>{healthScore}</span>
-                <dl className="summary">
-                  <div><dt>{t('Güncellemeler')}</dt><dd>{updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length} bekliyor</dd></div>
-                  <div><dt>{t('Kritik malware')}</dt><dd>{malwareFindings.filter((f) => f.severity === 'critical').length} bulgu</dd></div>
-                  <div><dt>{t('Dolu disk')}</dt><dd>{driveSnapshots.filter((s) => s.diskPercent > 85).length} disk</dd></div>
-                  <div><dt>{t('Kayıt defteri sorunu')}</dt><dd>{regIssues.filter((i) => i.risk === 'critical').length} girdi</dd></div>
-                </dl>
-              </div>
-              <div className="card">
-                <div className="toolbar-actions" style={{ justifyContent: 'center', gap: 8, marginTop: 12 }}>
-                  <button className="btn" disabled={reportBusy} onClick={() => void generateHtmlReport()}><UiIcon label="Rapor dışa aktar" />{reportBusy ? 'Oluşturuluyor…' : 'Sistem Raporunu İndir'}</button>
+                <div className="card">
+                  <h3><UiIcon label="Sistem özeti" />{t('Sistem özeti')}</h3>
+                  <dl className="summary">
+                    <div><dt>{t('Kurulu uygulama')}</dt><dd>{apps.length}</dd></div>
+                    <div><dt>{t('Güncelleme bekleyen')}</dt><dd>{updates.length}</dd></div>
+                    <div><dt>{t('Sürücü güncellemesi')}</dt><dd>{driverScan?.updates.length ?? 0}</dd></div>
+                    <div><dt>{t('Önerilen yazılım')}</dt><dd>{CATALOG.length}</dd></div>
+                    <div><dt>{t('Kayıt sorunu')}</dt><dd>{regIssues.length || regStats?.broken || 0}</dd></div>
+                  </dl>
                 </div>
               </div>
               <div className="card welcome">
@@ -3026,16 +3053,6 @@ export default function App() {
                   <button className="btn" onClick={() => setTab('disk')}><UiIcon label="Diski temizle" />{t('Diski temizle')}</button>
                   <button className="btn" onClick={() => setTab('registry')}><UiIcon label="Kayıt defterini tara" />{t('Kayıt defterini tara')}</button>
                 </div>
-              </div>
-              <div className="card">
-                <h3><UiIcon label="Sistem özeti" />{t('Sistem özeti')}</h3>
-                <dl className="summary">
-                  <div><dt>{t('Kurulu uygulama')}</dt><dd>{apps.length}</dd></div>
-                  <div><dt>{t('Güncelleme bekleyen')}</dt><dd>{updates.length}</dd></div>
-                  <div><dt>{t('Sürücü güncellemesi')}</dt><dd>{driverScan?.updates.length ?? 0}</dd></div>
-                  <div><dt>{t('Önerilen yazılım')}</dt><dd>{CATALOG.length}</dd></div>
-                  <div><dt>{t('Kayıt sorunu')}</dt><dd>{regIssues.length || regStats?.broken || 0}</dd></div>
-                </dl>
               </div>
             </section>
           )}
