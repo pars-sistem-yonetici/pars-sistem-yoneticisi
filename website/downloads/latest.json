@@ -1,13 +1,13 @@
 {
-  "version": "3.1.0",
-  "notes": "Bu sürüm paket yönetimini genişletir, otomatik testleri ekler ve uygulama paketini küçültür.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.1.0.exe",
-  "sha512": "68269e31284125a364e539f40e161f952e9601eee8c0ebe727b79702cae5d1a98c4f5f56532a19f29316931341f1700baa3ed9809ebafad26d79174688b79922",
-  "sha256": "9ecc609201548de6a58dd95c20c834a6bd2f423d2feeb37a0e6caf224dde5fcb",
-  "size": 85505079,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.1.0/Pars.Sistem.Yoneticisi.Setup.3.1.0.exe",
+  "version": "3.2.0",
+  "notes": "Bu sürüm arayüzü baştan sona yeniler: yeni kabuk, ortak bileşen kütüphanesi, komut paleti, tema modu ve aksan rengi.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.0.exe",
+  "sha512": "289f291d3892813850d36659386bd158aacee9565dfbf9a51abe61a0d3f523267ea43a93e365937c7cace3437332155212094e2678637a67151e2205e552593e",
+  "sha256": "51d2058430841c2d01e2f3aae419d5b666bb9b6304f1da9e0afcef4a0c8e5ad1",
+  "size": 85509059,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.0/Pars.Sistem.Yoneticisi.Setup.3.2.0.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "82d1f345c8a2eadb6b01d21b547f61b8081f47499cfe65564f8ae94fc836efdd",
-  "portableSize": 85290974,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.1.0/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "503478731b224df0b2b026416e0f9ac3082f2a59dd69e9d94768190ff8f28cd1",
+  "portableSize": 85294958,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.0/ParsSistemYoneticisi-Portable.exe"
 }
