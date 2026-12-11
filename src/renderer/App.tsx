@@ -4436,6 +4436,12 @@ export default function App() {
 
           {tab === 'settings' && settings && (
             <section className="page narrow">
+              <header className="page-head">
+                <div>
+                  <h2><UiIcon label="Ayarlar" />{t('Ayarlar')}</h2>
+                  <p className="muted">{t('Uygulama, güvenlik ve görünüm tercihleri.')}</p>
+                </div>
+              </header>
               <div className="card settings-card">
                 <h2><UiIcon label="Genel ayarlar" />{t('Genel ayarlar')}</h2>
                 <div className="setting-row">
