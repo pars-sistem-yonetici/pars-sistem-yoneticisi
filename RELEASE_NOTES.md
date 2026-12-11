@@ -1,20 +1,25 @@
-# Pars Sistem Yöneticisi 3.0.0
+# Pars Sistem Yöneticisi 3.1.0
 
-Windows 10/11 x64 için yeni sürüm: kütüphane arayüzü iyileştirmeleri ve pip güncellemeleri.
+Bu sürüm paket yönetimini genişletir, otomatik testleri ekler ve uygulama paketini küçültür.
 
-## Öne çıkanlar
+## Yenilikler
 
-- **Windows-only (kırıcı değişiklik):** Uygulama artık yalnızca Windows 10/11 x64 için derlenir ve yayınlanır.
-- **pip güncellemeleri:** Güncellemeler sekmesinde pip paketleri yeniden listelenir ve artık uygulanabilir (`pip install --upgrade`).
-- **Daha küçük ilk yükleme:** React ve ikon bağımlılıkları ayrı paketlere bölündü (ana paket 661 → 611 kB).
+- **.NET Tool ve PSGallery güncellemeleri:** Güncellemeler sekmesinde bu kaynaklardan gelen paketler artık listelenir ve uygulama içinden güncellenebilir.
+- **İşlem Yöneticisi:** PID, işlem adı, komut satırı ve kullanıcı üzerinden arama; PID/İşlem/CPU/Bellek sütunlarına göre sıralama; görünen/toplam sayaç; sekme açılışında otomatik yükleme.
 
-## Güvenlik modeli
+## Kalite ve performans
 
-Yönetici onayı, açık kullanıcı onayı, zorunlu geri yükleme noktası, yedeksiz işlem yapılmaması ve IPC şema doğrulaması değişmedi.
+- **Otomatik testler:** `npm test` ile çalışan 9 test (katalog tutarlılığı, güç planı ayrıştırma, Choco/npm/Scoop güncelleme ayrıştırma, winget sürüm kontrolü, IPC doğrulayıcıları). Push ve PR'larda çalışan GitHub Actions test workflow'u eklendi.
+- **Daha küçük ana paket:** Modül bazlı chunk bölünmesiyle ana uygulama paketi 605 kB'tan 205 kB'a indi; katalog, i18n, ikonlar ve React ayrı paketlere ayrıldı.
+
+## Düzeltmeler
+
+- dotnet tablosunun yerelleştirilmiş başlığı sahte paket olarak görünmüyor.
+- PSGallery listelemesi hata verdiğinde boş listeyle devam ediyor.
+- Paket yöneticisi hata mesajları, kabuk başlatılamadığında anlamlı hatayı koruyor.
 
 ## Doğrulama
 
+- `npm test`: 9/9 geçti.
 - TypeScript ve Vite derlemesi başarılı.
-- Uygulama içinde 27 sekme açıldı; konsol hatası veya yakalanmamış istisna yok.
-- Güç planı, işlem listesi, kayıt defteri taraması, güncelleme taraması ve pip güncelleme listesi gerçek sistem verileriyle doğrulandı.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.
