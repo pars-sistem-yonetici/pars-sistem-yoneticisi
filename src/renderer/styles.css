@@ -1400,3 +1400,130 @@ code, pre, .mono { font-family: var(--font-mono); }
   font-family: var(--font-mono); font-size: 10px; padding: 1px 5px;
   border: 1px solid var(--stroke-2); border-radius: 4px;
 }
+
+/* =========================================================
+   Faz 2 - Ortak bileşen kütüphanesi
+   Buton, girdi, kart, tablo, rozet, çip, modal, bildirim, iskelet
+   ========================================================= */
+:root { --control-h: 32px; --control-h-sm: 26px; }
+
+/* Odak görünürlüğü: klavye kullanıcısı için her etkileşimli öğede aynı halka. */
+:where(button, [role="button"], a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid rgba(var(--accent-rgb), .75);
+  outline-offset: 2px;
+}
+
+/* Butonlar */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: var(--control-h); padding: 0 12px;
+  border: 1px solid var(--stroke-2); border-radius: var(--radius-sm);
+  background: var(--surface-raised); color: var(--ink-1);
+  font-size: 12.5px; font-weight: 600; line-height: 1;
+  transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+}
+.btn:hover:not(:disabled) { background: var(--soft); border-color: rgba(var(--accent-rgb), .45); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary {
+  background: var(--btn-primary-bg); border-color: var(--btn-primary-border); color: var(--btn-primary-text);
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), .18);
+}
+.btn-primary:hover:not(:disabled) { background: var(--btn-primary-hover); border-color: var(--btn-primary-hover-border); }
+.btn-danger { background: var(--danger); border-color: transparent; color: #fff; }
+.btn-danger-ghost {
+  background: rgba(var(--danger-rgb), .08); border-color: rgba(var(--danger-rgb), .35); color: var(--danger-ghost-text);
+}
+.btn-danger-ghost:hover:not(:disabled) { background: rgba(var(--danger-rgb), .16); border-color: rgba(var(--danger-rgb), .55); }
+.btn-small { height: var(--control-h-sm); padding: 0 9px; font-size: 11.5px; }
+.btn-block { width: 100%; }
+.btn .ui-icon { font-size: 12px; margin-right: 0; }
+
+/* Girdiler */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, .search {
+  height: var(--control-h); padding: 0 10px;
+  border: 1px solid var(--stroke-2); border-radius: var(--radius-sm);
+  background: var(--input-bg); color: var(--ink-1); font-size: 12.5px;
+  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+}
+.search { min-width: 220px; }
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: rgba(var(--accent-rgb), .65);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .14);
+}
+textarea { height: auto; padding: 8px 10px; }
+
+/* Kartlar */
+.card {
+  border: 1px solid var(--stroke-1); border-radius: var(--radius-lg);
+  background: var(--surface-card); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
+  padding: 16px;
+}
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.card-head h3 { margin: 0; font-size: 13.5px; }
+
+/* Tablolar */
+.table-wrap {
+  border: 1px solid var(--stroke-1); border-radius: var(--radius-lg);
+  overflow: auto; background: var(--surface-card);
+}
+thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--surface-raised); color: var(--ink-3);
+  font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+  padding: 9px 12px; border-bottom: 1px solid var(--stroke-1); text-align: left; white-space: nowrap;
+}
+tbody td { padding: 8px 12px; border-bottom: 1px solid var(--stroke-1); font-size: 12.5px; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: var(--soft); }
+.mono, td.mono { font-variant-numeric: tabular-nums; }
+
+/* Rozetler */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border: 1px solid var(--stroke-1); border-radius: 999px;
+  background: var(--soft); color: var(--badge-text); font-size: 10.5px; font-weight: 700;
+}
+.badge-green { background: rgba(var(--green-rgb), .12); border-color: rgba(var(--green-rgb), .35); color: var(--green); }
+.badge-warn { background: rgba(var(--warn-rgb), .12); border-color: rgba(var(--warn-rgb), .35); color: var(--warn); }
+.badge-danger { background: rgba(var(--danger-rgb), .12); border-color: rgba(var(--danger-rgb), .35); color: var(--danger); }
+
+/* Çipler */
+.chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+  border: 1px solid var(--stroke-2); border-radius: 999px;
+  background: transparent; color: var(--ink-2); font-size: 11.5px;
+}
+.chip-active { background: var(--accent-soft); border-color: rgba(var(--accent-rgb), .5); color: var(--active-text); }
+
+/* Modallar */
+.modal-backdrop { background: var(--overlay); backdrop-filter: blur(6px); }
+.modal { border-radius: var(--radius-xl); border: 1px solid var(--stroke-2); box-shadow: 0 30px 90px rgba(0, 0, 0, .5); }
+.modal h2 { font-size: 16px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+
+/* Bildirim ve geri bildirim */
+.toast { border-radius: var(--radius-lg); border: 1px solid var(--stroke-2); box-shadow: 0 16px 40px rgba(0, 0, 0, .35); }
+
+/* Boş durum ve iskelet */
+.empty { color: var(--ink-3); }
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--soft) 25%, var(--track) 37%, var(--soft) 63%);
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+}
+@keyframes skeleton-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
+/* Kaydırma çubukları */
+* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb); border: 2px solid transparent; border-radius: 999px; background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
