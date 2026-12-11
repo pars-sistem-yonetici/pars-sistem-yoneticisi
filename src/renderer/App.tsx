@@ -3059,12 +3059,12 @@ export default function App() {
 
           {tab === 'updates' && (
             <section className="page">
-              <div className="toolbar">
+              <header className="page-head">
                 <div>
-                  <h2><UiIcon label="{count} uygulama için güncelleme var" />{updates.length ? tf('{count} uygulama için güncelleme var', { count: updates.length }) : t('Tüm programlar güncel')}</h2>
-                  <p className="muted">{updates.length ? t('Seçili güncellemeleri uygulayın veya tümünü tek seferde güncelleyin.') : t('Seçili kaynak taraması tamamlandı; güncellenmesi gereken uygulama bulunamadı.')}</p>
+                  <h2><UiIcon label="Güncellemeler" />{t('Güncellemeler')}</h2>
+                  <p className="muted">{updates.length ? tf('{count} uygulama için güncelleme var', { count: updates.length }) : t('Tüm programlar güncel')}</p>
                 </div>
-                <div className="toolbar-actions">
+                <div className="page-actions">
                   <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}><UiIcon label="Yeniden tara" />{t('Yeniden tara')}</button>
                   <button
                     className="btn btn-primary"
@@ -3079,7 +3079,7 @@ export default function App() {
                     </button>
                   )}
                 </div>
-              </div>
+              </header>
               <SourceDock
                 value={updateSource}
                 onChange={(source) => {
@@ -3090,6 +3090,44 @@ export default function App() {
                 title={t('Güncelleme kaynağı')} titleIcon="RefreshCw"
                 sources={UPDATE_DOCK_SOURCES}
               />
+              {updates.length ? (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th className="col-check"><input type="checkbox" checked={selectedUpdates.size === updates.length} onChange={() => toggleAll(updates, pkgKey, selectedUpdates, setSelectedUpdates)} /></th>
+                        <th>{t('Uygulama')}</th><th>{t('Kimlik')}</th><th>{t('Mevcut')}</th><th>{t('Yeni')}</th><th>{t('Kaynak')}</th><th className="col-actions">{t('İşlem')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {updates.map((pkg) => (
+                        <tr key={pkgKey(pkg)}>
+                          <td><input type="checkbox" checked={selectedUpdates.has(pkgKey(pkg))} onChange={() => toggle(setSelectedUpdates, pkgKey(pkg))} /></td>
+                          <td><div className="cell-app"><Avatar name={pkg.name} src={updateIcon(pkg, apps)} /><b>{pkg.name}</b></div></td>
+                          <td className="mono">{pkg.ident}</td>
+                          <td><span className="version-current" title={t('Mevcut sürüm')}>{pkg.version}</span></td>
+                          <td><span className="badge badge-green">{pkg.available}</span></td>
+                          <td>{sourceLabel(pkg.source)}</td>
+                          <td className="col-actions">
+                            <div className="row-actions">
+                              <button className="link-btn" onClick={() => void openPackageDetails(pkg)}>{t('Detay')}</button>
+                              <button className="link-btn" title={t('Yalnızca bu hedef sürümü atla')} onClick={() => void ignoreUpdate(pkg, true)}>{t('Sürümü atla')}</button>
+                              <button className="link-btn danger" title={t('Paketin tüm güncellemelerini yok say')} onClick={() => void ignoreUpdate(pkg, false)}>{t('Yok say')}</button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="all-updated">
+                  <div className="all-updated-icon" aria-hidden="true"><Glyph name="Check" size={14} /></div>
+                  <h3><UiIcon label="Tüm programlar güncel" />{t('Tüm programlar güncel')}</h3>
+                  <p className="muted">{t('Kurulu uygulamalarınızın tamamı güncel görünüyor. Yeni sürümler çıktığında burada görebilirsiniz.')}</p>
+                  <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}><UiIcon label="Yeniden tara" />{t('Yeniden tara')}</button>
+                </div>
+              )}
               {ignoredUpdates.length > 0 && (
                 <div className="card">
                   <div className="card-top">
@@ -3151,44 +3189,6 @@ export default function App() {
                     </div>
                   ) : <p className="muted small">{t('Sabitlenmiş paket yok.')}</p>}
                 </div>
-              {updates.length ? (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th className="col-check"><input type="checkbox" checked={selectedUpdates.size === updates.length} onChange={() => toggleAll(updates, pkgKey, selectedUpdates, setSelectedUpdates)} /></th>
-                        <th>{t('Uygulama')}</th><th>{t('Kimlik')}</th><th>{t('Mevcut')}</th><th>{t('Yeni')}</th><th>{t('Kaynak')}</th><th className="col-actions">{t('İşlem')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {updates.map((pkg) => (
-                        <tr key={pkgKey(pkg)}>
-                          <td><input type="checkbox" checked={selectedUpdates.has(pkgKey(pkg))} onChange={() => toggle(setSelectedUpdates, pkgKey(pkg))} /></td>
-                          <td><div className="cell-app"><Avatar name={pkg.name} src={updateIcon(pkg, apps)} /><b>{pkg.name}</b></div></td>
-                          <td className="mono">{pkg.ident}</td>
-                          <td><span className="version-current" title={t('Mevcut sürüm')}>{pkg.version}</span></td>
-                          <td><span className="badge badge-green">{pkg.available}</span></td>
-                          <td>{sourceLabel(pkg.source)}</td>
-                          <td className="col-actions">
-                            <div className="row-actions">
-                              <button className="link-btn" onClick={() => void openPackageDetails(pkg)}>{t('Detay')}</button>
-                              <button className="link-btn" title={t('Yalnızca bu hedef sürümü atla')} onClick={() => void ignoreUpdate(pkg, true)}>{t('Sürümü atla')}</button>
-                              <button className="link-btn danger" title={t('Paketin tüm güncellemelerini yok say')} onClick={() => void ignoreUpdate(pkg, false)}>{t('Yok say')}</button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="all-updated">
-                  <div className="all-updated-icon" aria-hidden="true"><Glyph name="Check" size={14} /></div>
-                  <h3><UiIcon label="Tüm programlar güncel" />{t('Tüm programlar güncel')}</h3>
-                  <p className="muted">{t('Kurulu uygulamalarınızın tamamı güncel görünüyor. Yeni sürümler çıktığında burada görebilirsiniz.')}</p>
-                  <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}><UiIcon label="Yeniden tara" />{t('Yeniden tara')}</button>
-                </div>
-              )}
             </section>
           )}
 
