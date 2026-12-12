@@ -1231,6 +1231,9 @@ export const EN: Record<string, string> = {
   "Mor": "Purple",
   "Gül": "Rose",
   "İçeriğe atla": "Skip to content",
+  "Sysprep paketi oluştur": "Create Sysprep package",
+  "Sysprep paketi oluşturuluyor": "Creating Sysprep package",
+  "Uygulanmış ayarları yeni kullanıcıların varsayılan profiline taşıyan bir PowerShell paketi oluşturur.": "Creates a PowerShell package that mirrors applied settings to the default profile for new users.",
 };
 
 /** Kötü amaçlı yazılım taramasında PowerShell tarafından üretilen sabit bulgu başlıkları. */

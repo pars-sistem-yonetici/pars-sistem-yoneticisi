@@ -5491,6 +5491,10 @@ export default function App() {
                   </select>
                   <input value={tweakQuery} onChange={(event) => setTweakQuery(event.target.value)} placeholder={t('Ayar ara…')} aria-label={t('Ayar ara')} />
                   <button className="btn" onClick={() => void run(t('Ayarlar okunuyor'), async () => setSystemTweaks(await api.tweaksList()))}><UiIcon label="Yenile" />{t('Yenile')}</button>
+                  <button className="btn" title={t('Uygulanmış ayarları yeni kullanıcıların varsayılan profiline taşıyan bir PowerShell paketi oluşturur.')} onClick={() => void run(t('Sysprep paketi oluşturuluyor'), async () => {
+                    const result = await api.tweaksSysprep();
+                    notify(result.ok ? 'ok' : 'info', result.message);
+                  })}><UiIcon label="Sysprep paketi oluştur" />{t('Sysprep paketi oluştur')}</button>
                 </div>
               </div>
               <div className="notice">

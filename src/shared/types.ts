@@ -1079,6 +1079,8 @@ export interface AppApi {
   tweaksList: () => Promise<SystemTweak[]>;
   tweaksSet: (id: string, apply: boolean) => Promise<TweakActionResult>;
   tweaksBackupFolder: () => Promise<string>;
+  /** Uygulanmış HKCU ayarlarını varsayılan profile taşıyan PowerShell paketini üretir. */
+  tweaksSysprep: () => Promise<{ ok: boolean; path: string; count: number; message: string }>;
   profileList: () => Promise<OptimizationProfile[]>;
   profileApply: (id: ProfileId, apply: boolean) => Promise<ProfileApplyResult>;
   dnsProviders: () => Promise<DnsProvider[]>;

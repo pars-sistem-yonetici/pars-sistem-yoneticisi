@@ -183,6 +183,7 @@ const api: AppApi = {
   tweaksList: () => ipcRenderer.invoke('tweaks:list'),
   tweaksSet: (id, apply) => ipcRenderer.invoke('tweaks:set', id, apply),
   tweaksBackupFolder: () => ipcRenderer.invoke('tweaks:backup-folder'),
+  tweaksSysprep: () => ipcRenderer.invoke('tweaks:sysprep'),
   profileList: () => ipcRenderer.invoke('profile:list'),
   profileApply: (id, apply) => ipcRenderer.invoke('profile:apply', id, apply),
   dnsProviders: () => ipcRenderer.invoke('dns:providers'),

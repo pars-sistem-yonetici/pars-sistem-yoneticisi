@@ -456,6 +456,7 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'autoruns:set': [autorunItem, bool],
   'privacy:set': [privacyTweak, bool],
   'tweaks:set': [str({ min: 2, max: 120, pattern: /^[a-z0-9-]+$/ }), bool],
+  'tweaks:sysprep': [],
   'profile:apply': [oneOf(PROFILE_IDS), bool],
   'dns:switch': [oneOf(DNS_PROVIDER_IDS)],
   'power:set': [str({ min: 36, max: 36, pattern: /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/ })],
@@ -926,6 +927,7 @@ export function registerIpc(): void {
   register('tweaks:set', (_event, id: string, apply: boolean) =>
     tweaksService.setTweak(id, apply, logger(m('sistem ayarı', 'system setting'))));
   register('tweaks:backup-folder', () => tweaksService.tweakBackupFolder());
+  register('tweaks:sysprep', () => tweaksService.buildSysprepScript());
   register('profile:list', () => tweaksService.profileList());
   register('profile:apply', (_event, id: Parameters<typeof tweaksService.applyProfile>[0], apply: boolean) =>
     tweaksService.applyProfile(id, apply, logger(m('optimizasyon profili', 'optimization profile'))));

@@ -38,6 +38,8 @@ const DNSCACHE = 'SYSTEM\\CurrentControlSet\\Services\\Dnscache\\Parameters';
 const ADVANCED = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced';
 const SESSION = 'SYSTEM\\CurrentControlSet\\Control\\Session Manager';
 const POLICIES_SYSTEM = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System';
+const EDGE_POLICY = 'SOFTWARE\\Policies\\Microsoft\\Edge';
+const PAINT_POLICY = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint';
 
 function reg(
   id: string, title: string, description: string, category: TweakCategory,
@@ -205,6 +207,10 @@ const PRIVACY: Definition[] = [
   reg('copilot-policy', m('Copilot ilkesi', 'Copilot policy'), m('Copilot özelliğini ilke ile tamamen kapatır (düğmeyi gizlemekten farklıdır).', 'Disables the Copilot feature entirely via policy (beyond hiding its button).'), 'privacy', 'HKCU', 'Software\\Policies\\Microsoft\\Windows\\WindowsCopilot', 'TurnOffWindowsCopilot', '1'),
   reg('content-suggestions', m('Başlat menüsünde önerilen içerik', 'Suggested content in Start'), m('Başlat menüsündeki önerilen içerik kartlarını kapatır.', 'Turns off suggested content cards in the Start menu.'), 'privacy', 'HKCU', 'Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', 'SubscribedContent-338388Enabled', '0'),
   reg('silent-app-suggestions', m('Sessiz uygulama önerileri', 'Silent app suggestions'), m('Windows’un istem dışı uygulama önermesini engeller.', 'Prevents Windows from silently suggesting apps.'), 'privacy', 'HKCU', 'Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', 'SilentInstalledAppsEnabled', '0'),
+  reg('edge-copilot-sidebar', m('Edge kenar çubuğu ve Copilot', 'Edge sidebar and Copilot'), m('Microsoft Edge kenar çubuğunu (Copilot dahil) ilke ile kapatır.', 'Disables the Microsoft Edge sidebar (including Copilot) via policy.'), 'privacy', 'HKLM', EDGE_POLICY, 'HubsSidebarEnabled', '0'),
+  reg('edge-bing-search', m('Edge’de Bing araması', 'Bing search in Edge'), m('Edge adres çubuğunda Bing arama önerilerini kapatır.', 'Disables Bing search suggestions in the Edge address bar.'), 'privacy', 'HKLM', EDGE_POLICY, 'BingSearchEnabled', '0'),
+  reg('paint-cocreator', m('Paint Image Creator', 'Paint Image Creator'), m('Paint’teki yapay zekâ görsel üretimini kapatır.', 'Disables AI image generation in Paint.'), 'privacy', 'HKLM', PAINT_POLICY, 'DisableCocreator', '1'),
+  reg('paint-generative-fill', m('Paint üretken dolgu', 'Paint generative fill'), m('Paint’teki üretken dolgu özelliğini kapatır.', 'Disables the generative fill feature in Paint.'), 'privacy', 'HKLM', PAINT_POLICY, 'DisableGenerativeFill', '1'),
 ];
 
 /** Servis Yönetimi — 10 */
@@ -431,6 +437,72 @@ export async function applyProfile(id: ProfileId, apply: boolean, onLine?: LogFn
     message: failed.length === 0
       ? mf('{title} profili {status}: {count} ayar.', '{title} profile {status}: {count} settings.', { title: profile.title, status: apply ? m('uygulandı', 'applied') : m('geri alındı', 'reverted'), count: applied.length })
       : mf('{ok} ayar tamamlandı, {bad} ayar başarısız. Ayrıntıları inceleyin.', '{ok} settings completed, {bad} settings failed. Review the details.', { ok: applied.length, bad: failed.length }),
+  };
+}
+
+export interface SysprepScriptResult {
+  ok: boolean;
+  path: string;
+  count: number;
+  message: string;
+}
+
+/**
+ * Geçerli kullanıcıda uygulanmış HKCU kayıt ayarlarını, yeni kullanıcılar için
+ * varsayılan profile kopyalayan bir PowerShell paketi üretir. Hive yükleme
+ * yönetici yetkisi ve sistem profili değişikliği gerektirdiğinden uygulama bunu
+ * kendisi yapmaz; betik incelenip yönetici olarak çalıştırılır.
+ */
+export async function buildSysprepScript(): Promise<SysprepScriptResult> {
+  const definitions = new Map(DEFINITIONS.map((def) => [def.id, def]));
+  const rows = (await listTweaks()).filter((item) => item.mode === 'registry' && item.hive === 'HKCU' && item.applied);
+  if (!rows.length) {
+    return { ok: false, path: '', count: 0, message: m('Aktarılabilecek uygulanmış ayar yok.', 'No applied settings to mirror.') };
+  }
+  const items = rows.map((item) => {
+    const def = definitions.get(item.id);
+    return `    @{ key = ${psLiteral(item.location)}; name = ${psLiteral(item.name)}; type = ${psLiteral(def?.type ?? 'DWord')}; value = ${psLiteral(item.value)} },`;
+  }).join('\r\n');
+  const script = [
+    '# Pars Sistem Yöneticisi - Sysprep ayar paketi',
+    '# Geçerli kullanıcıda uygulanmış kayıt ayarlarını yeni kullanıcıların varsayılan profiline kopyalar.',
+    '# Yönetici olarak çalıştırın. Her ayar öncesi ilgili anahtarın .reg yedeği alınır.',
+    "$ErrorActionPreference = 'Stop'",
+    "$hiveFile = Join-Path $env:SystemDrive 'Users\\Default\\NTUSER.DAT'",
+    'if (-not (Test-Path -LiteralPath $hiveFile)) { throw "Varsayılan profil bulunamadı: $hiveFile" }',
+    "$mount = 'HKU\\ParsSysprep'",
+    "$backupDir = Join-Path $env:LOCALAPPDATA 'ParsSistemYoneticisi\\sysprep_backups'",
+    'New-Item -ItemType Directory -Force -Path $backupDir | Out-Null',
+    '& reg.exe load $mount $hiveFile | Out-Null',
+    "if ($LASTEXITCODE -ne 0) { throw 'Varsayılan profil yüklenemedi; betiği yönetici olarak çalıştırın.' }",
+    'try {',
+    '  $items = @(',
+    items,
+    '  )',
+    "  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'",
+    '  foreach ($item in $items) {',
+    '    $full = "$mount\\$($item.key)"',
+    '    $backup = Join-Path $backupDir ("{0}-{1}.reg" -f $item.name, $stamp)',
+    '    & reg.exe export $full $backup /y 2>$null | Out-Null',
+    "    $type = switch ($item.type) { 'DWord' { 'REG_DWORD' } 'QWord' { 'REG_QWORD' } default { 'REG_SZ' } }",
+    '    & reg.exe add $full /v $item.name /t $type /d $item.value /f | Out-Null',
+    '    if ($LASTEXITCODE -ne 0) { Write-Warning "Uygulanamadı: $($item.name)" }',
+    '  }',
+    '} finally {',
+    '  [gc]::Collect(); [gc]::WaitForPendingFinalizers()',
+    '  & reg.exe unload $mount | Out-Null',
+    '}',
+    'Write-Host "Tamamlandı. Yedekler: $backupDir"',
+  ].join('\r\n');
+
+  const folder = path.join(app.getPath('userData'), 'sysprep');
+  fs.mkdirSync(folder, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const target = path.join(folder, `sysprep-ayarlari-${stamp}.ps1`);
+  fs.writeFileSync(target, `\uFEFF${script}\r\n`, 'utf8');
+  return {
+    ok: true, path: target, count: rows.length,
+    message: mf('{count} ayar için Sysprep paketi oluşturuldu: {path}', 'Sysprep package created for {count} settings: {path}', { count: rows.length, path: target }),
   };
 }
 
