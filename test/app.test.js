@@ -37,6 +37,7 @@ const power = load('main/services/power.js');
 const updates = load('main/services/updates.js');
 const winget = load('main/services/winget.js');
 const ipcGuard = load('main/ipc-guard.js');
+const cleanup = load('main/services/cleanup-rules.js');
 
 test('katalog seçim anahtarları benzersiz', () => {
   const keys = catalog.CATALOG.map(catalog.recKey);
@@ -96,6 +97,19 @@ test('winget bilinmeyen sürümü güncelleme saymaz', () => {
   assert.equal(winget.hasUpdate(pkg('Unknown')), false);
   assert.equal(winget.hasUpdate(pkg('n/a')), false);
   assert.equal(winget.hasUpdate(pkg('2.0')), true);
+});
+
+test('temizlik kural kataloğu benzersiz ve eksiksiz', () => {
+  const rules = cleanup.CLEANUP_RULES;
+  assert.ok(rules.length >= 10);
+  const keys = rules.map((rule) => rule.key);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const rule of rules) {
+    assert.ok(rule.name && rule.description, rule.key);
+    assert.ok(rule.dirs || rule.files || rule.action, rule.key);
+  }
+  assert.equal(rules.filter((rule) => rule.action === 'recycle').length, 1);
+  assert.equal(rules.filter((rule) => rule.action === 'flushdns').length, 1);
 });
 
 test('IPC doğrulayıcıları tip ve sınırları uygular', () => {

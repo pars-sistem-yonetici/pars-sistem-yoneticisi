@@ -3,6 +3,7 @@ import path from 'path';
 import type { CleanResult, CleanTarget } from '../../shared/types';
 import { LogFn, directorySize, humanSize, isProtectedPath, isRuntimePath, isSafeEntry, removeTree, runCommand, runPowerShell } from '../util';
 import { appendCleanupLog, type CleanupLogEntry } from './cleanupLog';
+import { CLEANUP_RULES, cleanupContext } from './cleanup-rules';
 import { exclusionReason, isExcludedPath } from './exclusions';
 import { m, mf } from '../i18n-main';
 
@@ -34,97 +35,20 @@ export function targetsWithDrives(drives: string[] = []): CleanTarget[] {
   return items;
 }
 
-/** Yalnızca gerçek alt klasörleri döner; sembolik bağlantıları asla izlemez. */
-function childDirs(root: string): string[] {
-  try {
-    return fs.readdirSync(root, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
-      .map((entry) => path.join(root, entry.name));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Edge/Chrome profillerinin yalnızca cache alt klasörleri ile Firefox cache2
- * klasörleri. Profil köklerinin kendisi hiçbir zaman hedefe eklenmez.
- */
-function browserCacheDirs(local: string): string[] {
-  const roots: string[] = [];
-  for (const userData of [
-    path.join(local, 'Microsoft', 'Edge', 'User Data'),
-    path.join(local, 'Google', 'Chrome', 'User Data'),
-  ]) {
-    for (const profile of childDirs(userData)) {
-      for (const cache of ['Cache', 'Code Cache', 'GPUCache']) {
-        const candidate = path.join(profile, cache);
-        if (fs.existsSync(candidate)) roots.push(candidate);
-      }
-    }
-  }
-  const firefox = path.join(local, 'Mozilla', 'Firefox', 'Profiles');
-  for (const profile of childDirs(firefox)) {
-    const candidate = path.join(profile, 'cache2');
-    if (fs.existsSync(candidate)) roots.push(candidate);
-  }
-  return roots;
-}
-
-/** Yalnızca yeniden indirilebilir paket önbellekleri; proje/node_modules değil. */
-function developerCacheDirs(local: string, home: string): string[] {
-  return [
-    path.join(local, 'npm-cache'),
-    path.join(local, 'npm', 'cache'),
-    path.join(home, '.nuget', 'packages'),
-    path.join(local, 'pip', 'Cache'),
-  ];
-}
-
 export function targets(): CleanTarget[] {
-  const home = env('USERPROFILE', 'C:\\Users\\user');
-  const local = env('LOCALAPPDATA', path.join(home, 'AppData', 'Local'));
-  const windows = env('WINDIR', 'C:\\Windows');
-  const programData = env('PROGRAMDATA', 'C:\\ProgramData');
-  const temp = env('TEMP', path.join(local, 'Temp'));
-  const explorer = path.join(local, 'Microsoft', 'Windows', 'Explorer');
-
-  const items: CleanTarget[] = [
-    { key: 'user_temp', name: m('Kullanıcı Geçici Dosyaları', 'User Temporary Files'), description: m('Uygulamaların oluşturduğu geçici dosyalar (%TEMP%).', 'Temporary files created by applications (%TEMP%).'), dirs: [temp], files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false },
-    { key: 'windows_temp', name: m('Windows Geçici Dosyaları', 'Windows Temporary Files'), description: m('Sistem genelindeki geçici dosyalar; bazıları açık uygulamalarca kullanılabilir.', 'System-wide temporary files; some may be in use by open applications.'), dirs: [path.join(windows, 'Temp')], files: [], action: '', needsAdmin: true, size: 0, count: 0, available: false },
-    { key: 'thumbnails', name: m('Küçük Resim Önbelleği', 'Thumbnail Cache'), description: m('Gezginin küçük resim/simge veritabanları; gerektiğinde yeniden oluşturulur.', 'Explorer thumbnail/icon databases; recreated as needed.'), dirs: [], files: [path.join(explorer, 'thumbcache_*.db'), path.join(explorer, 'iconcache_*.db')], action: '', needsAdmin: false, size: 0, count: 0, available: false },
-    { key: 'windows_update', name: m('Windows Update İndirmeleri', 'Windows Update Downloads'), description: m('İndirilen güncelleme kurulum dosyaları; gerekirse yeniden indirilir.', 'Downloaded update installation files; can be downloaded again if needed.'), dirs: [path.join(windows, 'SoftwareDistribution', 'Download')], files: [], action: '', needsAdmin: true, size: 0, count: 0, available: false },
-    { key: 'error_reports', name: m('Hata Raporları', 'Error Reports'), description: m('Windows Error Reporting kuyruğu ve arşivi.', 'Windows Error Reporting queue and archive.'), dirs: [
-      path.join(local, 'Microsoft', 'Windows', 'WER', 'ReportQueue'),
-      path.join(local, 'Microsoft', 'Windows', 'WER', 'ReportArchive'),
-      path.join(programData, 'Microsoft', 'Windows', 'WER', 'ReportQueue'),
-      path.join(programData, 'Microsoft', 'Windows', 'WER', 'ReportArchive'),
-    ], files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false },
-    { key: 'internet_cache', name: m('İnternet Önbelleği', 'Internet Cache'), description: m('WinINet geçici internet dosyaları.', 'WinINet temporary internet files.'), dirs: [path.join(local, 'Microsoft', 'Windows', 'INetCache')], files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false },
-    {
-      key: 'delivery_optimization', name: m('Delivery Optimization Önbelleği', 'Delivery Optimization Cache'),
-      description: m('Windows Update eşler arası indirme önbelleği; gerektiğinde yeniden indirilir.', 'Windows Update peer-to-peer download cache; can be downloaded again if needed.'),
-      dirs: [path.join(local, 'Microsoft', 'Windows', 'DeliveryOptimization'), path.join(windows, 'SoftwareDistribution', 'DeliveryOptimization')],
-      files: [], action: '', needsAdmin: true, size: 0, count: 0, available: false,
-    },
-    {
-      key: 'browser_cache', name: m('Tarayıcı Önbellekleri', 'Browser Caches'),
-      description: m('Yalnızca Edge/Chrome Cache, Code Cache, GPUCache ve Firefox cache2 klasörleri. Çerez, geçmiş ve parolalara dokunulmaz.', 'Only Edge/Chrome Cache, Code Cache, GPUCache and Firefox cache2 folders. Cookies, history and passwords are untouched.'),
-      dirs: browserCacheDirs(local), files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false,
-    },
-    {
-      key: 'developer_cache', name: m('Geliştirici Paket Önbellekleri', 'Developer Package Caches'),
-      description: m('npm, NuGet ve pip önbellekleri. Paketler gerektiğinde yeniden indirilir; proje klasörleri dahil edilmez.', 'npm, NuGet and pip caches. Packages can be downloaded again if needed; project folders are not included.'),
-      dirs: developerCacheDirs(local, home), files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false,
-    },
-    {
-      key: 'winget_cache', name: m('winget Kurulum Önbelleği', 'winget Installer Cache'),
-      description: m('winget’in yeniden indirilebilir geçici kurulum dosyaları. Kullanımda olan dosyalar atlanır; Links ve Packages klasörlerine dokunulmaz.', 'Re-downloadable temporary winget installer files. Files in use are skipped; Links and Packages folders are untouched.'),
-      dirs: [path.join(temp, 'WinGet', 'cache'), path.join(local, 'Microsoft', 'WinGet', 'Cache')],
-      files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false,
-    },
-    { key: 'dns', name: m('DNS Önbelleği', 'DNS Cache'), description: m('Çözülmüş alan adı kayıtlarını temizler (ipconfig /flushdns).', 'Clears resolved domain name records (ipconfig /flushdns).'), dirs: [], files: [], action: 'flushdns', needsAdmin: false, size: 0, count: 0, available: true },
-    { key: 'recycle', name: m('Geri Dönüşüm Kutusu', 'Recycle Bin'), description: m('Silinmiş dosyaları kalıcı olarak kaldırır. GERİ ALINAMAZ!', 'Permanently removes deleted files. CANNOT BE UNDONE!'), dirs: [], files: [], action: 'recycle', needsAdmin: false, size: 0, count: 0, available: true },
-  ];
+  const ctx = cleanupContext();
+  const items: CleanTarget[] = CLEANUP_RULES.map((rule) => ({
+    key: rule.key,
+    name: rule.name,
+    description: rule.description,
+    dirs: rule.dirs ? rule.dirs(ctx) : [],
+    files: rule.files ? rule.files(ctx) : [],
+    action: rule.action ?? '',
+    needsAdmin: rule.needsAdmin,
+    size: 0,
+    count: 0,
+    available: false,
+  }));
 
   for (const item of items) {
     if (item.action) continue;
