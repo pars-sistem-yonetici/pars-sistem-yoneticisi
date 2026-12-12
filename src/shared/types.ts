@@ -753,6 +753,15 @@ export interface DiskExtension {
   files: number;
 }
 
+/** Önceki taramaya göre bir klasörün boyut değişimi. */
+export interface DiskSpaceChange {
+  path: string;
+  name: string;
+  before: number;
+  after: number;
+  delta: number;
+}
+
 export interface DiskAnalysisResult {
   root: string;
   total: number;
@@ -763,6 +772,10 @@ export interface DiskAnalysisResult {
   tree: DiskTreeNode[];
   durationMs: number;
   errors: string[];
+  /** Aynı kök daha önce tarandıysa en çok değişen klasörler. */
+  changes?: DiskSpaceChange[];
+  /** Karşılaştırmanın yapıldığı önceki taramanın zamanı. */
+  previousAt?: string;
 }
 
 /**IPC şeması ile arayüz listesinin aynı kimlikleri kullanması için tek kaynak. */

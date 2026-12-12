@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import type { DiskAnalysisResult, DiskExtension, DiskTreeNode, LargeFile } from '../../shared/types';
+import { app } from 'electron';
+import type { DiskAnalysisResult, DiskExtension, DiskSpaceChange, DiskTreeNode, LargeFile } from '../../shared/types';
 import { directorySize, isProtectedPath, isRuntimePath } from '../util';
 import { m } from '../i18n-main';
 import { isExcludedPath } from './exclusions';
@@ -14,6 +15,78 @@ const MAX_DEPTH = 3;
 const MAX_CHILDREN = 300;
 const MAX_NODES = 6000;
 const MAX_TOP_FILES = 60;
+
+/** Disk analizi geçmişi: aynı kökün önceki taramasıyla karşılaştırma için saklanır. */
+interface HistoryEntry {
+  at: string;
+  total: number;
+  folders: Record<string, number>;
+}
+
+interface HistoryFile {
+  version: 1;
+  roots: Record<string, HistoryEntry>;
+}
+
+const HISTORY_LIMIT = 10;
+const MAX_HISTORY_FOLDERS = 600;
+const MIN_CHANGE = 1024 * 1024;
+
+function historyPath(): string {
+  return path.join(app.getPath('userData'), 'analysis-history.json');
+}
+
+function loadHistory(): HistoryFile {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(historyPath(), 'utf8')) as HistoryFile;
+    if (parsed && parsed.version === 1 && parsed.roots && typeof parsed.roots === 'object') return parsed;
+  } catch {
+    // İlk tarama veya bozuk dosya: geçmiş yok sayılır.
+  }
+  return { version: 1, roots: {} };
+}
+
+function saveHistory(data: HistoryFile): void {
+  try {
+    fs.mkdirSync(path.dirname(historyPath()), { recursive: true });
+    fs.writeFileSync(historyPath(), JSON.stringify(data), 'utf8');
+  } catch {
+    // Geçmiş yazılamazsa tarama sonucu yine döner.
+  }
+}
+
+/** Önceki taramayla farkı hesaplar ve güncel taramayı geçmişe yazar. */
+function trackChanges(root: string, total: number, tree: DiskTreeNode[]): Pick<DiskAnalysisResult, 'changes' | 'previousAt'> {
+  const folders: Record<string, number> = { [root]: total };
+  for (const node of tree) {
+    folders[node.path] = node.size;
+    for (const child of node.children) folders[child.path] = child.size;
+  }
+  const trimmed: Record<string, number> = {};
+  for (const [folder, size] of Object.entries(folders).sort((a, b) => b[1] - a[1]).slice(0, MAX_HISTORY_FOLDERS)) {
+    trimmed[folder] = size;
+  }
+
+  const history = loadHistory();
+  const previous = history.roots[root];
+  const changes: DiskSpaceChange[] = previous
+    ? Object.entries(trimmed)
+      .map(([folder, after]) => {
+        const before = previous.folders[folder] ?? 0;
+        return { path: folder, name: path.basename(folder) || folder, before, after, delta: after - before };
+      })
+      .filter((row) => Math.abs(row.delta) >= MIN_CHANGE)
+      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+      .slice(0, 12)
+    : [];
+
+  history.roots[root] = { at: new Date().toISOString(), total, folders: trimmed };
+  history.roots = Object.fromEntries(
+    Object.entries(history.roots).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, HISTORY_LIMIT),
+  );
+  saveHistory(history);
+  return { changes, previousAt: previous?.at };
+}
 
 /** Bir sürücü/klasörün alan dağılımını tek geçişte çıkarır (salt okunur). */
 export function analyzeDisk(rootInput: string): DiskAnalysisResult {
@@ -140,6 +213,7 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
     .sort((a, b) => b.size - a.size)
     .slice(0, 40);
 
+  const sortedTree = tree.sort((a, b) => b.size - a.size);
   return {
     root,
     total: rootSize,
@@ -147,8 +221,9 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
     folders,
     topFiles: large.slice(0, MAX_TOP_FILES),
     extensions: extensionRows,
-    tree: tree.sort((a, b) => b.size - a.size),
+    tree: sortedTree,
     durationMs: Date.now() - started,
     errors,
+    ...trackChanges(root, rootSize, sortedTree),
   };
 }

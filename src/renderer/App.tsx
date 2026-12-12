@@ -402,6 +402,78 @@ function treemap(nodes: DiskTreeNode[], width = 100, height = 100): TreemapCell[
   return cells;
 }
 
+interface SunburstArc {
+  key: string;
+  d: string;
+  color: string;
+  title: string;
+  path: string;
+}
+
+function polarPoint(cx: number, cy: number, radius: number, angle: number): { x: number; y: number } {
+  const rad = ((angle - 90) * Math.PI) / 180;
+  return { x: cx + radius * Math.cos(rad), y: cy + radius * Math.sin(rad) };
+}
+
+/** İki yarıçap ve açı aralığı için halka dilimi (SVG path) üretir. */
+function arcPath(cx: number, cy: number, inner: number, outer: number, start: number, end: number): string {
+  const sweep = Math.min(359.99, Math.max(0.01, end - start));
+  const p1 = polarPoint(cx, cy, outer, start);
+  const p2 = polarPoint(cx, cy, outer, start + sweep);
+  const p3 = polarPoint(cx, cy, inner, start + sweep);
+  const p4 = polarPoint(cx, cy, inner, start);
+  const large = sweep > 180 ? 1 : 0;
+  return `M ${p1.x} ${p1.y} A ${outer} ${outer} 0 ${large} 1 ${p2.x} ${p2.y} L ${p3.x} ${p3.y} A ${inner} ${inner} 0 ${large} 0 ${p4.x} ${p4.y} Z`;
+}
+
+/** Disk ağacından halkalı (sunburst) dilimler üretir; her halka üst dilimin açısını böler. */
+function sunburstArcs(nodes: DiskTreeNode[], depth: number): SunburstArc[] {
+  const arcs: SunburstArc[] = [];
+  const addRing = (items: DiskTreeNode[], level: number, inner: number, outer: number, start: number, span: number, hue: number) => {
+    const ringTotal = items.reduce((sum, node) => sum + Math.max(0, node.size), 0) || 1;
+    let cursor = start;
+    items.forEach((node, index) => {
+      const slice = (Math.max(0, node.size) / ringTotal) * span;
+      if (slice <= 0.05) { cursor += slice; return; }
+      const color = `hsl(${(hue + index * 17) % 360} 52% ${level === 1 ? 53 : 42}%)`;
+      arcs.push({
+        key: `${level}-${node.path}`,
+        d: arcPath(100, 100, inner, outer, cursor, cursor + slice),
+        color,
+        title: `${node.name} - ${sizeText(node.size)}`,
+        path: node.path,
+      });
+      if (level < depth && node.children.length) addRing(node.children, level + 1, outer + 2, outer + 20, cursor, slice, hue + index * 17);
+      cursor += slice;
+    });
+  };
+  addRing(nodes, 1, 34, 56, 0, 360, 28);
+  return arcs;
+}
+
+function Sunburst({ nodes, total, depth, onOpen, t }: {
+  nodes: DiskTreeNode[];
+  total: number;
+  depth: number;
+  onOpen: (path: string) => void;
+  t: (text: string) => string;
+}) {
+  const arcs = useMemo(() => sunburstArcs(nodes, depth), [nodes, depth]);
+  if (!arcs.length) return <p className="empty">{t('Gösterilecek klasör yok.')}</p>;
+  return (
+    <svg className="sunburst" viewBox="0 0 200 200" role="img" aria-label={t('Disk kullanımı güneş patlaması grafiği')}>
+      {arcs.map((arc) => (
+        <path key={arc.key} d={arc.d} fill={arc.color} className="sunburst-arc" onClick={() => onOpen(arc.path)}>
+          <title>{arc.title}</title>
+        </path>
+      ))}
+      <circle cx="100" cy="100" r="32" className="sunburst-hole" />
+      <text x="100" y="98" textAnchor="middle" className="sunburst-total">{sizeText(total)}</text>
+      <text x="100" y="108" textAnchor="middle" className="sunburst-caption">{t('Toplam')}</text>
+    </svg>
+  );
+}
+
 function appKey(app: InstalledApp): string {
   return app.ident || `${app.name}|${app.publisher}`;
 }
@@ -832,6 +904,8 @@ export default function App() {
   // Disk analizi
   const [analysisRoot, setAnalysisRoot] = useState('');
   const [analysisResult, setAnalysisResult] = useState<DiskAnalysisResult | null>(null);
+  const [analysisView, setAnalysisView] = useState<'treemap' | 'sunburst'>('treemap');
+  const [sunburstDepth, setSunburstDepth] = useState(2);
   // Sistem onarımı
   const [repairResult, setRepairResult] = useState<RepairResult | null>(null);
   const [repairBackupPath, setRepairBackupPath] = useState('');
@@ -5257,23 +5331,57 @@ export default function App() {
                     <div className="stat"><span>{t('Süre')}</span><b>{(analysisResult.durationMs / 1000).toFixed(1)} sn</b></div>
                   </div>
                   <div className="card">
-                    <div className="card-top"><h3 style={{ margin: 0 }}><UiIcon label="Alan haritası" />{t('Alan haritası')}</h3><span className="muted small">{analysisResult.root}</span></div>
-                    <div className="treemap">
-                      {treemap(analysisResult.tree).map((cell) => (
-                        <button
-                          key={cell.node.path}
-                          className="treemap-cell"
-                          style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
-                          title={`${cell.node.name} — ${sizeText(cell.node.size)}`}
-                          onClick={() => void api.openPath(cell.node.path)}
-                        >
-                          <span>{cell.node.name}</span>
-                          <small>{sizeText(cell.node.size)}</small>
-                        </button>
-                      ))}
-                      {!analysisResult.tree.length && <p className="empty">{t('Gösterilecek klasör yok.')}</p>}
+                    <div className="card-top">
+                      <h3 style={{ margin: 0 }}><UiIcon label="Alan haritası" />{t('Alan haritası')}</h3>
+                      <div className="row-actions">
+                        <button className={`chip ${analysisView === 'treemap' ? 'chip-active' : ''}`} onClick={() => setAnalysisView('treemap')}>{t('Treemap')}</button>
+                        <button className={`chip ${analysisView === 'sunburst' ? 'chip-active' : ''}`} onClick={() => setAnalysisView('sunburst')}>{t('Güneş patlaması')}</button>
+                        {analysisView === 'sunburst' && (
+                          <select value={sunburstDepth} onChange={(event) => setSunburstDepth(Number(event.target.value))} aria-label={t('Halka derinliği')}>
+                            <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                          </select>
+                        )}
+                        <span className="muted small">{analysisResult.root}</span>
+                      </div>
                     </div>
+                    {analysisView === 'treemap' ? (
+                      <div className="treemap">
+                        {treemap(analysisResult.tree).map((cell) => (
+                          <button
+                            key={cell.node.path}
+                            className="treemap-cell"
+                            style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
+                            title={`${cell.node.name} — ${sizeText(cell.node.size)}`}
+                            onClick={() => void api.openPath(cell.node.path)}
+                          >
+                            <span>{cell.node.name}</span>
+                            <small>{sizeText(cell.node.size)}</small>
+                          </button>
+                        ))}
+                        {!analysisResult.tree.length && <p className="empty">{t('Gösterilecek klasör yok.')}</p>}
+                      </div>
+                    ) : (
+                      <Sunburst nodes={analysisResult.tree} total={analysisResult.total} depth={sunburstDepth} onOpen={(target) => void api.openPath(target)} t={t} />
+                    )}
                   </div>
+                  {analysisResult.changes && analysisResult.changes.length > 0 && (
+                    <div className="card">
+                      <div className="card-top">
+                        <h3 style={{ margin: 0 }}><UiIcon label="Önceki taramaya göre" />{t('Önceki taramaya göre değişim')}</h3>
+                        {analysisResult.previousAt && <span className="muted small">{new Date(analysisResult.previousAt).toLocaleString()}</span>}
+                      </div>
+                      <div className="mini-list">
+                        {analysisResult.changes.map((row) => (
+                          <div key={row.path} className="mini-row" title={row.path}>
+                            <span className="line">{row.name}</span>
+                            <span className="mono small" style={{ color: row.delta >= 0 ? 'var(--danger)' : 'var(--green)' }}>
+                              {row.delta >= 0 ? '+' : '−'}{sizeText(Math.abs(row.delta))}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="two-column">
                     <div className="card">
                       <h3><UiIcon label="Uzantılara göre" />{t('Uzantılara göre')}</h3>

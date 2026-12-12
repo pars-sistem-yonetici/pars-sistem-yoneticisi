@@ -1234,6 +1234,11 @@ export const EN: Record<string, string> = {
   "Sysprep paketi oluştur": "Create Sysprep package",
   "Sysprep paketi oluşturuluyor": "Creating Sysprep package",
   "Uygulanmış ayarları yeni kullanıcıların varsayılan profiline taşıyan bir PowerShell paketi oluşturur.": "Creates a PowerShell package that mirrors applied settings to the default profile for new users.",
+  "Treemap": "Treemap",
+  "Güneş patlaması": "Sunburst",
+  "Halka derinliği": "Ring depth",
+  "Disk kullanımı güneş patlaması grafiği": "Disk usage sunburst chart",
+  "Önceki taramaya göre değişim": "Change since previous scan",
 };
 
 /** Kötü amaçlı yazılım taramasında PowerShell tarafından üretilen sabit bulgu başlıkları. */
