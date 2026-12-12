@@ -65,6 +65,7 @@ import { LogFn, nowTime } from './util';
 const capabilities = getCapabilities();
 
 let mainWindow: BrowserWindow | null = null;
+let monitorWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let trayBadgeCount = 0;
 let pendingUpdatesNavigation = false;
@@ -193,6 +194,7 @@ function updateTray(count: number): void {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: `${m('Güncellemeler', 'Updates')} (${count})`, click: () => showUpdatesTab() },
     { label: m('Pencereyi göster', 'Show window'), click: () => showMainWindow() },
+    { label: m('Sistem izleyici', 'System monitor'), click: () => createMonitorWindow() },
     { type: 'separator' },
     { label: m('Çıkış', 'Quit'), click: () => app.exit(0) },
   ]));
@@ -223,6 +225,42 @@ function setupTray(): void {
 function themeBackground(theme: Theme): string {
   const dark = theme === 'fluent' || (theme === 'system' && nativeTheme.shouldUseDarkColors);
   return dark ? '#0e1013' : '#f3f3f3';
+}
+
+/** Küçük, her zaman üstte kalan canlı sistem izleme penceresi. */
+function createMonitorWindow(): void {
+  if (monitorWindow && !monitorWindow.isDestroyed()) {
+    monitorWindow.show();
+    monitorWindow.focus();
+    return;
+  }
+  monitorWindow = new BrowserWindow({
+    width: 320,
+    height: 230,
+    minWidth: 260,
+    minHeight: 190,
+    frame: false,
+    resizable: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    title: m('Sistem izleyici', 'System monitor'),
+    backgroundColor: '#141519',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) {
+    void monitorWindow.loadURL(`${devUrl}?view=monitor`);
+  } else {
+    void monitorWindow.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'), { query: { view: 'monitor' } });
+  }
+  monitorWindow.once('ready-to-show', () => monitorWindow?.show());
+  monitorWindow.on('closed', () => { monitorWindow = null; });
 }
 
 function createWindow(): void {
@@ -374,6 +412,7 @@ const UPDATE_SOURCE_OPTIONS: readonly ('all' | PackageSource)[] = ['all', ...upd
 /** Argüman alan kanallar için tek merkezde şema tanımı. */
 const IPC_SCHEMAS: Record<string, Validator[]> = {
   'window:action': [oneOf(['minimize', 'maximize', 'close', 'close-to-tray'] as const)],
+  'window:monitor': [],
   'system:snapshot': [optionalDrive],
   'winget:search': [searchQuery],
   'winget:install': [ident, bool],
@@ -485,6 +524,7 @@ export function registerIpc(): void {
   /** Son taramanın hedefleri; temizlik kaydına gerçek öğe sayılarını yazmak için kullanılır. */
   let lastDiskTargets: CleanTarget[] = [];
   register('window:is-maximized', () => mainWindow?.isMaximized() ?? false);
+  register('window:monitor', () => { createMonitorWindow(); });
   register('window:action', (_event, action: WindowAction) => {
     const win = mainWindow;
     if (!win) return;

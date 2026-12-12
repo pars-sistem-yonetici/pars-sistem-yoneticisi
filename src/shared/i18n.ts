@@ -1239,6 +1239,9 @@ export const EN: Record<string, string> = {
   "Halka derinliği": "Ring depth",
   "Disk kullanımı güneş patlaması grafiği": "Disk usage sunburst chart",
   "Önceki taramaya göre değişim": "Change since previous scan",
+  "Sistem izleyici": "System monitor",
+  "boş RAM": "free RAM",
+  "Veri bekleniyor…": "Waiting for data…",
 };
 
 /** Kötü amaçlı yazılım taramasında PowerShell tarafından üretilen sabit bulgu başlıkları. */

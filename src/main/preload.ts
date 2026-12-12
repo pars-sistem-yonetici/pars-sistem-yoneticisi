@@ -21,6 +21,7 @@ const api: AppApi = {
     return () => ipcRenderer.removeListener('window:maximized', listener);
   },
   windowAction: (action) => ipcRenderer.invoke('window:action', action),
+  openMonitorWindow: () => ipcRenderer.invoke('window:monitor'),
   isMaximized: () => ipcRenderer.invoke('window:is-maximized'),
   systemSnapshot: (drive) => ipcRenderer.invoke('system:snapshot', drive),
   systemDrives: () => ipcRenderer.invoke('system:drives'),

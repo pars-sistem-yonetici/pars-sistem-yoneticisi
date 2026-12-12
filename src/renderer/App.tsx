@@ -3099,6 +3099,7 @@ export default function App() {
                 </div>
                 <div className="page-actions">
                   <button className="btn" onClick={() => void run(t('Bilgiler yenileniyor'), refreshSnapshot)}><UiIcon label="Yenile" />{t('Yenile')}</button>
+                  <button className="btn" onClick={() => void api.openMonitorWindow().catch((error: Error) => notify('error', error.message))}><UiIcon label="Sistem izleyici" />{t('Sistem izleyici')}</button>
                   <button className="btn" disabled={reportBusy} onClick={() => void generateHtmlReport()}><UiIcon label="Rapor dışa aktar" />{reportBusy ? t('Oluşturuluyor…') : t('Rapor indir')}</button>
                 </div>
               </header>

@@ -957,6 +957,8 @@ export interface AppApi {
   onLog: (callback: (entry: LogEntry) => void) => () => void;
   onMaximizedChange: (callback: (maximized: boolean) => void) => () => void;
   windowAction: (action: WindowAction) => Promise<void>;
+  /** Her zaman üstte kalan sistem izleme penceresini açar. */
+  openMonitorWindow: () => Promise<void>;
   isMaximized: () => Promise<boolean>;
   systemSnapshot: (drive?: string) => Promise<SystemSnapshot>;
   systemDrives: () => Promise<string[]>;
