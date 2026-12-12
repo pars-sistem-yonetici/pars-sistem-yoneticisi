@@ -185,9 +185,11 @@ const INTERFACE: Definition[] = [
     `$new = if ($v -like '*ss*') { $v } else { $v -replace 'mm', 'mm:ss' }; Set-ItemProperty -Path $p -Name sTimeFormat -Value $new -ErrorAction SilentlyContinue; 'META_OK'`,
     `$v = __ORIGINAL__; if ($v) { Set-ItemProperty -Path 'HKCU:\\Control Panel\\International' -Name sTimeFormat -Value $v -ErrorAction SilentlyContinue }; 'META_OK'`,
     'HH:mm:ss', false, false, 'Control Panel\\International'),
+  reg('widgets', m('Görev çubuğu widgetları', 'Taskbar widgets'), m('Görev çubuğundaki widget düğmesini gizler.', 'Hides the widgets button on the taskbar.'), 'interface', 'HKCU', ADVANCED, 'TaskbarDa', '0'),
+  reg('start-recommendations', m('Başlat menüsü önerileri', 'Start menu recommendations'), m('Başlat menüsündeki önerilen uygulama ve dosyaları kapatır.', 'Turns off recommended apps and files in the Start menu.'), 'interface', 'HKCU', ADVANCED, 'Start_IrisRecommendations', '0'),
 ];
 
-/** Gizlilik & Telemetri — 11 */
+/** Gizlilik & Telemetri */
 const PRIVACY: Definition[] = [
   serviceTweak('diagtrack', m('Tanılama hizmeti (DiagTrack)', 'Diagnostic service (DiagTrack)'), m('Connected User Experiences and Telemetry hizmetini devre dışı bırakır.', 'Disables the Connected User Experiences and Telemetry service.'), 'DiagTrack', 'privacy'),
   reg('advertising-id', m('Reklam kimliği', 'Advertising ID'), m('Uygulamaların kişiselleştirilmiş reklam kimliğini kullanmasını engeller.', 'Prevents apps from using the personalized advertising ID.'), 'privacy', 'HKCU', 'Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo', 'Enabled', '0'),
@@ -200,6 +202,9 @@ const PRIVACY: Definition[] = [
   reg('location', m('Konum izinleri', 'Location permissions'), m('Konum izin deposunu Deny olarak ayarlar.', 'Sets the location consent store to Deny.'), 'privacy', 'HKLM', 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location', 'Value', 'Deny', 'String'),
   reg('feedback-frequency', m('Geri bildirim sıklığı', 'Feedback frequency'), m('Windows geri bildirim istemlerini en aza indirger.', 'Minimizes Windows feedback prompts.'), 'privacy', 'HKCU', 'Software\\Microsoft\\Windows\\CurrentVersion\\Feedback', 'FeedbackFrequency', '0'),
   reg('instrumentation', m('Kullanım telemetrisi', 'Usage telemetry'), m('Windows kullanım ölçümünü (NoInstrumentation) kapatır.', 'Disables Windows usage instrumentation (NoInstrumentation).'), 'privacy', 'HKLM', 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer', 'NoInstrumentation', '1'),
+  reg('copilot-policy', m('Copilot ilkesi', 'Copilot policy'), m('Copilot özelliğini ilke ile tamamen kapatır (düğmeyi gizlemekten farklıdır).', 'Disables the Copilot feature entirely via policy (beyond hiding its button).'), 'privacy', 'HKCU', 'Software\\Policies\\Microsoft\\Windows\\WindowsCopilot', 'TurnOffWindowsCopilot', '1'),
+  reg('content-suggestions', m('Başlat menüsünde önerilen içerik', 'Suggested content in Start'), m('Başlat menüsündeki önerilen içerik kartlarını kapatır.', 'Turns off suggested content cards in the Start menu.'), 'privacy', 'HKCU', 'Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', 'SubscribedContent-338388Enabled', '0'),
+  reg('silent-app-suggestions', m('Sessiz uygulama önerileri', 'Silent app suggestions'), m('Windows’un istem dışı uygulama önermesini engeller.', 'Prevents Windows from silently suggesting apps.'), 'privacy', 'HKCU', 'Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager', 'SilentInstalledAppsEnabled', '0'),
 ];
 
 /** Servis Yönetimi — 10 */
