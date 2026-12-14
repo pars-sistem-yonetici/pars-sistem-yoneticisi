@@ -20,7 +20,9 @@
 | `settings:get`, `settings:set` | ✅ POC |
 | `updates:list` (winget/choco/npm/scoop/pip taraması) | ✅ POC |
 | `updates:ignored`, `updates:ignore`, `updates:unignore` | ⏳ |
-| `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` | ⏳ |
+| `package-manager:status` | ✅ POC |
+| `package:search` (winget + choco) | ✅ POC |
+| `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` (kurulum, kaldırma, liste, pin) | ⏳ |
 | `apps:*` (kurulu uygulamalar, kaldırma, kalıntılar) | ⏳ |
 | `package:*` (yedek/geri yükleme) | ⏳ |
 | `startup:*`, `autoruns:*` | ⏳ |

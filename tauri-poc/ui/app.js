@@ -121,6 +121,49 @@ async function loadUpdates() {
   }
 }
 
+async function loadManagers() {
+  const strip = document.getElementById('manager-status');
+  try {
+    const list = await invoke('package_manager_status');
+    strip.innerHTML = list.map((manager) => `
+      <span class="manager ${manager.available ? 'ok' : ''}" title="${escapeHtml(manager.version || 'kurulu değil')}">
+        ${escapeHtml(manager.label)}
+      </span>`).join('');
+  } catch (error) {
+    strip.textContent = String(error);
+  }
+}
+
+async function runSearch(query) {
+  const tbody = document.getElementById('search-rows');
+  tbody.innerHTML = '<tr><td colspan="4" class="muted">Aranıyor…</td></tr>';
+  try {
+    const list = await invoke('package_search', { query, source: 'all' });
+    tbody.innerHTML = list.length
+      ? list.slice(0, 40).map((pkg) => `
+        <tr>
+          <td>${escapeHtml(pkg.name)}</td>
+          <td class="mono">${escapeHtml(pkg.ident)}</td>
+          <td class="mono">${escapeHtml(pkg.available)}</td>
+          <td>${escapeHtml(pkg.source)}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="4" class="muted">Sonuç bulunamadı.</td></tr>';
+  } catch (error) {
+    tbody.innerHTML = `<tr><td colspan="4" class="muted">Aranamadı: ${escapeHtml(error)}</td></tr>`;
+  }
+}
+
+let searchTimer = null;
+document.getElementById('package-search').addEventListener('input', (event) => {
+  clearTimeout(searchTimer);
+  const query = event.target.value.trim();
+  if (!query) {
+    document.getElementById('search-rows').innerHTML = '';
+    return;
+  }
+  searchTimer = setTimeout(() => { void runSearch(query); }, 450);
+});
+
 document.getElementById('scan-updates').addEventListener('click', () => { void loadUpdates(); });
 document.getElementById('process-search').addEventListener('input', renderProcesses);
 document.getElementById('refresh').addEventListener('click', () => { void refreshAll(); });
@@ -130,4 +173,5 @@ async function refreshAll() {
 }
 
 void loadTheme();
+void loadManagers();
 void refreshAll();

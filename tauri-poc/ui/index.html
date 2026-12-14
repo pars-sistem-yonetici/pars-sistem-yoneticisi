@@ -43,6 +43,20 @@
 
     <section class="card processes">
       <div class="card-head">
+        <h2>Yazılım ara</h2>
+        <input id="package-search" class="search" placeholder="Paket ara…" />
+      </div>
+      <div id="manager-status" class="manager-strip"></div>
+      <table>
+        <thead>
+          <tr><th>Ad</th><th>Kimlik</th><th>Sürüm</th><th>Kaynak</th></tr>
+        </thead>
+        <tbody id="search-rows"></tbody>
+      </table>
+    </section>
+
+    <section class="card processes">
+      <div class="card-head">
         <h2>Güncellemeler <span id="update-count" class="badge">0</span></h2>
         <button id="scan-updates" class="btn">Tara</button>
       </div>

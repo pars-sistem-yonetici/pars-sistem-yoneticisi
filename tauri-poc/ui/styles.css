@@ -68,6 +68,12 @@ tbody tr:hover td { background: rgba(255, 255, 255, .03); }
 tbody td.mono { font-family: "Cascadia Mono", Consolas, monospace; }
 .muted { color: var(--muted); }
 .top-actions { display: flex; gap: 8px; }
+.manager-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.manager {
+  padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: 10.5px; font-weight: 600;
+}
+.manager.ok { color: var(--green); border-color: rgba(127, 214, 160, .4); }
 body[data-theme="light"] {
   color-scheme: light;
   --bg: #f3f3f5; --surface: #ffffff; --surface-2: #f1f1f4;

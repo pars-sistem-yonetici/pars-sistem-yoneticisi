@@ -14,6 +14,8 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `system_drives` | C: ve D: sürücüleri, boş/dolu alan |
 | `settings_get` / `settings_set` | Tema tercihi kalıcı olarak saklanıp geri okundu |
 | `updates_list` | 18 güncelleme (winget) listelendi |
+| `package_manager_status` | 9 yönetici problandı (Bun hariç hepsi mevcut) |
+| `package_search` | "7zip" araması 40 sonuç döndürdü |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 
 ## Araç zinciri (bu makinede)

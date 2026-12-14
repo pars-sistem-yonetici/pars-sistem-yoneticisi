@@ -180,8 +180,9 @@ fn is_notice_row(cells: &[&str]) -> bool {
         || (text.chars().next().is_some_and(|c| c.is_ascii_digit()) && text.contains("package(s)"))
 }
 
-/// `winget list --upgrade-available` tablo çıktısını ayrıştırır (başlık yerelleştirilebilir).
-fn parse_winget_table(text: &str) -> Vec<Value> {
+/// winget tablo çıktısını ayrıştırır (başlık yerelleştirilebilir).
+/// `require_update` yalnızca güncelleme listesinde sürüm filtresi uygular.
+fn parse_winget_table(text: &str, require_update: bool) -> Vec<Value> {
     let lines: Vec<&str> = text.lines().collect();
     let header_index = lines.iter().enumerate().take(lines.len().saturating_sub(1)).find_map(|(index, line)| {
         let lower = line.to_lowercase();
@@ -193,7 +194,7 @@ fn parse_winget_table(text: &str) -> Vec<Value> {
         return Vec::new();
     }
     let header = lines[header_index];
-    let mut positions: Vec<(String, usize)> = Vec::new();
+    let mut positions: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut cursor = 0;
     while cursor < header.len() {
         if header.as_bytes()[cursor].is_ascii_whitespace() {
@@ -204,25 +205,39 @@ fn parse_winget_table(text: &str) -> Vec<Value> {
         while cursor < header.len() && !header.as_bytes()[cursor].is_ascii_whitespace() {
             cursor += 1;
         }
-        positions.push((header[start..cursor].to_lowercase(), start));
+        positions.insert(header[start..cursor].to_lowercase(), start);
     }
-    let labels = ["name", "id", "version", "available", "source"];
-    let starts: Vec<usize> = labels.iter().filter_map(|label| positions.iter().find(|(word, _)| word == label).map(|(_, start)| *start)).collect();
-    if !positions.iter().any(|(word, _)| word == "name") || !positions.iter().any(|(word, _)| word == "id") || !positions.iter().any(|(word, _)| word == "version") {
+    if !positions.contains_key("name") || !positions.contains_key("id") || !positions.contains_key("version") {
         return Vec::new();
     }
-    let spans: Vec<(usize, Option<usize>)> = starts.iter().enumerate().map(|(index, start)| (*start, starts.get(index + 1).copied())).collect();
+    // Sütunları gerçek başlık sırasına göre dilimle; bilinmeyen sütunlar araya girse bile kaymaz.
+    let labels = ["name", "id", "version", "available", "source", "match"];
+    let mut columns: Vec<(&str, usize)> = labels.iter().filter_map(|label| positions.get(*label).map(|start| (*label, *start))).collect();
+    columns.sort_by_key(|(_, start)| *start);
+    let spans: Vec<(&str, usize, Option<usize>)> = columns.iter().enumerate()
+        .map(|(index, (label, start))| (*label, *start, columns.get(index + 1).map(|(_, next)| *next)))
+        .collect();
     let mut rows = Vec::new();
     for line in lines.iter().skip(header_index + 2) {
         if line.trim().is_empty() || line.trim().chars().all(|c| c == '-') {
             continue;
         }
-        let mut cells: Vec<&str> = spans.iter().map(|(start, end)| line.get(*start..end.unwrap_or(line.len())).unwrap_or("").trim()).collect();
-        while cells.len() < 5 {
-            cells.push("");
+        let mut cells: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+        for (label, start, end) in &spans {
+            cells.insert(label, line.get(*start..end.unwrap_or(line.len())).unwrap_or("").trim());
         }
-        let (name, ident, version, available, source) = (cells[0], cells[1], cells[2], cells[3], cells[4]);
-        if name.is_empty() || ident.is_empty() || !has_update(available) || is_notice_row(&[name, ident, version, available, source]) {
+        let name = *cells.get("name").unwrap_or(&"");
+        let ident = *cells.get("id").unwrap_or(&"");
+        let version = *cells.get("version").unwrap_or(&"");
+        let available = *cells.get("available").unwrap_or(&"");
+        let source = *cells.get("source").unwrap_or(&"");
+        if name.is_empty() || ident.is_empty() {
+            continue;
+        }
+        if require_update && !has_update(available) {
+            continue;
+        }
+        if is_notice_row(&[name, ident, version, available, source]) {
             continue;
         }
         rows.push(json!({ "name": name, "ident": ident, "version": version, "available": available, "source": if source.is_empty() { "winget" } else { source } }));
@@ -233,7 +248,7 @@ fn parse_winget_table(text: &str) -> Vec<Value> {
 fn winget_updates() -> Vec<Value> {
     let base = ["list", "--disable-interactivity", "--nowarn", "--accept-source-agreements", "--upgrade-available"];
     if let Ok(text) = run_program("winget", &base) {
-        parse_winget_table(&text)
+        parse_winget_table(&text, true)
     } else {
         Vec::new()
     }
@@ -321,6 +336,67 @@ fn updates_list(source: String) -> Vec<Value> {
     rows
 }
 
+// ---------- Paket yöneticileri ve yazılım arama ----------
+
+fn status_row(source: &str, label: &str, command: &str, args: &[&str]) -> Value {
+    let (available, version) = match Command::new(command).args(args).output() {
+        Ok(output) if output.status.success() => {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let version = text.lines().find(|line| line.chars().any(|c| c.is_ascii_digit())).unwrap_or("").trim().to_string();
+            (true, version.chars().take(80).collect::<String>())
+        }
+        _ => (false, String::new()),
+    };
+    json!({ "source": source, "label": label, "available": available, "version": version })
+}
+
+#[tauri::command]
+fn package_manager_status() -> Vec<Value> {
+    vec![
+        status_row("winget", "winget", "winget", &["--version"]),
+        status_row("choco", "Chocolatey", "choco", &["--version"]),
+        status_row("scoop", "Scoop", "cmd.exe", &["/d", "/s", "/c", "scoop.cmd --version"]),
+        status_row("npm", "npm", "cmd.exe", &["/d", "/s", "/c", "npm.cmd --version"]),
+        status_row("pip", "pip", "python", &["-m", "pip", "--version"]),
+        status_row("uv", "uv", "uv", &["--version"]),
+        status_row("bun", "Bun", "bun", &["--version"]),
+        status_row("dotnet", ".NET Tool", "dotnet", &["--version"]),
+        status_row("psgallery", "PSGallery", "powershell.exe", &["-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]),
+    ]
+}
+
+fn winget_search(query: &str) -> Vec<Value> {
+    match run_program("winget", &["search", query, "--disable-interactivity", "--nowarn", "--accept-source-agreements"]) {
+        Ok(text) => parse_winget_table(&text, false),
+        Err(_) => Vec::new(),
+    }
+}
+
+fn choco_search(query: &str) -> Vec<Value> {
+    let Ok(text) = run_program("choco", &["search", query, "--limit-output", "--no-color"]) else { return Vec::new() };
+    text.lines().filter_map(|line| {
+        let cells: Vec<&str> = line.trim().split('|').map(str::trim).collect();
+        if cells.len() < 2 || cells[0].is_empty() || cells[0].to_lowercase().contains("chocolatey") {
+            return None;
+        }
+        Some(json!({ "name": cells[0], "ident": cells[0], "version": "", "available": cells[1], "source": "choco" }))
+    }).collect()
+}
+
+#[tauri::command]
+fn package_search(query: String, source: String) -> Vec<Value> {
+    let query = query.trim();
+    if query.is_empty() || query.len() > 120 || query.starts_with('-') || query.contains('\n') || query.contains('\r') {
+        return Vec::new();
+    }
+    let wanted = |id: &str| source == "all" || source == id;
+    let mut rows = Vec::new();
+    if wanted("winget") { rows.extend(winget_search(query)); }
+    if wanted("choco") { rows.extend(choco_search(query)); }
+    rows.truncate(200);
+    rows
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -330,7 +406,9 @@ fn main() {
             settings_get,
             settings_set,
             system_drives,
-            updates_list
+            updates_list,
+            package_manager_status,
+            package_search
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");
