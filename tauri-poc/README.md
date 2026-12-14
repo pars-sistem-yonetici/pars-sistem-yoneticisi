@@ -11,6 +11,9 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `power_plans` (powercfg ayrıştırma) | 1 plan, aktif: "Dengeli" |
 | `list_processes` (PowerShell köprüsü) | 250 işlem |
 | `system_snapshot` | CPU %19 · RAM %60,4 · 6,2 / 15,7 GB boş |
+| `system_drives` | C: ve D: sürücüleri, boş/dolu alan |
+| `settings_get` / `settings_set` | Tema tercihi kalıcı olarak saklanıp geri okundu |
+| `updates_list` | 18 güncelleme (winget) listelendi |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 
 ## Araç zinciri (bu makinede)

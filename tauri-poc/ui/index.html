@@ -43,6 +43,19 @@
 
     <section class="card processes">
       <div class="card-head">
+        <h2>Güncellemeler <span id="update-count" class="badge">0</span></h2>
+        <button id="scan-updates" class="btn">Tara</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Uygulama</th><th>Mevcut</th><th>Yeni</th><th>Kaynak</th></tr>
+        </thead>
+        <tbody id="update-rows"></tbody>
+      </table>
+    </section>
+
+    <section class="card processes">
+      <div class="card-head">
         <h2>İşlemler <span id="process-count" class="badge">0</span></h2>
         <input id="process-search" class="search" placeholder="İşlem ara…" />
       </div>

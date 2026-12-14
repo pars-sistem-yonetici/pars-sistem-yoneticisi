@@ -101,11 +101,32 @@ document.getElementById('theme').addEventListener('click', async () => {
   await loadTheme();
 });
 
+async function loadUpdates() {
+  const tbody = document.getElementById('update-rows');
+  tbody.innerHTML = '<tr><td colspan="4" class="muted">Taranıyor…</td></tr>';
+  try {
+    const list = await invoke('updates_list', { source: 'all' });
+    document.getElementById('update-count').textContent = String(list.length);
+    tbody.innerHTML = list.length
+      ? list.map((pkg) => `
+        <tr>
+          <td>${escapeHtml(pkg.name)}</td>
+          <td class="mono">${escapeHtml(pkg.version)}</td>
+          <td class="mono">${escapeHtml(pkg.available)}</td>
+          <td>${escapeHtml(pkg.source)}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="4" class="muted">Güncelleme bulunamadı.</td></tr>';
+  } catch (error) {
+    tbody.innerHTML = `<tr><td colspan="4" class="muted">Okunamadı: ${escapeHtml(error)}</td></tr>`;
+  }
+}
+
+document.getElementById('scan-updates').addEventListener('click', () => { void loadUpdates(); });
 document.getElementById('process-search').addEventListener('input', renderProcesses);
 document.getElementById('refresh').addEventListener('click', () => { void refreshAll(); });
 
 async function refreshAll() {
-  await Promise.allSettled([loadSnapshot(), loadPowerPlans(), loadDrives(), loadProcesses()]);
+  await Promise.allSettled([loadSnapshot(), loadPowerPlans(), loadDrives(), loadProcesses(), loadUpdates()]);
 }
 
 void loadTheme();
