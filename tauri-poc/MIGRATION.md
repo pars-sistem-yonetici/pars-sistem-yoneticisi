@@ -12,9 +12,9 @@
 | Alan | Tauri durumu |
 | --- | --- |
 | `window:is-maximized`, `window:action` (küçült/büyüt/kapat) | ✅ POC |
-| `window:monitor` (yüzen izleyici penceresi) | ⏳ |
+| `window:monitor` (yüzen izleyici penceresi) | ✅ POC |
 | `system:snapshot`, `system:drives` | ✅ POC |
-| `system:drive-labels` | ⏳ |
+| `system:drive-labels` | ✅ POC |
 | `power:plans` | ✅ POC |
 | `power:set` | ⏳ |
 | `process:list` | ✅ POC |

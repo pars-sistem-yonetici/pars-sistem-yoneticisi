@@ -75,12 +75,15 @@ async function loadProcesses() {
 async function loadDrives() {
   const list = document.getElementById('drive-list');
   try {
-    const data = await invoke('system_drives');
+    const [data, labels] = await Promise.all([
+      invoke('system_drives'),
+      invoke('system_drive_labels').catch(() => ({})),
+    ]);
     const drives = (Array.isArray(data) ? data : [data]).filter(Boolean);
     list.innerHTML = drives.length
       ? drives.map((drive) => `
         <li>
-          <span>${escapeHtml(drive.name)}:</span>
+          <span>${escapeHtml(drive.name)}: ${escapeHtml(labels[drive.name + ':'] || labels[drive.name] || '')}</span>
           <code>${sizeText(drive.free)} boş / ${sizeText((drive.free || 0) + (drive.used || 0))}</code>
         </li>`).join('')
       : '<li class="muted">Sürücü bulunamadı.</li>';
@@ -378,6 +381,42 @@ async function refreshAll() {
   await Promise.allSettled([loadSnapshot(), loadPowerPlans(), loadDrives(), loadProcesses(), loadUpdates()]);
 }
 
-void loadTheme();
-void loadManagers();
-void refreshAll();
+document.getElementById('open-monitor').addEventListener('click', () => { void invoke('window_monitor'); });
+
+// İzleyici penceresi: aynı sayfa ?view=monitor ile açılır, normal arayüz gizlenir.
+const isMonitorView = new URLSearchParams(location.search).get('view') === 'monitor';
+if (isMonitorView) {
+  document.body.classList.add('monitor-mode');
+  const overlay = document.createElement('div');
+  overlay.className = 'monitor-overlay';
+  overlay.innerHTML = `
+    <header class="monitor-head" data-tauri-drag-region><span>Sistem izleyici</span><button id="monitor-close" class="monitor-close" aria-label="Kapat">×</button></header>
+    <div class="monitor-rows" id="monitor-values"></div>`;
+  document.body.appendChild(overlay);
+  document.getElementById('monitor-close').addEventListener('click', async () => {
+    try {
+      // Global Tauri API'sinde pencere modülü sınırlı; kendi komutumuzla kapatıyoruz.
+      await window.__TAURI__.core.invoke('window_action', { action: 'close' });
+    } catch {
+      window.close();
+    }
+  });
+  const updateMonitor = async () => {
+    try {
+      const snapshot = await invoke('system_snapshot');
+      document.getElementById('monitor-values').innerHTML = `
+        <div class="monitor-row"><span>CPU</span><b>${Number(snapshot.cpu ?? 0).toFixed(0)}%</b></div>
+        <div class="monitor-row"><span>RAM</span><b>${Number(snapshot.ram ?? 0).toFixed(0)}%</b></div>
+        <div class="monitor-row"><span>Boş RAM</span><b>${snapshot.freeGb ?? 0} GB</b></div>`;
+    } catch {
+      // Ölçüm alınamazsa son değerler korunur.
+    }
+  };
+  void updateMonitor();
+  setInterval(updateMonitor, 3000);
+} else {
+  // İzleyici penceresi ağır taramaları başlatmaz.
+  void loadTheme();
+  void loadManagers();
+  void refreshAll();
+}

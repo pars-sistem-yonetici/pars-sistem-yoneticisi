@@ -852,6 +852,66 @@ fn repair_run(kind: String) -> Result<Value, String> {
     }))
 }
 
+// ---------- Sürücü etiketleri ve izleyici penceresi ----------
+
+const DRIVE_LABELS_SCRIPT: &str = r#"
+$ErrorActionPreference = 'Stop'
+$items = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
+  [pscustomobject]@{ DeviceID = $_.DeviceID; VolumeName = $_.VolumeName; Caption = $_.Caption }
+})
+$items | ConvertTo-Json -Compress
+"#;
+
+#[tauri::command]
+fn system_drive_labels() -> Result<Value, String> {
+    let text = run_powershell(DRIVE_LABELS_SCRIPT)?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    let rows = match value {
+        Value::Array(items) => items,
+        other => vec![other],
+    };
+    let system_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()).to_uppercase();
+    let mut labels = serde_json::Map::new();
+    for row in rows {
+        let device = row.get("DeviceID").and_then(Value::as_str).unwrap_or("");
+        if device.is_empty() {
+            continue;
+        }
+        let volume = row.get("VolumeName").and_then(Value::as_str).unwrap_or("");
+        let caption = row.get("Caption").and_then(Value::as_str).unwrap_or("");
+        let label = if !volume.is_empty() {
+            volume.to_string()
+        } else if device.eq_ignore_ascii_case(&system_drive) {
+            "Windows".to_string()
+        } else {
+            caption.to_string()
+        };
+        labels.insert(device.to_string(), Value::String(label));
+    }
+    Ok(Value::Object(labels))
+}
+
+/// Her zaman üstte kalan küçük izleyici penceresini açar (varsa öne getirir).
+#[tauri::command]
+async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(existing) = app.get_webview_window("monitor") {
+        existing.show().map_err(|error| error.to_string())?;
+        existing.set_focus().map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "monitor", tauri::WebviewUrl::App("index.html?view=monitor".into()))
+        .title("Sistem izleyici")
+        .inner_size(320.0, 230.0)
+        .min_inner_size(260.0, 190.0)
+        .always_on_top(true)
+        .decorations(false)
+        .resizable(true)
+        .build()
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
 // ---------- Güvenlik duvarı ----------
 
 /// Etkin gelen izin kurallarını denetler; geniş kapsam, programsız kural ve
@@ -1212,7 +1272,9 @@ fn main() {
             api_server_stop,
             api_server_status,
             privacy_list,
-            firewall_scan
+            firewall_scan,
+            system_drive_labels,
+            window_monitor
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())

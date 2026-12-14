@@ -35,6 +35,8 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `api_server_start/stop/status` | 127.0.0.1:18765'te başladı; `/api/health` ve `/api/power-plans` yanıtladı; 404 ve durdurma doğrulandı |
 | `privacy_list` | 7 ayar; Widgets uygulanmış, diğerleri değil (mevcut kayıt değerlerine göre) |
 | `firewall_scan` | 180 gelen kural risk olarak işaretlendi (geniş kapsam / programsız) |
+| `system_drive_labels` | C: ve D: etiketleri sürücü listesinde gösterildi |
+| `window_monitor` | İkinci pencere açıldı: CPU %36 · RAM %75 · 3,9 GB boş; kapatma çalıştı |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |

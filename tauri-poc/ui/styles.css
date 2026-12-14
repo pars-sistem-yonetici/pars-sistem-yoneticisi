@@ -74,6 +74,30 @@ tbody td.mono { font-family: "Cascadia Mono", Consolas, monospace; }
   color: var(--muted); font-size: 10.5px; font-weight: 600;
 }
 .manager.ok { color: var(--green); border-color: rgba(127, 214, 160, .4); }
+/* İzleyici penceresi */
+.monitor-mode > :not(.monitor-overlay) { display: none; }
+.monitor-overlay {
+  position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px;
+  background: radial-gradient(120% 120% at 0% 0%, #1d1f26, #121317 60%); color: var(--text);
+}
+.monitor-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+  -webkit-app-region: drag;
+}
+.monitor-close {
+  -webkit-app-region: no-drag; width: 22px; height: 22px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); font-size: 16px; line-height: 1;
+}
+.monitor-close:hover { background: rgba(229, 139, 139, .16); color: var(--danger); }
+.monitor-rows { display: flex; flex-direction: column; gap: 8px; margin: auto 0; }
+.monitor-row {
+  display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2);
+}
+.monitor-row span { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.monitor-row b { font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px; }
+
 .repair-output {
   max-height: 260px; overflow: auto; margin: 0; padding: 10px;
   white-space: pre-wrap; word-break: break-word;
