@@ -49,7 +49,8 @@
 | `schedule:save`, `schedule:run`, zamanlayıcı | ⏳ |
 | `dns:providers`, `dns:current` | ✅ POC |
 | `privacy:list` | ✅ POC |
-| `tweaks:*`, `profile:*`, `dns:switch/reset/benchmark`, `privacy:set` | ⏳ |
+| `tweaks:list` (49 kayıt ayarı), `tweaks:set` | 🟡 POC (24 komut tabanlı ayar ve profiller katalog dışında; yazma yolu testte çalıştırılmadı) |
+| `profile:*`, `dns:switch/reset/benchmark`, `privacy:set` | ⏳ |
 | `contextMenu:status` | ✅ POC |
 | `shell-ext:list` | ✅ POC |
 | `contextMenu:set`, `shell-ext:set`, `managedPolicy:*` | ⏳ |

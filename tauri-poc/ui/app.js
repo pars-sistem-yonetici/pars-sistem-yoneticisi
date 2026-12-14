@@ -124,6 +124,26 @@ async function loadUpdates() {
   }
 }
 
+async function loadTweaks() {
+  const list = document.getElementById('tweak-list');
+  list.innerHTML = '<li class="muted">Taranıyor…</li>';
+  try {
+    const items = await invoke('tweaks_list');
+    document.getElementById('tweak-count').textContent = String(items.length);
+    const rows = items.slice(0, 30).map((item) => `
+      <li>
+        <span>${escapeHtml(item.title)}</span>
+        <code>${item.applied ? 'uygulanmış' : 'uygulanmamış'}</code>
+      </li>`);
+    if (items.length > 30) rows.push(`<li class="muted">… ve ${items.length - 30} ayar daha</li>`);
+    list.innerHTML = rows.join('');
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+document.getElementById('scan-tweaks').addEventListener('click', () => { void loadTweaks(); });
+
 async function loadFirewall() {
   const list = document.getElementById('firewall-list');
   list.innerHTML = '<li class="muted">Taranıyor…</li>';

@@ -1,7 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod tweak_catalog;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use tweak_catalog::TWEAKS;
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{Read, Write};
@@ -926,6 +929,56 @@ async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- Sistem ayarları (tweaks) ----------
+
+#[tauri::command]
+fn tweaks_list() -> Vec<Value> {
+    TWEAKS.iter().map(|def| {
+        let current = read_reg_value(def.hive, def.location, def.name);
+        json!({
+            "id": def.id, "title": def.title, "description": def.description, "category": def.category,
+            "mode": "registry", "hive": def.hive, "location": def.location, "name": def.name,
+            "value": def.value, "current": current,
+            "applied": !current.is_empty() && current.eq_ignore_ascii_case(def.value),
+            "admin": def.admin, "rebootRequired": false,
+        })
+    }).collect()
+}
+
+/// Ayarı uygular veya son yedekten geri yükler; yedek alınamazsa değişiklik yapılmaz.
+#[tauri::command]
+fn tweaks_set(id: String, apply: bool) -> Result<Value, String> {
+    let def = TWEAKS.iter().find(|item| item.id == id).ok_or("Bilinmeyen ayar.")?;
+    let backup_dir = app_data_dir().join("tweak_backups");
+    fs::create_dir_all(&backup_dir).map_err(|error| error.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let backup = backup_dir.join(format!("{}-{stamp}.reg", def.id));
+    let key = format!("{}\\{}", def.hive, def.location);
+    let _ = Command::new("reg.exe").args(["export", &key, &backup.display().to_string(), "/y"]).output();
+    if !backup.exists() {
+        return Err("Yedek alınamadı; ayar değiştirilmedi.".into());
+    }
+    let kind = match def.kind {
+        "String" => "REG_SZ",
+        "QWord" => "REG_QWORD",
+        _ => "REG_DWORD",
+    };
+    let output = if apply {
+        Command::new("reg.exe").args(["add", &key, "/v", def.name, "/t", kind, "/d", def.value, "/f"]).output()
+    } else {
+        Command::new("reg.exe").args(["import", &backup.display().to_string()]).output()
+    }.map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    let current = read_reg_value(def.hive, def.location, def.name);
+    Ok(json!({
+        "id": def.id, "ok": true, "applied": apply, "current": current,
+        "backupPath": backup.display().to_string(),
+        "message": if apply { "Ayar uygulandı." } else { "Özgün ayar geri yüklendi." },
+    }))
+}
+
 // ---------- Kötü amaçlı yazılım taraması ----------
 
 const MALWARE_PRELUDE: &str = include_str!("malware/prelude.ps1");
@@ -1439,7 +1492,9 @@ fn main() {
             registry_scan,
             drivers_scan,
             shell_ext_list,
-            malware_scan
+            malware_scan,
+            tweaks_list,
+            tweaks_set
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())
