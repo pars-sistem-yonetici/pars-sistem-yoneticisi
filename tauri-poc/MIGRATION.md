@@ -51,7 +51,8 @@
 | `dns:providers`, `dns:current` | ✅ POC |
 | `privacy:list` | ✅ POC |
 | `tweaks:list` (49 kayıt ayarı), `tweaks:set` | 🟡 POC (24 komut tabanlı ayar ve profiller katalog dışında; yazma yolu testte çalıştırılmadı) |
-| `profile:*`, `dns:switch/reset/benchmark`, `privacy:set` | ⏳ |
+| `profile:list` (kataloğa göre filtrelenmiş) | ✅ POC |
+| `profile:apply`, `dns:switch/reset/benchmark`, `privacy:set` | ⏳ |
 | `contextMenu:status` | ✅ POC |
 | `shell-ext:list` | ✅ POC |
 | `contextMenu:set`, `shell-ext:set`, `managedPolicy:*` | ⏳ |

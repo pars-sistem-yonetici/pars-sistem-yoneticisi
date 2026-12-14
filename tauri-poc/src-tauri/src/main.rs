@@ -1014,6 +1014,30 @@ fn tweaks_set(id: String, apply: bool) -> Result<Value, String> {
     }))
 }
 
+// ---------- Optimizasyon profilleri ----------
+
+fn profile(id: &str, title: &str, icon: &str, description: &str, tweak_ids: &[&str]) -> Value {
+    let known: std::collections::HashSet<&str> = TWEAKS.iter().map(|def| def.id).collect();
+    json!({
+        "id": id, "title": title, "icon": icon, "description": description,
+        "tweakIds": tweak_ids.iter().filter(|tweak| known.contains(**tweak)).collect::<Vec<_>>(),
+    })
+}
+
+#[tauri::command]
+fn profile_list() -> Vec<Value> {
+    vec![
+        profile("competitive-gamer", "Rekabetçi Oyuncu", "Gamepad2", "Ağ gecikmesini azaltan ve oyun önceliğini artıran ayarlar; görsel efektler sadeleştirilir.",
+            &["tcp-ack-frequency", "tcp-no-delay", "network-throttling-index", "ecn", "rsc", "dca", "dns-cache-ttl", "tcp-timestamps", "game-dvr", "hags", "mmcss", "power-plan", "visual-effects", "min-animate"]),
+        profile("low-latency-network", "Düşük Gecikme Ağ", "Globe", "NIC güç yönetimi, SMB/NetBIOS, DNS önbelleği ve TCP ayarları üzerinde odaklanır.",
+            &["tcp-ack-frequency", "tcp-no-delay", "network-throttling-index", "ecn", "rsc", "dns-cache-ttl", "nic-power-saving", "smb1", "netbios", "dca", "tcp-timestamps"]),
+        profile("balanced", "Dengeli Optimizasyon", "Scale", "Güvenlik ve kullanılabilirliği koruyan orta düzey performans ayarları.",
+            &["game-dvr", "mmcss", "storage-sense", "visual-effects", "fast-startup", "taskbar-search", "snap-assist", "recent-files", "feedback-frequency", "sysmain"]),
+        profile("safe-privacy", "Güvenli Gizlilik", "Lock", "Telemetri, reklam kimliği, konum, Copilot/Recall ve gereksiz hizmetleri kapatır.",
+            &["diagtrack", "advertising-id", "tailored-experiences", "activity-history", "web-search", "cortana", "copilot", "recall", "location", "feedback-frequency", "instrumentation", "remote-registry", "xbl-auth", "dmwappush"]),
+    ]
+}
+
 // ---------- Kötü amaçlı yazılım taraması ----------
 
 const MALWARE_PRELUDE: &str = include_str!("malware/prelude.ps1");
@@ -1530,6 +1554,7 @@ fn main() {
             malware_scan,
             tweaks_list,
             tweaks_set,
+            profile_list,
             winget_list,
             package_backup_list
         ])

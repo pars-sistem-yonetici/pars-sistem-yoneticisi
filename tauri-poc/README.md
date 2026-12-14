@@ -44,6 +44,7 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `tweaks_list` | 49 kayıt ayarı; 10'u uygulanmış · boş konum yok · ~19 sn |
 | `winget_list` | 211 kurulu paket · ~14 sn |
 | `package_backup_list` | 0 yedek · %APPDATA%\pars-sistem-yoneticisi-ts\package_backups |
+| `profile_list` | 4 profil · katalogla filtrelenmiş 11/7/9/10 ayar |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
