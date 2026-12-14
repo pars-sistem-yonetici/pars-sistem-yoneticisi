@@ -7,6 +7,9 @@ use serde_json::{json, Value};
 use tweak_catalog::TWEAKS;
 use sha2::{Digest, Sha256};
 use std::fs;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{TrayIconBuilder, TrayIconEvent};
+use tauri::Manager;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -1620,6 +1623,62 @@ fn ignored_updates_list() -> Vec<Value> {
     value.get("rules").and_then(Value::as_array).cloned().unwrap_or_default()
 }
 
+// ---------- Tepsi simgesi ----------
+
+fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+    let show = MenuItem::with_id(app, "show", "Pencereyi göster", true, None::<&str>)?;
+    let monitor = MenuItem::with_id(app, "monitor", "Sistem izleyici", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show, &monitor, &quit])?;
+    let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;
+    TrayIconBuilder::with_id("main-tray")
+        .icon(icon)
+        .tooltip("Pars Sistem Yöneticisi")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+            "monitor" => {
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move { let _ = window_monitor(handle).await; });
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if matches!(event, TrayIconEvent::DoubleClick { .. }) {
+                let app = tray.app_handle();
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
+#[tauri::command]
+fn tray_set_update_count(app: tauri::AppHandle, count: u32) -> Value {
+    let label = if count > 0 {
+        format!("Pars Sistem Yöneticisi - {count} güncelleme")
+    } else {
+        "Pars Sistem Yöneticisi".to_string()
+    };
+    match app.tray_by_id("main-tray") {
+        Some(tray) => {
+            let ok = tray.set_tooltip(Some(&label)).is_ok();
+            json!({ "ok": ok, "tray": true, "label": label })
+        }
+        None => json!({ "ok": false, "tray": false, "label": label }),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -1671,8 +1730,13 @@ fn main() {
             winget_list,
             package_backup_list,
             package_read_backup,
-            package_export
+            package_export,
+            tray_set_update_count
         ])
+        .setup(|app| {
+            build_tray(app.handle())?;
+            Ok(())
+        })
         .manage(ApiState::default())
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");

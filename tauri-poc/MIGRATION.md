@@ -62,7 +62,7 @@
 | `api-server:start`, `api-server:stop`, `api-server:status` | ✅ POC |
 | `crash-reports:delete*`, `locale:dictionary` | ⏳ |
 | `install:queue`, `update:queue` ve iptal kanalları | ⏳ |
-| `tray:set-update-count` | ⏳ |
+| `tray:set-update-count` (tepsi simgesi + ipucu) | ✅ POC |
 
 ✅ = POC'da gerçek veriyle çalıştığı doğrulandı · 🟡 = kısmen (yetki veya kapsam sınırı) · ⏳ = sıradaki taşımalar
 
