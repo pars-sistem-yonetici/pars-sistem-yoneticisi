@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -689,6 +690,124 @@ fn analysis_scan(root: String) -> Result<Value, String> {
     }))
 }
 
+// ---------- Dosya tarayıcı ----------
+
+fn hash_file(file: &Path) -> std::io::Result<String> {
+    let mut handle = fs::File::open(file)?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut handle, &mut hasher)?;
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+/// Seçilen köklerde yinelenen (SHA-256), büyük ve boş dosyaları tarar.
+/// Sembolik bağlantılar izlenmez; tarama salt okunurdur.
+#[tauri::command]
+fn files_scan(roots: Vec<String>, min_size: Option<u64>, max_results: Option<u64>) -> Result<Value, String> {
+    let started = std::time::Instant::now();
+    let roots: Vec<PathBuf> = roots.into_iter().map(PathBuf::from).filter(|root| root.is_dir()).collect();
+    let min_size = min_size.unwrap_or(1024 * 1024).clamp(1024, 1024 * 1024 * 1024);
+    let max_results = max_results.unwrap_or(200_000).clamp(1000, 500_000);
+
+    let mut by_size: std::collections::HashMap<u64, Vec<PathBuf>> = std::collections::HashMap::new();
+    let mut large: Vec<(String, u64)> = Vec::new();
+    let mut empty: Vec<(String, &'static str)> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    let mut scanned = 0u64;
+
+    for root in &roots {
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            if scanned >= max_results {
+                break;
+            }
+            let Ok(entries) = fs::read_dir(&dir) else {
+                if errors.len() < 50 {
+                    errors.push(format!("{}: okunamadı", dir.display()));
+                }
+                continue;
+            };
+            let mut children = 0u32;
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Ok(meta) = entry.metadata() else { continue };
+                if meta.file_type().is_symlink() || path.to_string_lossy().to_lowercase().ends_with(".disabled") {
+                    continue;
+                }
+                children += 1;
+                if meta.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                if !meta.is_file() {
+                    continue;
+                }
+                scanned += 1;
+                if meta.len() == 0 {
+                    if empty.len() < 500 {
+                        empty.push((path.display().to_string(), "file"));
+                    }
+                    continue;
+                }
+                if meta.len() >= 20 * 1024 * 1024 && large.len() < 100 {
+                    large.push((path.display().to_string(), meta.len()));
+                }
+                if meta.len() >= min_size {
+                    by_size.entry(meta.len()).or_default().push(path);
+                }
+            }
+            if children == 0 && dir != *root && empty.len() < 500 {
+                empty.push((dir.display().to_string(), "folder"));
+            }
+        }
+    }
+
+    let mut duplicates: Vec<(String, u64, Vec<String>)> = Vec::new();
+    let mut hashed = 0u32;
+    for (size, candidates) in &by_size {
+        if candidates.len() < 2 {
+            continue;
+        }
+        let mut by_hash: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+        for candidate in candidates {
+            if hashed >= 20_000 {
+                break;
+            }
+            match hash_file(candidate) {
+                Ok(hash) => {
+                    hashed += 1;
+                    by_hash.entry(hash).or_default().push(candidate.display().to_string());
+                }
+                Err(error) => {
+                    if errors.len() < 50 {
+                        errors.push(format!("{}: {error}", candidate.display()));
+                    }
+                }
+            }
+        }
+        for (hash, mut files) in by_hash {
+            if files.len() < 2 {
+                continue;
+            }
+            files.sort();
+            duplicates.push((hash, *size, files));
+        }
+    }
+    duplicates.sort_by(|a, b| (b.1 * (b.2.len() as u64 - 1)).cmp(&(a.1 * (a.2.len() as u64 - 1))));
+    large.sort_by(|a, b| b.1.cmp(&a.1));
+    empty.sort_by(|a, b| a.0.cmp(&b.0));
+    let wasted: u64 = duplicates.iter().map(|(_, size, files)| size * (files.len() as u64 - 1)).sum();
+
+    Ok(json!({
+        "scanned": scanned,
+        "duplicates": duplicates.iter().take(500).map(|(hash, size, files)| json!({ "hash": hash, "size": size, "files": files })).collect::<Vec<_>>(),
+        "large": large.iter().take(100).map(|(p, s)| json!({ "path": p, "size": s })).collect::<Vec<_>>(),
+        "empty": empty.iter().take(200).map(|(p, kind)| json!({ "path": p, "kind": kind, "size": 0 })).collect::<Vec<_>>(),
+        "wasted": wasted,
+        "durationMs": started.elapsed().as_millis() as u64,
+        "errors": errors,
+    }))
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -704,7 +823,8 @@ fn main() {
             apps_installed,
             startup_list,
             disk_targets,
-            analysis_scan
+            analysis_scan,
+            files_scan
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");

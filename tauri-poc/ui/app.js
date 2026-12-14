@@ -121,6 +121,28 @@ async function loadUpdates() {
   }
 }
 
+async function runFileScan() {
+  const root = document.getElementById('files-root').value.trim();
+  if (!root) return;
+  const summary = document.getElementById('files-summary');
+  summary.textContent = 'Taranıyor…';
+  try {
+    const result = await invoke('files_scan', { roots: [root], minSize: 1024, maxResults: 200000 });
+    summary.textContent = `${result.scanned} dosya · ${result.duplicates.length} yinelenen grup · ${sizeText(result.wasted)} kazanılabilir · ${(result.durationMs / 1000).toFixed(1)} sn`;
+    document.getElementById('files-groups').innerHTML = result.duplicates.length
+      ? result.duplicates.slice(0, 10).map((group) => `
+        <li>
+          <span>${escapeHtml(group.files[0].split('\\\\').pop())}</span>
+          <code>${group.files.length} kopya · ${sizeText(group.size)}</code>
+        </li>`).join('')
+      : '<li class="muted">Yinelenen dosya yok.</li>';
+  } catch (error) {
+    summary.textContent = 'Hata: ' + String(error);
+  }
+}
+
+document.getElementById('scan-files').addEventListener('click', () => { void runFileScan(); });
+
 async function runAnalysis() {
   const root = document.getElementById('analysis-path').value.trim();
   if (!root) return;

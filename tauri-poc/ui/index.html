@@ -43,6 +43,18 @@
 
     <section class="card processes">
       <div class="card-head">
+        <h2>Dosya tarayıcı</h2>
+        <div class="top-actions">
+          <input id="files-root" class="search" value="D:\\tauri-poc" />
+          <button id="scan-files" class="btn">Tara</button>
+        </div>
+      </div>
+      <div id="files-summary" class="muted">Henüz taranmadı.</div>
+      <ul id="files-groups" class="list"></ul>
+    </section>
+
+    <section class="card processes">
+      <div class="card-head">
         <h2>Disk analizi</h2>
         <div class="top-actions">
           <input id="analysis-path" class="search" placeholder="C:\\Klasör" value="D:\\tauri-poc" />

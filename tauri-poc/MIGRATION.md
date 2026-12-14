@@ -33,7 +33,8 @@
 | `malware:*` (tarama, karantina) | ⏳ |
 | `disk:targets` (boyut taraması) | ✅ POC |
 | `analysis:scan` (disk analizi, ağaç yürüyüşü) | ✅ POC |
-| `disk:scan`, `disk:clean`, `disk:*log*`, `files:*` | ⏳ |
+| `files:scan` (yinelenen/büyük/boş dosya taraması) | ✅ POC |
+| `disk:scan`, `disk:clean`, `disk:*log*`, `files:delete` | ⏳ |
 | `repair:*`, `drivers:*` | ⏳ |
 | `registry:*` | ⏳ |
 | `schedule:*` | ⏳ |
