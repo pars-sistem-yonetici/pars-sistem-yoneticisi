@@ -121,6 +121,24 @@ async function loadUpdates() {
   }
 }
 
+async function loadPrivacy() {
+  const list = document.getElementById('privacy-list');
+  list.innerHTML = '<li class="muted">Taranıyor…</li>';
+  try {
+    const items = await invoke('privacy_list');
+    document.getElementById('privacy-count').textContent = String(items.length);
+    list.innerHTML = items.map((item) => `
+      <li>
+        <span>${escapeHtml(item.title)}</span>
+        <code>${item.applied ? 'uygulanmış' : 'uygulanmamış'}</code>
+      </li>`).join('');
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+document.getElementById('scan-privacy').addEventListener('click', () => { void loadPrivacy(); });
+
 async function loadDns() {
   const list = document.getElementById('dns-list');
   list.innerHTML = '<li class="muted">Okunuyor…</li>';

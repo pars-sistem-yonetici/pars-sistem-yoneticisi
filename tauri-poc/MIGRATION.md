@@ -44,7 +44,8 @@
 | `schedule:list` (aynı veri klasöründen) | ✅ POC |
 | `schedule:save`, `schedule:run`, zamanlayıcı | ⏳ |
 | `dns:providers`, `dns:current` | ✅ POC |
-| `tweaks:*`, `profile:*`, `dns:switch/reset/benchmark`, `privacy:*` | ⏳ |
+| `privacy:list` | ✅ POC |
+| `tweaks:*`, `profile:*`, `dns:switch/reset/benchmark`, `privacy:set` | ⏳ |
 | `contextMenu:status` | ✅ POC |
 | `contextMenu:set`, `shell-ext:*`, `managedPolicy:*` | ⏳ |
 | `update:*` (uygulama güncelleyici) | ⏳ |

@@ -850,6 +850,66 @@ fn repair_run(kind: String) -> Result<Value, String> {
     }))
 }
 
+// ---------- Gizlilik ayarları ----------
+
+struct PrivacyDef {
+    id: &'static str,
+    title: &'static str,
+    description: &'static str,
+    category: &'static str,
+    hive: &'static str,
+    location: &'static str,
+    name: &'static str,
+    value: &'static str,
+}
+
+const PRIVACY_DEFS: &[PrivacyDef] = &[
+    PrivacyDef { id: "telemetry", title: "Telemetriyi en aza indir", description: "Windows tanılama verisi gönderimini temel düzeye çeker (HKLM ilke ayarı, yönetici gerektirir).", category: "telemetry", hive: "HKLM", location: "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", name: "AllowTelemetry", value: "1" },
+    PrivacyDef { id: "advertising", title: "Reklam kimliğini kapat", description: "Uygulamaların kişiselleştirilmiş reklam için reklam kimliğini kullanmasını engeller.", category: "privacy", hive: "HKCU", location: "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", name: "Enabled", value: "0" },
+    PrivacyDef { id: "web-search", title: "Arama önerilerini kapat", description: "Başlat menüsü aramasında web sonuçlarını ve Bing önerilerini gizler.", category: "privacy", hive: "HKCU", location: "Software\\Microsoft\\Windows\\CurrentVersion\\Search", name: "BingSearchEnabled", value: "0" },
+    PrivacyDef { id: "widgets", title: "Widget panelini kapat", description: "Windows 11 görev çubuğundaki Widgets/Haberler düğmesini gizler.", category: "interface", hive: "HKCU", location: "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", name: "TaskbarDa", value: "0" },
+    PrivacyDef { id: "news", title: "Haber ve ilgi alanlarını kapat", description: "Görev çubuğundaki haber akışını devre dışı bırakır.", category: "interface", hive: "HKCU", location: "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", name: "ShowNewsAndInterests", value: "0" },
+    PrivacyDef { id: "extensions", title: "Dosya uzantılarını göster", description: "Bilinen dosya türlerinin uzantılarını gizlemeyi kaldırır; zararlı çift uzantıları görünür kılar.", category: "interface", hive: "HKCU", location: "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", name: "HideFileExt", value: "0" },
+    PrivacyDef { id: "hidden", title: "Gizli dosyaları göster", description: "Gizli dosya ve klasörleri Gezgin’de görünür yapar.", category: "interface", hive: "HKCU", location: "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", name: "Hidden", value: "1" },
+];
+
+fn read_reg_value(hive: &str, location: &str, name: &str) -> String {
+    let key = format!("{hive}\\{location}");
+    let Ok(output) = Command::new("reg.exe").args(["query", &key, "/v", name]).output() else { return String::new() };
+    if !output.status.success() {
+        return String::new();
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if !trimmed.starts_with(name) {
+            continue;
+        }
+        let rest = trimmed[name.len()..].trim_start();
+        let data = rest.split_whitespace().skip(1).collect::<Vec<_>>().join(" ");
+        if rest.starts_with("REG_DWORD") {
+            if let Some(hex) = data.strip_prefix("0x") {
+                return u64::from_str_radix(hex, 16).map(|value| value.to_string()).unwrap_or_default();
+            }
+        }
+        return data;
+    }
+    String::new()
+}
+
+#[tauri::command]
+fn privacy_list() -> Vec<Value> {
+    PRIVACY_DEFS.iter().map(|def| {
+        let current = read_reg_value(def.hive, def.location, def.name);
+        json!({
+            "id": def.id, "title": def.title, "description": def.description, "category": def.category,
+            "hive": def.hive, "location": def.location, "name": def.name, "value": def.value,
+            "current": current,
+            "applied": !current.is_empty() && current.eq_ignore_ascii_case(def.value),
+        })
+    }).collect()
+}
+
 // ---------- Yerel API sunucusu (yalnızca 127.0.0.1) ----------
 
 #[derive(Default)]
@@ -1108,7 +1168,8 @@ fn main() {
             winget_version,
             api_server_start,
             api_server_stop,
-            api_server_status
+            api_server_status,
+            privacy_list
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())
