@@ -31,7 +31,8 @@
 | `package:backup-list`, `package:export`, `package:read-backup` | ✅ POC |
 | `package:import`, `package:pick-list`, `package:backup-folder` | ⏳ |
 | `startup:list` (Run anahtarları + Başlangıç klasörleri) | ✅ POC |
-| `startup:set`, `startup:timings`, `autoruns:*` | ⏳ |
+| `startup:timings` (başlangıç öğeleriyle eşleştirme) | ✅ POC |
+| `startup:set`, `autoruns:*` | ⏳ |
 | `firewall:scan`, `firewall:backup-path` | ✅ POC |
 | `firewall:set`, `firewall:delete` | ⏳ |
 | `malware:scan` (8 motor, zaman aşımlı) | ✅ POC |

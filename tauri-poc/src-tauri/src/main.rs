@@ -1071,6 +1071,61 @@ fn tweaks_set(id: String, apply: bool) -> Result<Value, String> {
     }))
 }
 
+// ---------- Başlangıç süreleri ----------
+
+const STARTUP_TIMINGS: &str = include_str!("startup-timings.ps1");
+
+/// Komut veya işlem adından karşılaştırılabilir süreç anahtarı çıkarır.
+fn process_key(value: &str) -> String {
+    let text = value.trim();
+    let token = if let Some(rest) = text.strip_prefix('"') {
+        rest.split('"').next().unwrap_or(rest)
+    } else {
+        text.split_whitespace().next().unwrap_or(text)
+    };
+    let name = token.split(['\\', '/']).last().unwrap_or(token);
+    name.trim_end_matches(".exe").to_lowercase()
+}
+
+/// Başlangıç öğelerini önyükleme sonrası ilk açılış saniyeleriyle eşleştirir.
+#[tauri::command]
+fn startup_timings() -> Result<Vec<Value>, String> {
+    let items = startup_list()?;
+    let text = run_powershell(STARTUP_TIMINGS)?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    let rows = match value.get("rows") {
+        Some(Value::Array(items)) => items.clone(),
+        Some(other) if !other.is_null() => vec![other.clone()],
+        _ => Vec::new(),
+    };
+    let processes: Vec<(String, f64)> = rows.iter().map(|row| {
+        (process_key(row.get("name").and_then(Value::as_str).unwrap_or("")), row.get("seconds").and_then(Value::as_f64).unwrap_or(0.0))
+    }).collect();
+
+    let mut matched: Vec<Value> = Vec::new();
+    for item in items.as_array().into_iter().flatten() {
+        let command = item.get("command").and_then(Value::as_str).unwrap_or("");
+        let mut key = process_key(command);
+        if key.is_empty() {
+            key = process_key(item.get("name").and_then(Value::as_str).unwrap_or(""));
+        }
+        if key.is_empty() {
+            continue;
+        }
+        if let Some(seconds) = processes.iter().filter(|(name, _)| *name == key).map(|(_, seconds)| *seconds).reduce(f64::min) {
+            matched.push(json!({
+                "name": item.get("name").cloned().unwrap_or(Value::Null),
+                "processName": key,
+                "seconds": seconds,
+                "command": command,
+            }));
+        }
+    }
+    matched.sort_by(|a, b| a["seconds"].as_f64().unwrap_or(0.0).partial_cmp(&b["seconds"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
+    matched.truncate(10);
+    Ok(matched)
+}
+
 // ---------- Optimizasyon profilleri ----------
 
 fn profile(id: &str, title: &str, icon: &str, description: &str, tweak_ids: &[&str]) -> Value {
@@ -1612,6 +1667,7 @@ fn main() {
             tweaks_list,
             tweaks_set,
             profile_list,
+            startup_timings,
             winget_list,
             package_backup_list,
             package_read_backup,
