@@ -1,7 +1,49 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::fs;
+use std::path::PathBuf;
 use std::process::Command;
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+struct Settings {
+    language: String,
+    theme: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { language: "tr".into(), theme: "dark".into() }
+    }
+}
+
+fn settings_path() -> PathBuf {
+    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
+    PathBuf::from(base).join("pars-tauri-poc").join("settings.json")
+}
+
+#[tauri::command]
+fn settings_get() -> Result<Settings, String> {
+    let path = settings_path();
+    if !path.exists() {
+        return Ok(Settings::default());
+    }
+    let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
+    serde_json::from_str(&text).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn settings_set(patch: Settings) -> Result<Settings, String> {
+    let path = settings_path();
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    }
+    let text = serde_json::to_string_pretty(&patch).map_err(|error| error.to_string())?;
+    fs::write(&path, text).map_err(|error| error.to_string())?;
+    Ok(patch)
+}
 
 /// `powercfg /list` çıktısını ayrıştırır: "Power Scheme GUID: <guid>  (Ad) *"
 fn parse_power_plans(output: &str) -> Vec<Value> {
@@ -97,9 +139,29 @@ fn system_snapshot() -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))
 }
 
+const DRIVES_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+Get-PSDrive -PSProvider FileSystem | ForEach-Object {
+  [pscustomobject]@{ name = $_.Name; used = [int64]$_.Used; free = [int64]$_.Free }
+} | ConvertTo-Json -Compress
+"#;
+
+#[tauri::command]
+fn system_drives() -> Result<Value, String> {
+    let text = run_powershell(DRIVES_SCRIPT)?;
+    serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![power_plans, list_processes, system_snapshot])
+        .invoke_handler(tauri::generate_handler![
+            power_plans,
+            list_processes,
+            system_snapshot,
+            settings_get,
+            settings_set,
+            system_drives
+        ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");
 }

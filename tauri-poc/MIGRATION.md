@@ -1,0 +1,49 @@
+# Electron → Tauri Geçiş Haritası
+
+## Mimari kararlar
+
+- **Arayüz kalır:** mevcut React arayüzü (App.tsx) korunur; `window.api` nesnesi Electron preload yerine Tauri `invoke` çağrılarıyla sağlanır.
+- **Rust çekirdek:** her IPC kanalı bir Tauri komutuna karşılık gelir; Rust komutları `src-tauri/src` altında alan bazlı modüllere ayrılır.
+- **PowerShell köprüsü:** kayıt defteri, winget, DISM, güvenlik duvarı gibi işler Rust'tan `Command` ile PowerShell/reg.exe çağrılarak yürütülür (Node gerekmez).
+- **Geçiş sırasında Electron çalışmaya devam eder:** her alan taşındıkça Tauri tarafında eşlik testi yapılır, sonra Electron kaldırılır.
+
+## Kanal durumu
+
+| Alan | Tauri durumu |
+| --- | --- |
+| `window:*` (pencere kontrolü, izleyici) | ✅ POC (monitor penceresi dahil) |
+| `system:snapshot`, `system:drives` | ✅ POC |
+| `system:drive-labels` | ⏳ |
+| `power:plans` | ✅ POC |
+| `power:set` | ⏳ |
+| `process:list` | ✅ POC |
+| `settings:get`, `settings:set` | ✅ POC |
+| `updates:*` (list, ignored, ignore/unignore) | ⏳ |
+| `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` | ⏳ |
+| `apps:*` (kurulu uygulamalar, kaldırma, kalıntılar) | ⏳ |
+| `package:*` (yedek/geri yükleme) | ⏳ |
+| `startup:*`, `autoruns:*` | ⏳ |
+| `firewall:*` | ⏳ |
+| `malware:*` (tarama, karantina) | ⏳ |
+| `disk:*`, `files:*`, `analysis:scan` | ⏳ |
+| `repair:*`, `drivers:*` | ⏳ |
+| `registry:*` | ⏳ |
+| `schedule:*` | ⏳ |
+| `tweaks:*`, `profile:*`, `dns:*`, `privacy:*` | ⏳ |
+| `contextMenu:*`, `shell-ext:*`, `managedPolicy:*` | ⏳ |
+| `update:*` (uygulama güncelleyici) | ⏳ |
+| `crash-reports:*`, `api-server:*`, `locale:*` | ⏳ |
+| `install:queue`, `update:queue` ve iptal kanalları | ⏳ |
+| `tray:set-update-count` | ⏳ |
+
+✅ = POC'da gerçek veriyle çalıştığı doğrulandı · ⏳ = sıradaki taşımalar
+
+## Önerilen sıra
+
+1. Ayarlar + sistem + pencere (POC'ta büyük ölçüde hazır).
+2. Güncelleme taraması ve paket yöneticileri (düz okuma kanalları).
+3. Kurulu uygulamalar, kaldırma, yedekleme.
+4. Kayıt defteri, başlangıç, güvenlik duvarı, sürücüler (yazma işlemleri - yedek zorunluluğu korunur).
+5. Tweak/DNS/gizlilik profilleri.
+6. Kuyruklar, güncelleyici, tepsi, API sunucusu.
+7. Paketleme (Tauri NSIS) ve Electron'un kaldırılması.

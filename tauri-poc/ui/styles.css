@@ -67,3 +67,11 @@ tbody td { padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 1
 tbody tr:hover td { background: rgba(255, 255, 255, .03); }
 tbody td.mono { font-family: "Cascadia Mono", Consolas, monospace; }
 .muted { color: var(--muted); }
+.top-actions { display: flex; gap: 8px; }
+body[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f3f5; --surface: #ffffff; --surface-2: #f1f1f4;
+  --line: rgba(0, 0, 0, .08); --text: #1b1b1f; --muted: #5e5e68;
+}
+body[data-theme="light"] .topbar { background: #fbfbfc; }
+body[data-theme="light"] .search { background: #fff; }

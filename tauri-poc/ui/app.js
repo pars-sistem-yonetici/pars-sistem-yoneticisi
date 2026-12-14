@@ -72,11 +72,41 @@ async function loadProcesses() {
   }
 }
 
+async function loadDrives() {
+  const list = document.getElementById('drive-list');
+  try {
+    const data = await invoke('system_drives');
+    const drives = (Array.isArray(data) ? data : [data]).filter(Boolean);
+    list.innerHTML = drives.length
+      ? drives.map((drive) => `
+        <li>
+          <span>${escapeHtml(drive.name)}:</span>
+          <code>${sizeText(drive.free)} boş / ${sizeText((drive.free || 0) + (drive.used || 0))}</code>
+        </li>`).join('')
+      : '<li class="muted">Sürücü bulunamadı.</li>';
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+async function loadTheme() {
+  const settings = await invoke('settings_get');
+  document.body.dataset.theme = settings.theme === 'light' ? 'light' : 'dark';
+  document.getElementById('theme').textContent = settings.theme === 'light' ? 'Koyu tema' : 'Açık tema';
+}
+
+document.getElementById('theme').addEventListener('click', async () => {
+  const settings = await invoke('settings_get');
+  await invoke('settings_set', { patch: { ...settings, theme: settings.theme === 'light' ? 'dark' : 'light' } });
+  await loadTheme();
+});
+
 document.getElementById('process-search').addEventListener('input', renderProcesses);
 document.getElementById('refresh').addEventListener('click', () => { void refreshAll(); });
 
 async function refreshAll() {
-  await Promise.allSettled([loadSnapshot(), loadPowerPlans(), loadProcesses()]);
+  await Promise.allSettled([loadSnapshot(), loadPowerPlans(), loadDrives(), loadProcesses()]);
 }
 
+void loadTheme();
 void refreshAll();
