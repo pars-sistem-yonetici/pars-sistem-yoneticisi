@@ -25,6 +25,10 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `repair_run('dism-check')` | Komut çalıştı; yükseltilmiş oturum olmadığı için kod 740 (yönetici izni) |
 | `registry_backup_path`, `firewall_backup_path`, `repair_backup_folder`, `locale_folder` | Doğru yollar döndü |
 | `ignored_updates_list` | 0 kural (dosya yok) |
+| `dns_current`, `dns_providers` | Wi-Fi: 8.8.8.8, 195.175.39.39… · 5 sağlayıcı |
+| `crash_reports_list` | 0 rapor |
+| `locale_list` | en, tr |
+| `cleanup_log_path` | %LOCALAPPDATA%\ParsSistemYoneticisi\logs\disk-cleanup.jsonl |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 

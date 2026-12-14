@@ -35,16 +35,19 @@
 | `disk:targets` (boyut taraması) | ✅ POC |
 | `analysis:scan` (disk analizi, ağaç yürüyüşü) | ✅ POC |
 | `files:scan` (yinelenen/büyük/boş dosya taraması) | ✅ POC |
-| `disk:scan`, `disk:clean`, `disk:*log*`, `files:delete` | ⏳ |
+| `disk:cleanup-log-path` | ✅ POC |
+| `disk:scan`, `disk:clean`, `files:delete` | ⏳ |
 | `repair:run` (salt-okunur tanılamalar) | 🟡 POC (DISM yönetici izni ister) |
 | `repair:*` yazma türleri, `drivers:*` | ⏳ |
 | `registry:*` | ⏳ |
 | `schedule:list` (aynı veri klasöründen) | ✅ POC |
 | `schedule:save`, `schedule:run`, zamanlayıcı | ⏳ |
-| `tweaks:*`, `profile:*`, `dns:*`, `privacy:*` | ⏳ |
+| `dns:providers`, `dns:current` | ✅ POC |
+| `tweaks:*`, `profile:*`, `dns:switch/reset/benchmark`, `privacy:*` | ⏳ |
 | `contextMenu:*`, `shell-ext:*`, `managedPolicy:*` | ⏳ |
 | `update:*` (uygulama güncelleyici) | ⏳ |
-| `crash-reports:*`, `api-server:*`, `locale:*` | ⏳ |
+| `crash-reports:list`, `locale:list`, `locale:folder` | ✅ POC |
+| `crash-reports:delete*`, `api-server:*`, `locale:dictionary` | ⏳ |
 | `install:queue`, `update:queue` ve iptal kanalları | ⏳ |
 | `tray:set-update-count` | ⏳ |
 

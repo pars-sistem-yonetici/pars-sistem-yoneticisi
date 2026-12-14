@@ -121,6 +121,27 @@ async function loadUpdates() {
   }
 }
 
+async function loadDns() {
+  const list = document.getElementById('dns-list');
+  list.innerHTML = '<li class="muted">Okunuyor…</li>';
+  try {
+    const [current, providers] = await Promise.all([invoke('dns_current'), invoke('dns_providers')]);
+    const adapters = current.adapters || [];
+    list.innerHTML = (adapters.length
+      ? adapters.map((adapter) => `
+        <li>
+          <span>${escapeHtml(adapter.name)}</span>
+          <code>${escapeHtml((adapter.servers || []).join(', ') || 'otomatik')}</code>
+        </li>`).join('')
+      : `<li class="muted">${escapeHtml(current.message)}</li>`)
+      + `<li class="muted">Sağlayıcılar: ${providers.map((provider) => escapeHtml(provider.name)).join(' · ')}</li>`;
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+document.getElementById('scan-dns').addEventListener('click', () => { void loadDns(); });
+
 async function loadSchedules() {
   const list = document.getElementById('schedule-list');
   list.innerHTML = '<li class="muted">Okunuyor…</li>';

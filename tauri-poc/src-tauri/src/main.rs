@@ -833,6 +833,57 @@ fn repair_run(kind: String) -> Result<Value, String> {
     }))
 }
 
+// ---------- DNS ve çökme raporları ----------
+
+#[tauri::command]
+fn dns_providers() -> Vec<Value> {
+    vec![
+        json!({ "id": "cloudflare", "name": "Cloudflare", "primary": "1.1.1.1", "secondary": "1.0.0.1" }),
+        json!({ "id": "google", "name": "Google", "primary": "8.8.8.8", "secondary": "8.8.4.4" }),
+        json!({ "id": "quad9", "name": "Quad9", "primary": "9.9.9.9", "secondary": "149.112.112.112" }),
+        json!({ "id": "adguard", "name": "AdGuard", "primary": "94.140.14.14", "secondary": "94.140.15.15" }),
+        json!({ "id": "opendns", "name": "OpenDNS", "primary": "208.67.222.222", "secondary": "208.67.220.220" }),
+    ]
+}
+
+const DNS_CURRENT_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$items = @()
+foreach ($adapter in (Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })) {
+  $addresses = @(Get-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ServerAddresses)
+  $items += [pscustomobject]@{ name = [string]$adapter.Name; index = [int]$adapter.InterfaceIndex; servers = @($addresses | Where-Object { $_ }) }
+}
+[pscustomobject]@{ adapters = @($items) } | ConvertTo-Json -Depth 5 -Compress
+"#;
+
+#[tauri::command]
+fn dns_current() -> Result<Value, String> {
+    let text = run_powershell(DNS_CURRENT_SCRIPT)?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    let adapters = match value.get("adapters") {
+        Some(Value::Array(items)) => items.clone(),
+        Some(other) if !other.is_null() => vec![other.clone()],
+        _ => Vec::new(),
+    };
+    Ok(json!({
+        "adapters": adapters,
+        "message": if adapters.is_empty() { "Etkin ağ bağdaştırıcısı bulunamadı.".to_string() } else { format!("{} etkin bağdaştırıcı bulundu.", adapters.len()) },
+    }))
+}
+
+/// Aynı veri klasöründeki çökme raporlarını (JSON) en yeniden eskiye döner.
+#[tauri::command]
+fn crash_reports_list() -> Vec<Value> {
+    let Ok(entries) = fs::read_dir(app_data_dir().join("crash-reports")) else { return Vec::new() };
+    let mut reports: Vec<Value> = entries.flatten()
+        .filter(|entry| entry.path().extension().map(|ext| ext == "json").unwrap_or(false))
+        .filter_map(|entry| fs::read_to_string(entry.path()).ok())
+        .filter_map(|text| serde_json::from_str::<Value>(&text).ok())
+        .collect();
+    reports.sort_by(|a, b| b.get("timestamp").and_then(Value::as_str).unwrap_or("").cmp(a.get("timestamp").and_then(Value::as_str).unwrap_or("")));
+    reports
+}
+
 // ---------- Yedek ve veri yolları ----------
 
 fn local_app_data() -> PathBuf {
@@ -857,6 +908,26 @@ fn repair_backup_folder() -> String {
 #[tauri::command]
 fn locale_folder() -> String {
     app_data_dir().join("translations").display().to_string()
+}
+
+/// Yerleşik diller + translations klasöründeki gerçek çeviri dosyaları.
+#[tauri::command]
+fn locale_list() -> Vec<String> {
+    let mut codes: std::collections::BTreeSet<String> = ["tr", "en"].iter().map(|code| code.to_string()).collect();
+    if let Ok(entries) = fs::read_dir(app_data_dir().join("translations")) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if let Some(code) = name.strip_suffix(".json") {
+                codes.insert(code.to_string());
+            }
+        }
+    }
+    codes.into_iter().collect()
+}
+
+#[tauri::command]
+fn cleanup_log_path() -> String {
+    local_app_data().join("ParsSistemYoneticisi").join("logs").join("disk-cleanup.jsonl").display().to_string()
 }
 
 // ---------- Zamanlanmış görevler ----------
@@ -905,7 +976,12 @@ fn main() {
             registry_backup_path,
             firewall_backup_path,
             repair_backup_folder,
-            locale_folder
+            locale_folder,
+            dns_providers,
+            dns_current,
+            crash_reports_list,
+            locale_list,
+            cleanup_log_path
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");
