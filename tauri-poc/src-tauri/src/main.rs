@@ -926,6 +926,21 @@ async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- Kabuk eklentileri ----------
+
+const SHELL_EXT_SCAN: &str = include_str!("shell-ext-scan.ps1");
+
+/// Sağ tık menüsü eklentilerini kayıt defterinden listeler (salt okunur).
+#[tauri::command]
+fn shell_ext_list() -> Result<Value, String> {
+    let text = run_powershell(SHELL_EXT_SCAN)?;
+    if text.trim().is_empty() {
+        return Ok(json!([]));
+    }
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    Ok(if value.is_array() { value } else { json!([value]) })
+}
+
 // ---------- Sürücü taraması ----------
 
 const DRIVERS_SCAN: &str = include_str!("drivers-scan.ps1");
@@ -1319,7 +1334,8 @@ fn main() {
             system_drive_labels,
             window_monitor,
             registry_scan,
-            drivers_scan
+            drivers_scan,
+            shell_ext_list
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())
