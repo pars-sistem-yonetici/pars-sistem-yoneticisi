@@ -31,7 +31,8 @@
 | `package:*` (yedek/geri yükleme) | ⏳ |
 | `startup:list` (Run anahtarları + Başlangıç klasörleri) | ✅ POC |
 | `startup:set`, `startup:timings`, `autoruns:*` | ⏳ |
-| `firewall:*` | ⏳ |
+| `firewall:scan`, `firewall:backup-path` | ✅ POC |
+| `firewall:set`, `firewall:delete` | ⏳ |
 | `malware:*` (tarama, karantina) | ⏳ |
 | `disk:targets` (boyut taraması) | ✅ POC |
 | `analysis:scan` (disk analizi, ağaç yürüyüşü) | ✅ POC |

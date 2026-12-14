@@ -180,10 +180,12 @@ fn is_notice_row(cells: &[&str]) -> bool {
     if text.is_empty() {
         return false;
     }
+    let starts_with_digit = text.chars().next().is_some_and(|c| c.is_ascii_digit());
     text.contains("package(s) have version numbers that cannot be determined")
         || text.contains("include-unknown")
-        || text.starts_with("upgrades available")
-        || (text.chars().next().is_some_and(|c| c.is_ascii_digit()) && text.contains("package(s)"))
+        || text.contains("upgrades available")
+        || text.starts_with("no package")
+        || (starts_with_digit && (text.contains("package(s)") || text.contains("packages found") || text.contains("paket bulundu")))
 }
 
 /// winget tablo çıktısını ayrıştırır (başlık yerelleştirilebilir).
@@ -850,6 +852,46 @@ fn repair_run(kind: String) -> Result<Value, String> {
     }))
 }
 
+// ---------- Güvenlik duvarı ----------
+
+/// Etkin gelen izin kurallarını denetler; geniş kapsam, programsız kural ve
+/// var olmayan program yolu risk olarak işaretlenir. Kural değiştirilmez.
+const FIREWALL_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$appMap = @{}
+Get-NetFirewallApplicationFilter | ForEach-Object { $appMap[[string]$_.InstanceID] = [string]$_.Program }
+$addrMap = @{}
+Get-NetFirewallAddressFilter | ForEach-Object { $key = [string]$_.InstanceID; if (-not $addrMap.ContainsKey($key)) { $addrMap[$key] = (@($_.RemoteAddress) -join ',') } }
+$rows = foreach ($rule in (Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow)) {
+  $key = [string]$rule.InstanceID
+  $program = [Environment]::ExpandEnvironmentVariables([string]$appMap[$key])
+  $remote = [string]$addrMap[$key]
+  $risk = 'info'
+  $reasons = @()
+  if ($remote -match '(?i)^any$|0\.0\.0\.0/0|::/0') { $risk = 'medium'; $reasons += 'Geniş uzak kapsam' }
+  if (-not $program) { if ($risk -eq 'info') { $risk = 'medium' }; $reasons += 'Program belirtilmemiş' }
+  elseif (-not (Test-Path -LiteralPath $program)) { $risk = 'critical'; $reasons += 'Program yolu yok' }
+  [pscustomobject]@{
+    name = [string]$rule.DisplayName
+    program = $program
+    remote = $remote
+    risk = $risk
+    reason = ($reasons -join '; ')
+  }
+}
+@($rows | Where-Object { $_.risk -ne 'info' } | Select-Object -First 300) | ConvertTo-Json -Compress
+"#;
+
+#[tauri::command]
+fn firewall_scan() -> Result<Value, String> {
+    let text = run_powershell(FIREWALL_SCRIPT)?;
+    if text.trim().is_empty() {
+        return Ok(json!([]));
+    }
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    Ok(if value.is_array() { value } else { json!([value]) })
+}
+
 // ---------- Gizlilik ayarları ----------
 
 struct PrivacyDef {
@@ -1169,7 +1211,8 @@ fn main() {
             api_server_start,
             api_server_stop,
             api_server_status,
-            privacy_list
+            privacy_list,
+            firewall_scan
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())
@@ -1194,6 +1237,14 @@ mod tests {
         assert_eq!(plans[0]["name"], "Dengeli");
         assert_eq!(plans[0]["active"], true);
         assert_eq!(plans[1]["active"], false);
+    }
+
+    #[test]
+    fn winget_uyari_satirlari_ayiklanir() {
+        assert!(is_notice_row(&["2 packages found.", "", "", "", ""]));
+        assert!(is_notice_row(&["2 upgrades available.", "", "", "", ""]));
+        assert!(is_notice_row(&["No package found matching input criteria.", "", "", "", ""]));
+        assert!(!is_notice_row(&["7-Zip", "7zip.7zip", "26.06", "", "winget"]));
     }
 
     #[test]

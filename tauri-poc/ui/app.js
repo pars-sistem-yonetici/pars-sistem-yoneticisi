@@ -121,6 +121,26 @@ async function loadUpdates() {
   }
 }
 
+async function loadFirewall() {
+  const list = document.getElementById('firewall-list');
+  list.innerHTML = '<li class="muted">Taranıyor…</li>';
+  try {
+    const items = await invoke('firewall_scan');
+    document.getElementById('firewall-count').textContent = String(items.length);
+    list.innerHTML = items.length
+      ? items.slice(0, 40).map((item) => `
+        <li>
+          <span>${escapeHtml(item.name)}</span>
+          <code>${escapeHtml(item.risk)} · ${escapeHtml(item.reason)}</code>
+        </li>`).join('')
+      : '<li class="muted">Riskli kural bulunamadı.</li>';
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+document.getElementById('scan-firewall').addEventListener('click', () => { void loadFirewall(); });
+
 async function loadPrivacy() {
   const list = document.getElementById('privacy-list');
   list.innerHTML = '<li class="muted">Taranıyor…</li>';
