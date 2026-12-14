@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pars Sistem Yöneticisi - Tauri POC</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">P</span>
+      <div>
+        <strong>Pars Sistem Yöneticisi</strong>
+        <small>Tauri geçiş denemesi · Rust çekirdek</small>
+      </div>
+    </div>
+    <button id="refresh" class="btn">Yenile</button>
+  </header>
+
+  <main class="layout">
+    <section class="card snapshot">
+      <h2>Sistem durumu</h2>
+      <div class="stats">
+        <div class="stat"><span>CPU</span><b id="stat-cpu">-</b></div>
+        <div class="stat"><span>RAM</span><b id="stat-ram">-</b></div>
+        <div class="stat"><span>Boş RAM</span><b id="stat-free">-</b></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Güç planları</h2>
+      <ul id="power-list" class="list"></ul>
+    </section>
+
+    <section class="card processes">
+      <div class="card-head">
+        <h2>İşlemler <span id="process-count" class="badge">0</span></h2>
+        <input id="process-search" class="search" placeholder="İşlem ara…" />
+      </div>
+      <table>
+        <thead>
+          <tr><th>PID</th><th>İşlem</th><th>CPU</th><th>Bellek</th></tr>
+        </thead>
+        <tbody id="process-rows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

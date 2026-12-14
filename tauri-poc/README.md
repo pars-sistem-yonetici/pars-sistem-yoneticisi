@@ -1,0 +1,46 @@
+# Tauri POC
+
+Electron'dan Tauri'ye geçiş denemesi. Mevcut uygulamadan bağımsızdır; ana Electron akışını etkilemez.
+
+## Durum: çalışıyor ✅
+
+Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
+
+| Kontrol | Sonuç |
+| --- | --- |
+| `power_plans` (powercfg ayrıştırma) | 1 plan, aktif: "Dengeli" |
+| `list_processes` (PowerShell köprüsü) | 250 işlem |
+| `system_snapshot` | CPU %19 · RAM %60,4 · 6,2 / 15,7 GB boş |
+| Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
+
+## Araç zinciri (bu makinede)
+
+- Rust: `D:\rust` (GNU araç zinciri, MSVC gerekmez) · MinGW: `D:\mingw\mingw64`
+- Derleme çıktısı: `D:\rust\target`
+- WebView2 çalışma zamanı sistemde kurulu.
+- `windres` Türkçe karakterli yollarda çalışmadığı için POC ASCII bir yola kopyalanarak derlenir.
+
+## Derleme ve çalıştırma
+
+```powershell
+# 1) Projeyi ASCII bir yola kopyala (windres sınırı)
+robocopy tauri-poc D:\tauri-poc /MIR
+
+# 2) Ortam
+$env:RUSTUP_HOME='D:\rust\rustup'; $env:CARGO_HOME='D:\rust\cargo'
+$env:PATH="D:\mingw\mingw64\bin;D:\rust\cargo\bin;$env:PATH"
+$env:CARGO_TARGET_DIR='D:\rust\target'
+
+# 3) Derle
+cargo build --manifest-path D:\tauri-poc\src-tauri\Cargo.toml
+
+# 4) Çalıştır (arayüzde hata ayıklama için CDP portu)
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9444'
+D:\rust\target\debug\pars-tauri-poc.exe
+```
+
+## Kapsam
+
+- Rust komutları: `power_plans`, `list_processes`, `system_snapshot`
+- Yeni arayüz: `ui/` (vanilla HTML/CSS/JS, `window.__TAURI__.core.invoke`)
+- Henüz taşınmayanlar: gerçek `window.api` sözleşmesi, güncelleyici, paketleme ve diğer tüm servisler.

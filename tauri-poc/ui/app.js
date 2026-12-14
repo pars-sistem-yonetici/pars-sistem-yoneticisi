@@ -1,0 +1,82 @@
+const invoke = window.__TAURI__.core.invoke;
+
+const state = { processes: [] };
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[char]));
+
+function sizeText(size) {
+  const value = Number(size) || 0;
+  if (!value) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let amount = value;
+  for (const unit of units) {
+    if (amount < 1024 || unit === 'TB') return unit === 'B' ? `${Math.round(amount)} B` : `${amount.toFixed(1)} ${unit}`;
+    amount /= 1024;
+  }
+  return `${amount.toFixed(1)} TB`;
+}
+
+function renderProcesses() {
+  const query = document.getElementById('process-search').value.trim().toLocaleLowerCase('tr-TR');
+  const rows = state.processes
+    .filter((proc) => !query || `${proc.pid} ${proc.name} ${proc.commandLine || ''} ${proc.userName || ''}`.toLocaleLowerCase('tr-TR').includes(query))
+    .slice(0, 60);
+  document.getElementById('process-count').textContent = String(state.processes.length);
+  document.getElementById('process-rows').innerHTML = rows.map((proc) => `
+    <tr>
+      <td class="mono">${proc.pid}</td>
+      <td>${escapeHtml(proc.name)}</td>
+      <td class="mono">${Number(proc.cpu || 0).toFixed(1)}%</td>
+      <td class="mono">${sizeText(proc.memory)}</td>
+    </tr>`).join('');
+}
+
+async function loadSnapshot() {
+  try {
+    const data = await invoke('system_snapshot');
+    document.getElementById('stat-cpu').textContent = `${data.cpu ?? 0}%`;
+    document.getElementById('stat-ram').textContent = `${data.ram ?? 0}%`;
+    document.getElementById('stat-free').textContent = `${data.freeGb ?? 0} / ${data.totalGb ?? 0} GB`;
+  } catch (error) {
+    document.getElementById('stat-cpu').textContent = 'hata';
+    console.error(error);
+  }
+}
+
+async function loadPowerPlans() {
+  const list = document.getElementById('power-list');
+  try {
+    const plans = await invoke('power_plans');
+    list.innerHTML = plans.length
+      ? plans.map((plan) => `
+        <li class="${plan.active ? 'active' : ''}">
+          <span>${escapeHtml(plan.name)}</span>
+          <code>${escapeHtml(plan.guid)}</code>
+          ${plan.active ? '<span class="badge">aktif</span>' : ''}
+        </li>`).join('')
+      : '<li class="muted">Güç planı bulunamadı.</li>';
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+async function loadProcesses() {
+  try {
+    const list = await invoke('list_processes');
+    state.processes = (Array.isArray(list) ? list : [list]).sort((a, b) => (b.cpu || 0) - (a.cpu || 0) || (b.memory || 0) - (a.memory || 0));
+    renderProcesses();
+  } catch (error) {
+    document.getElementById('process-rows').innerHTML = `<tr><td colspan="4" class="muted">İşlemler okunamadı: ${escapeHtml(error)}</td></tr>`;
+  }
+}
+
+document.getElementById('process-search').addEventListener('input', renderProcesses);
+document.getElementById('refresh').addEventListener('click', () => { void refreshAll(); });
+
+async function refreshAll() {
+  await Promise.allSettled([loadSnapshot(), loadPowerPlans(), loadProcesses()]);
+}
+
+void refreshAll();
