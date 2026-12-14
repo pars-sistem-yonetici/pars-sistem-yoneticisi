@@ -32,6 +32,7 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `window_is_maximized`, `window_action` | false → maximize → true |
 | `context_menu_status` | style: windows11 |
 | `winget_version` | v1.30.320 |
+| `api_server_start/stop/status` | 127.0.0.1:18765'te başladı; `/api/health` ve `/api/power-plans` yanıtladı; 404 ve durdurma doğrulandı |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 

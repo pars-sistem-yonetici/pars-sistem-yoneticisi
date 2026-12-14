@@ -4,8 +4,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -845,6 +850,81 @@ fn repair_run(kind: String) -> Result<Value, String> {
     }))
 }
 
+// ---------- Yerel API sunucusu (yalnızca 127.0.0.1) ----------
+
+#[derive(Default)]
+struct ApiState {
+    stop: Arc<AtomicBool>,
+    handle: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+fn now_seconds() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn handle_http(stream: &mut std::net::TcpStream) {
+    let mut buffer = [0u8; 2048];
+    let Ok(read) = stream.read(&mut buffer) else { return };
+    let request = String::from_utf8_lossy(&buffer[..read]);
+    let path = request.lines().next().and_then(|line| line.split_whitespace().nth(1)).unwrap_or("/");
+    let (status, body) = match path {
+        "/api/health" => ("200 OK", json!({
+            "ok": true, "platform": "windows", "version": env!("CARGO_PKG_VERSION"), "timestamp": now_seconds(),
+        }).to_string()),
+        "/api/power-plans" => ("200 OK", json!({ "plans": power_plans().unwrap_or_default() }).to_string()),
+        "/api/apps" => ("200 OK", match apps_installed() {
+            Ok(value) => json!({ "apps": value }).to_string(),
+            Err(error) => json!({ "error": error }).to_string(),
+        }),
+        "/api/updates" => ("200 OK", json!({ "updates": updates_list("all".to_string()) }).to_string()),
+        _ => ("404 Not Found", json!({ "error": "not found" }).to_string()),
+    };
+    let response = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.as_bytes().len(),
+    );
+    let _ = stream.write_all(response.as_bytes());
+}
+
+#[tauri::command]
+fn api_server_start(state: tauri::State<ApiState>, port: u16) -> Result<String, String> {
+    let mut handle = state.handle.lock().map_err(|error| error.to_string())?;
+    if handle.is_some() {
+        return Ok("API sunucusu zaten çalışıyor.".into());
+    }
+    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|error| error.to_string())?;
+    listener.set_nonblocking(true).map_err(|error| error.to_string())?;
+    state.stop.store(false, Ordering::Relaxed);
+    let stop = state.stop.clone();
+    *handle = Some(std::thread::spawn(move || {
+        while !stop.load(Ordering::Relaxed) {
+            match listener.accept() {
+                Ok((mut stream, _)) => handle_http(&mut stream),
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(150)),
+                Err(_) => break,
+            }
+        }
+    }));
+    Ok(format!("API sunucusu 127.0.0.1:{port} üzerinde başladı."))
+}
+
+#[tauri::command]
+fn api_server_stop(state: tauri::State<ApiState>) -> String {
+    state.stop.store(true, Ordering::Relaxed);
+    if let Ok(mut handle) = state.handle.lock() {
+        if let Some(thread) = handle.take() {
+            let _ = thread.join();
+        }
+    }
+    "API sunucusu durduruldu.".into()
+}
+
+#[tauri::command]
+fn api_server_status(state: tauri::State<ApiState>) -> Value {
+    let running = state.handle.lock().map(|handle| handle.is_some()).unwrap_or(false);
+    json!({ "ok": true, "running": running })
+}
+
 // ---------- Pencere ve sağ tık menüsü ----------
 
 #[tauri::command]
@@ -1025,8 +1105,12 @@ fn main() {
             window_is_maximized,
             window_action,
             context_menu_status,
-            winget_version
+            winget_version,
+            api_server_start,
+            api_server_stop,
+            api_server_status
         ])
+        .manage(ApiState::default())
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");
 }

@@ -49,7 +49,8 @@
 | `contextMenu:set`, `shell-ext:*`, `managedPolicy:*` | ⏳ |
 | `update:*` (uygulama güncelleyici) | ⏳ |
 | `crash-reports:list`, `locale:list`, `locale:folder` | ✅ POC |
-| `crash-reports:delete*`, `api-server:*`, `locale:dictionary` | ⏳ |
+| `api-server:start`, `api-server:stop`, `api-server:status` | ✅ POC |
+| `crash-reports:delete*`, `locale:dictionary` | ⏳ |
 | `install:queue`, `update:queue` ve iptal kanalları | ⏳ |
 | `tray:set-update-count` | ⏳ |
 
