@@ -21,6 +21,10 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `disk_targets` | 11 temizlik hedefi ve gerçek boyutları (geçici dosyalar ~1007 MB) |
 | `analysis_scan` | D:\tauri-poc tarandı: 821,8 KB · 15 dosya · 6 klasör |
 | `files_scan` | 15 dosya, 1 yinelenen grup (119,1 KB kazanılabilir) |
+| `schedule_list` | 4 zamanlanmış görev (aynı veri klasöründen) |
+| `repair_run('dism-check')` | Komut çalıştı; yükseltilmiş oturum olmadığı için kod 740 (yönetici izni) |
+| `registry_backup_path`, `firewall_backup_path`, `repair_backup_folder`, `locale_folder` | Doğru yollar döndü |
+| `ignored_updates_list` | 0 kural (dosya yok) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 

@@ -41,6 +41,28 @@
       <ul id="drive-list" class="list"></ul>
     </section>
 
+    <section class="card">
+      <div class="card-head">
+        <h2>Zamanlanmış görevler <span id="schedule-count" class="badge">0</span></h2>
+        <button id="scan-schedule" class="btn">Tara</button>
+      </div>
+      <ul id="schedule-list" class="list"></ul>
+    </section>
+
+    <section class="card processes">
+      <div class="card-head">
+        <h2>Sistem onarımı (tanılama)</h2>
+        <div class="top-actions">
+          <button class="btn" data-repair="dism-check">DISM CheckHealth</button>
+          <button class="btn" data-repair="dism-scan">DISM ScanHealth</button>
+          <button class="btn" data-repair="dism-analyze">DISM Analyze</button>
+          <button class="btn" data-repair="sfc-verify">SFC Verify</button>
+          <button class="btn" data-repair="chkdsk-scan">Chkdsk Scan</button>
+        </div>
+      </div>
+      <pre id="repair-output" class="repair-output">Çıktı burada görünecek.</pre>
+    </section>
+
     <section class="card processes">
       <div class="card-head">
         <h2>Dosya tarayıcı</h2>

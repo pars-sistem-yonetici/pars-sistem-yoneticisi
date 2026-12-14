@@ -121,6 +121,41 @@ async function loadUpdates() {
   }
 }
 
+async function loadSchedules() {
+  const list = document.getElementById('schedule-list');
+  list.innerHTML = '<li class="muted">Okunuyor…</li>';
+  try {
+    const items = await invoke('schedule_list');
+    document.getElementById('schedule-count').textContent = String(items.length);
+    list.innerHTML = items.length
+      ? items.slice(0, 20).map((item) => `
+        <li>
+          <span>${escapeHtml(item.title || item.kind || item.id || '')}</span>
+          <code>${item.enabled ? 'etkin' : 'kapalı'}</code>
+        </li>`).join('')
+      : '<li class="muted">Kayıt yok.</li>';
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+document.getElementById('scan-schedule').addEventListener('click', () => { void loadSchedules(); });
+
+async function runRepair(kind) {
+  const out = document.getElementById('repair-output');
+  out.textContent = `[${kind}] çalışıyor…`;
+  try {
+    const result = await invoke('repair_run', { kind });
+    out.textContent = `[${kind}] çıkış kodu: ${result.code}\n\n` + (result.text || '(çıktı yok)');
+  } catch (error) {
+    out.textContent = `[${kind}] Hata: ${error}`;
+  }
+}
+
+document.querySelectorAll('[data-repair]').forEach((button) => {
+  button.addEventListener('click', () => { void runRepair(button.dataset.repair); });
+});
+
 async function runFileScan() {
   const root = document.getElementById('files-root').value.trim();
   if (!root) return;

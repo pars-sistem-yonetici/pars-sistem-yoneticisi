@@ -808,6 +808,80 @@ fn files_scan(roots: Vec<String>, min_size: Option<u64>, max_results: Option<u64
     }))
 }
 
+// ---------- Sistem onarımı (tanılama) ----------
+
+/// POC'ta yalnızca salt-okunur tanılamalar taşınır; onarım yazan türler reddedilir.
+#[tauri::command]
+fn repair_run(kind: String) -> Result<Value, String> {
+    let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+    let (program, args): (&str, Vec<String>) = match kind.as_str() {
+        "dism-check" => ("DISM.exe", vec!["/Online".into(), "/Cleanup-Image".into(), "/CheckHealth".into()]),
+        "dism-scan" => ("DISM.exe", vec!["/Online".into(), "/Cleanup-Image".into(), "/ScanHealth".into()]),
+        "dism-analyze" => ("DISM.exe", vec!["/Online".into(), "/Cleanup-Image".into(), "/AnalyzeComponentStore".into()]),
+        "sfc-verify" => ("cmd.exe", vec!["/d".into(), "/c".into(), "sfc /verifyonly".into()]),
+        "chkdsk-scan" => ("chkdsk.exe", vec![drive, "/scan".into()]),
+        _ => return Err("Bu onarım türü henüz Tauri POC'a taşınmadı (yalnızca salt-okunur tanılamalar).".into()),
+    };
+    let output = Command::new(program).args(&args).output().map_err(|error| error.to_string())?;
+    let mut text = String::from_utf8_lossy(&output.stdout).to_string();
+    text.push_str(&String::from_utf8_lossy(&output.stderr));
+    Ok(json!({
+        "kind": kind,
+        "ok": output.status.success(),
+        "code": output.status.code().unwrap_or(-1),
+        "text": text.chars().take(20_000).collect::<String>(),
+    }))
+}
+
+// ---------- Yedek ve veri yolları ----------
+
+fn local_app_data() -> PathBuf {
+    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| "C:\\Users\\user\\AppData\\Local".into()))
+}
+
+#[tauri::command]
+fn registry_backup_path() -> String {
+    local_app_data().join("ParsSistemYoneticisi").join("registry_backups").display().to_string()
+}
+
+#[tauri::command]
+fn firewall_backup_path() -> String {
+    local_app_data().join("ParsSistemYoneticisi").join("firewall_backups").display().to_string()
+}
+
+#[tauri::command]
+fn repair_backup_folder() -> String {
+    app_data_dir().join("repair_backups").display().to_string()
+}
+
+#[tauri::command]
+fn locale_folder() -> String {
+    app_data_dir().join("translations").display().to_string()
+}
+
+// ---------- Zamanlanmış görevler ----------
+
+/// Ana uygulamayla aynı veri klasörü (geçiş sırasında ayarlar korunur).
+fn app_data_dir() -> PathBuf {
+    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
+    PathBuf::from(base).join("pars-sistem-yoneticisi-ts")
+}
+
+#[tauri::command]
+fn schedule_list() -> Vec<Value> {
+    let Ok(text) = fs::read_to_string(app_data_dir().join("schedules.json")) else { return Vec::new() };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    value.as_array().cloned().unwrap_or_default()
+}
+
+/// Yok sayılan güncelleme kuralları (aynı veri klasöründeki ignored-updates.json).
+#[tauri::command]
+fn ignored_updates_list() -> Vec<Value> {
+    let Ok(text) = fs::read_to_string(app_data_dir().join("ignored-updates.json")) else { return Vec::new() };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    value.get("rules").and_then(Value::as_array).cloned().unwrap_or_default()
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -824,7 +898,14 @@ fn main() {
             startup_list,
             disk_targets,
             analysis_scan,
-            files_scan
+            files_scan,
+            repair_run,
+            schedule_list,
+            ignored_updates_list,
+            registry_backup_path,
+            firewall_backup_path,
+            repair_backup_folder,
+            locale_folder
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");

@@ -20,7 +20,8 @@
 | `process:list` | ✅ POC |
 | `settings:get`, `settings:set` | ✅ POC |
 | `updates:list` (winget/choco/npm/scoop/pip taraması) | ✅ POC |
-| `updates:ignored`, `updates:ignore`, `updates:unignore` | ⏳ |
+| `updates:ignored` (yok sayılan kurallar) | ✅ POC |
+| `updates:ignore`, `updates:unignore` | ⏳ |
 | `package-manager:status` | ✅ POC |
 | `package:search` (winget + choco) | ✅ POC |
 | `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` (kurulum, kaldırma, liste, pin) | ⏳ |
@@ -35,9 +36,11 @@
 | `analysis:scan` (disk analizi, ağaç yürüyüşü) | ✅ POC |
 | `files:scan` (yinelenen/büyük/boş dosya taraması) | ✅ POC |
 | `disk:scan`, `disk:clean`, `disk:*log*`, `files:delete` | ⏳ |
-| `repair:*`, `drivers:*` | ⏳ |
+| `repair:run` (salt-okunur tanılamalar) | 🟡 POC (DISM yönetici izni ister) |
+| `repair:*` yazma türleri, `drivers:*` | ⏳ |
 | `registry:*` | ⏳ |
-| `schedule:*` | ⏳ |
+| `schedule:list` (aynı veri klasöründen) | ✅ POC |
+| `schedule:save`, `schedule:run`, zamanlayıcı | ⏳ |
 | `tweaks:*`, `profile:*`, `dns:*`, `privacy:*` | ⏳ |
 | `contextMenu:*`, `shell-ext:*`, `managedPolicy:*` | ⏳ |
 | `update:*` (uygulama güncelleyici) | ⏳ |
@@ -45,7 +48,7 @@
 | `install:queue`, `update:queue` ve iptal kanalları | ⏳ |
 | `tray:set-update-count` | ⏳ |
 
-✅ = POC'da gerçek veriyle çalıştığı doğrulandı · ⏳ = sıradaki taşımalar
+✅ = POC'da gerçek veriyle çalıştığı doğrulandı · 🟡 = kısmen (yetki veya kapsam sınırı) · ⏳ = sıradaki taşımalar
 
 ## Önerilen sıra
 
