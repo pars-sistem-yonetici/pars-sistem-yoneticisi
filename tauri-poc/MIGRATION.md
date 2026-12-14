@@ -41,7 +41,8 @@
 | `disk:scan`, `disk:clean`, `files:delete` | ⏳ |
 | `repair:run` (salt-okunur tanılamalar) | 🟡 POC (DISM yönetici izni ister) |
 | `repair:*` yazma türleri, `drivers:*` | ⏳ |
-| `registry:*` | ⏳ |
+| `registry:scan` (9 kapsam, uzun betik), `registry:backup-path` | ✅ POC |
+| `registry:delete`, `registry:export` | ⏳ |
 | `schedule:list` (aynı veri klasöründen) | ✅ POC |
 | `schedule:save`, `schedule:run`, zamanlayıcı | ⏳ |
 | `dns:providers`, `dns:current` | ✅ POC |

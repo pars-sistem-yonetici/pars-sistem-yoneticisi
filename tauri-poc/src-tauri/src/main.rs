@@ -126,6 +126,20 @@ try { $cpu = [double]((Get-CimInstance Win32_Processor | Measure-Object -Propert
 "#;
 
 fn run_powershell(script: &str) -> Result<String, String> {
+    // Windows komut satırı sınırı ~32 KB; uzun betikler geçici dosyadan -File ile çalıştırılır.
+    const MAX_COMMAND: usize = 24_000;
+    if script.len() > MAX_COMMAND {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let file = std::env::temp_dir().join(format!("pars-ps-{}-{stamp}.ps1", std::process::id()));
+        fs::write(&file, format!("\u{FEFF}{script}")).map_err(|error| error.to_string())?;
+        let result = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(&file)
+            .output();
+        let _ = fs::remove_file(&file);
+        let output = result.map_err(|error| error.to_string())?;
+        return Ok(String::from_utf8_lossy(&output.stdout).trim().to_string());
+    }
     let output = Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
         .output()
@@ -912,6 +926,24 @@ async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- Kayıt defteri taraması ----------
+
+const REGISTRY_SCAN: &str = include_str!("registry-scan.ps1");
+const REG_SCAN_SCOPES: &[&str] = &["uninstall", "app-paths", "com-shell", "com-hijack", "file-assoc", "service", "shared-dll", "font", "odbc"];
+
+/// Mevcut PowerShell tarama betiğini seçilen kapsamlarla çalıştırır (salt okunur).
+#[tauri::command]
+fn registry_scan(scopes: Option<Vec<String>>) -> Result<Value, String> {
+    let selected: Vec<&str> = match scopes {
+        Some(list) if !list.is_empty() => REG_SCAN_SCOPES.iter().copied().filter(|scope| list.iter().any(|item| item == scope)).collect(),
+        _ => REG_SCAN_SCOPES.to_vec(),
+    };
+    let scopes_json = serde_json::to_string(&selected).map_err(|error| error.to_string())?;
+    let script = REGISTRY_SCAN.replace("__SCOPES__", &scopes_json);
+    let text = run_powershell(&script)?;
+    serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))
+}
+
 // ---------- Güvenlik duvarı ----------
 
 /// Etkin gelen izin kurallarını denetler; geniş kapsam, programsız kural ve
@@ -1274,7 +1306,8 @@ fn main() {
             privacy_list,
             firewall_scan,
             system_drive_labels,
-            window_monitor
+            window_monitor,
+            registry_scan
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())
