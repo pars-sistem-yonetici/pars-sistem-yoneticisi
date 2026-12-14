@@ -352,6 +352,18 @@ fn status_row(source: &str, label: &str, command: &str, args: &[&str]) -> Value 
 }
 
 #[tauri::command]
+fn winget_version() -> Value {
+    match Command::new("winget").arg("--version").output() {
+        Ok(output) if output.status.success() => {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let version = text.lines().find(|line| line.trim().chars().any(|c| c.is_ascii_digit())).unwrap_or("").trim().to_string();
+            json!({ "available": true, "version": version })
+        }
+        _ => json!({ "available": false, "version": "" }),
+    }
+}
+
+#[tauri::command]
 fn package_manager_status() -> Vec<Value> {
     vec![
         status_row("winget", "winget", "winget", &["--version"]),
@@ -833,6 +845,34 @@ fn repair_run(kind: String) -> Result<Value, String> {
     }))
 }
 
+// ---------- Pencere ve sağ tık menüsü ----------
+
+#[tauri::command]
+fn window_is_maximized(window: tauri::Window) -> Result<bool, String> {
+    window.is_maximized().map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn window_action(window: tauri::Window, action: String) -> Result<(), String> {
+    match action.as_str() {
+        "minimize" => window.minimize(),
+        "maximize" => {
+            if window.is_maximized().unwrap_or(false) { window.unmaximize() } else { window.maximize() }
+        }
+        "close" => window.close(),
+        "close-to-tray" => window.hide(),
+        _ => return Err("Bilinmeyen pencere işlemi.".into()),
+    }.map_err(|error| error.to_string())
+}
+
+/// Windows 10 klasik menüsü etkinse InprocServer32 anahtarı vardır.
+#[tauri::command]
+fn context_menu_status() -> Value {
+    let key = "HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32";
+    let exists = Command::new("reg.exe").args(["query", key]).output().map(|out| out.status.success()).unwrap_or(false);
+    json!({ "style": if exists { "windows10" } else { "windows11" }, "detected": true })
+}
+
 // ---------- DNS ve çökme raporları ----------
 
 #[tauri::command]
@@ -981,7 +1021,11 @@ fn main() {
             dns_current,
             crash_reports_list,
             locale_list,
-            cleanup_log_path
+            cleanup_log_path,
+            window_is_maximized,
+            window_action,
+            context_menu_status,
+            winget_version
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");

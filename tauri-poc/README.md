@@ -29,6 +29,9 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `crash_reports_list` | 0 rapor |
 | `locale_list` | en, tr |
 | `cleanup_log_path` | %LOCALAPPDATA%\ParsSistemYoneticisi\logs\disk-cleanup.jsonl |
+| `window_is_maximized`, `window_action` | false → maximize → true |
+| `context_menu_status` | style: windows11 |
+| `winget_version` | v1.30.320 |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 

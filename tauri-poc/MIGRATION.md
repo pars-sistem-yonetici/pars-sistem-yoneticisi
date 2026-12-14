@@ -11,7 +11,7 @@
 
 | Alan | Tauri durumu |
 | --- | --- |
-| `window:is-maximized`, `window:action` (küçült/büyüt/kapat) | ⏳ |
+| `window:is-maximized`, `window:action` (küçült/büyüt/kapat) | ✅ POC |
 | `window:monitor` (yüzen izleyici penceresi) | ⏳ |
 | `system:snapshot`, `system:drives` | ✅ POC |
 | `system:drive-labels` | ⏳ |
@@ -24,6 +24,7 @@
 | `updates:ignore`, `updates:unignore` | ⏳ |
 | `package-manager:status` | ✅ POC |
 | `package:search` (winget + choco) | ✅ POC |
+| `winget:version` | ✅ POC |
 | `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` (kurulum, kaldırma, liste, pin) | ⏳ |
 | `apps:installed` (kayıt defteri taraması) | ✅ POC |
 | `apps:uninstall`, `apps:*leftovers*` (kaldırma ve kalıntılar) | ⏳ |
@@ -44,7 +45,8 @@
 | `schedule:save`, `schedule:run`, zamanlayıcı | ⏳ |
 | `dns:providers`, `dns:current` | ✅ POC |
 | `tweaks:*`, `profile:*`, `dns:switch/reset/benchmark`, `privacy:*` | ⏳ |
-| `contextMenu:*`, `shell-ext:*`, `managedPolicy:*` | ⏳ |
+| `contextMenu:status` | ✅ POC |
+| `contextMenu:set`, `shell-ext:*`, `managedPolicy:*` | ⏳ |
 | `update:*` (uygulama güncelleyici) | ⏳ |
 | `crash-reports:list`, `locale:list`, `locale:folder` | ✅ POC |
 | `crash-reports:delete*`, `api-server:*`, `locale:dictionary` | ⏳ |
