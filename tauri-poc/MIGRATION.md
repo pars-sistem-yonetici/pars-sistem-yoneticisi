@@ -33,7 +33,8 @@
 | `startup:set`, `startup:timings`, `autoruns:*` | ⏳ |
 | `firewall:scan`, `firewall:backup-path` | ✅ POC |
 | `firewall:set`, `firewall:delete` | ⏳ |
-| `malware:*` (tarama, karantina) | ⏳ |
+| `malware:scan` (8 motor, zaman aşımlı) | ✅ POC |
+| `malware:cancel/export`, karantina kanalları | ⏳ |
 | `disk:targets` (boyut taraması) | ✅ POC |
 | `analysis:scan` (disk analizi, ağaç yürüyüşü) | ✅ POC |
 | `files:scan` (yinelenen/büyük/boş dosya taraması) | ✅ POC |

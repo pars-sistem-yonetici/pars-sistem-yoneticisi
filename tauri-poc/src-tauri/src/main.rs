@@ -926,6 +926,109 @@ async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- Kötü amaçlı yazılım taraması ----------
+
+const MALWARE_PRELUDE: &str = include_str!("malware/prelude.ps1");
+const MALWARE_ENGINES: &[(&str, &str)] = &[
+    ("signatures", include_str!("malware/signatures.ps1")),
+    ("heuristics", include_str!("malware/heuristics.ps1")),
+    ("scripts", include_str!("malware/scripts.ps1")),
+    ("integrity", include_str!("malware/integrity.ps1")),
+    ("persistence", include_str!("malware/persistence.ps1")),
+    ("defender", include_str!("malware/defender.ps1")),
+    ("hosts", include_str!("malware/hosts.ps1")),
+    ("browser", include_str!("malware/browser.ps1")),
+];
+
+/// Çıktıdaki ilk JSON değerini ayıklar; PowerShell'in ek metinlerini yok sayar.
+fn extract_json(text: &str) -> Result<Value, String> {
+    let start = text.find(|c| c == '{' || c == '[').ok_or("PowerShell JSON döndürmedi.")?;
+    let mut stream = serde_json::Deserializer::from_str(&text[start..]).into_iter::<Value>();
+    stream.next().ok_or_else(|| "PowerShell JSON çıktısı eksik.".to_string())?.map_err(|error| error.to_string())
+}
+
+/// Motor betiğini zaman aşımıyla çalıştırır; çıktı dosyaya yazılır (boru tıkanması olmaz).
+fn run_engine_script(engine: &str, script: &str, timeout: Duration) -> Result<String, String> {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let file = std::env::temp_dir().join(format!("pars-malware-{engine}-{}-{stamp}.ps1", std::process::id()));
+    let output_file = file.with_extension("out");
+    fs::write(&file, format!("\u{FEFF}$ProgressPreference = 'SilentlyContinue'\n[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n{MALWARE_PRELUDE}\n{script}"))
+        .map_err(|error| error.to_string())?;
+    let stdout = fs::File::create(&output_file).map_err(|error| error.to_string())?;
+    let child = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(&file)
+        .stdout(stdout)
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    let result = match child {
+        Ok(mut child) => {
+            let started = std::time::Instant::now();
+            loop {
+                match child.try_wait() {
+                    Ok(Some(_)) => break Ok(()),
+                    Ok(None) if started.elapsed() > timeout => {
+                        let _ = child.kill();
+                        break Err("zaman aşımı".to_string());
+                    }
+                    Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+                    Err(error) => break Err(error.to_string()),
+                }
+            }
+        }
+        Err(error) => Err(error.to_string()),
+    };
+    let text = fs::read_to_string(&output_file).unwrap_or_default();
+    let _ = fs::remove_file(&file);
+    let _ = fs::remove_file(&output_file);
+    result.map(|_| text)
+}
+
+/// Seçilen motorlarla salt-okunur kötü amaçlı yazılım denetimi yapar.
+#[tauri::command]
+fn malware_scan(engines: Vec<String>) -> Result<Value, String> {
+    let selected: Vec<&(&str, &str)> = MALWARE_ENGINES.iter()
+        .filter(|(id, _)| engines.is_empty() || engines.iter().any(|engine| engine == id))
+        .collect();
+    let started = std::time::Instant::now();
+    let mut findings: Vec<Value> = Vec::new();
+    let mut scanned = serde_json::Map::new();
+    for (id, script) in selected {
+        let mut count = 0u64;
+        match run_engine_script(id, script, Duration::from_secs(30)).and_then(|text| extract_json(&text)) {
+            Ok(value) => {
+                let items = match &value {
+                    Value::Array(items) => {
+                        count = items.len() as u64;
+                        items.clone()
+                    }
+                    Value::Object(record) => {
+                        count = record.get("scanned").and_then(Value::as_u64).unwrap_or(0);
+                        record.get("findings").and_then(Value::as_array).cloned().unwrap_or_default()
+                    }
+                    _ => Vec::new(),
+                };
+                for mut entry in items {
+                    if entry.is_object() && entry.get("engine").is_none() {
+                        entry["engine"] = json!(id);
+                    }
+                    findings.push(entry);
+                }
+            }
+            Err(error) => findings.push(json!({
+                "id": format!("{id}-engine-error"), "engine": id, "severity": "info",
+                "title": "Tarama motoru tamamlanamadı", "detail": error,
+            })),
+        }
+        scanned.insert(id.to_string(), json!(count));
+    }
+    Ok(json!({
+        "findings": findings,
+        "scanned": scanned,
+        "durationMs": started.elapsed().as_millis() as u64,
+    }))
+}
+
 // ---------- Kabuk eklentileri ----------
 
 const SHELL_EXT_SCAN: &str = include_str!("shell-ext-scan.ps1");
@@ -1335,7 +1438,8 @@ fn main() {
             window_monitor,
             registry_scan,
             drivers_scan,
-            shell_ext_list
+            shell_ext_list,
+            malware_scan
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())

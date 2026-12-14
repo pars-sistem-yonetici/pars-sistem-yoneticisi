@@ -40,6 +40,7 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `registry_scan` | Kısmi: 77 bulgu/296 anahtar · Tam (9 kapsam): 94 bulgu/2403 anahtar · uzun betik geçici dosyadan çalıştı |
 | `drivers_scan` | 220 kurulu sürücü · 0 sürücü güncellemesi · ~40 sn |
 | `shell_ext_list` | 73 kabuk eklentisi (MPC-HC, Git GUI…) · ~30 sn |
+| `malware_scan` | 8 motor tam tarama: 9 bulgu · persistence 596, signatures 97 nesne · 18 sn |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
