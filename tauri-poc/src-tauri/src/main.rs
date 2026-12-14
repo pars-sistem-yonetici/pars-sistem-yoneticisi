@@ -397,6 +397,46 @@ fn package_search(query: String, source: String) -> Vec<Value> {
     rows
 }
 
+// ---------- Kurulu uygulamalar ----------
+
+/// Kayıt defterindeki uninstall anahtarlarını (64/32-bit + kullanıcı) okur.
+/// POC kapsamı: ikon çıkarma ve klasör boyutu zenginleştirmesi ana uygulamada kalır.
+const APPS_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$paths = @(
+  'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+  'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+  'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+  'HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+)
+$seen = New-Object System.Collections.Generic.HashSet[string]
+Get-ItemProperty $paths | Where-Object { $_.DisplayName -and $_.SystemComponent -ne 1 } | ForEach-Object {
+  $name = [regex]::Replace([string]$_.DisplayName, '[^\x20-\x7E\xA0-\xFF\u0100-\uFFFF]', ' ').Trim()
+  if (-not $name) { return }
+  if (-not $seen.Add($name.ToLowerInvariant())) { return }
+  [pscustomobject]@{
+    name = $name
+    version = [string]$_.DisplayVersion
+    publisher = [string]$_.Publisher
+    installLocation = [string]$_.InstallLocation
+    uninstallString = [string]$_.UninstallString
+    quietUninstallString = [string]$_.QuietUninstallString
+    displayIcon = [string]$_.DisplayIcon
+    size = [int64]$_.EstimatedSize * 1024
+  }
+} | ConvertTo-Json -Depth 3 -Compress
+"#;
+
+#[tauri::command]
+fn apps_installed() -> Result<Value, String> {
+    let text = run_powershell(APPS_SCRIPT)?;
+    if text.trim().is_empty() {
+        return Ok(json!([]));
+    }
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    Ok(if value.is_array() { value } else { json!([value]) })
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -408,7 +448,8 @@ fn main() {
             system_drives,
             updates_list,
             package_manager_status,
-            package_search
+            package_search,
+            apps_installed
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");

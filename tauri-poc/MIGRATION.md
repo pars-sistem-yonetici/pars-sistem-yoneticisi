@@ -23,7 +23,8 @@
 | `package-manager:status` | ✅ POC |
 | `package:search` (winget + choco) | ✅ POC |
 | `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` (kurulum, kaldırma, liste, pin) | ⏳ |
-| `apps:*` (kurulu uygulamalar, kaldırma, kalıntılar) | ⏳ |
+| `apps:installed` (kayıt defteri taraması) | ✅ POC |
+| `apps:uninstall`, `apps:*leftovers*` (kaldırma ve kalıntılar) | ⏳ |
 | `package:*` (yedek/geri yükleme) | ⏳ |
 | `startup:*`, `autoruns:*` | ⏳ |
 | `firewall:*` | ⏳ |

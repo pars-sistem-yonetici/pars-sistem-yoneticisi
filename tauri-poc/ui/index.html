@@ -43,6 +43,22 @@
 
     <section class="card processes">
       <div class="card-head">
+        <h2>Kurulu uygulamalar <span id="app-count" class="badge">0</span></h2>
+        <div class="top-actions">
+          <input id="app-search" class="search" placeholder="Uygulama ara…" />
+          <button id="scan-apps" class="btn">Tara</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Ad</th><th>Sürüm</th><th>Yayıncı</th><th>Boyut</th></tr>
+        </thead>
+        <tbody id="app-rows"></tbody>
+      </table>
+    </section>
+
+    <section class="card processes">
+      <div class="card-head">
         <h2>Yazılım ara</h2>
         <input id="package-search" class="search" placeholder="Paket ara…" />
       </div>

@@ -121,6 +121,38 @@ async function loadUpdates() {
   }
 }
 
+let installedApps = [];
+
+function renderApps() {
+  const query = document.getElementById('app-search').value.trim().toLocaleLowerCase('tr-TR');
+  const rows = installedApps
+    .filter((app) => !query || `${app.name} ${app.publisher}`.toLocaleLowerCase('tr-TR').includes(query))
+    .slice(0, 80);
+  document.getElementById('app-rows').innerHTML = rows.length
+    ? rows.map((app) => `
+      <tr>
+        <td>${escapeHtml(app.name)}</td>
+        <td class="mono">${escapeHtml(app.version)}</td>
+        <td>${escapeHtml(app.publisher)}</td>
+        <td class="mono">${sizeText(app.size)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" class="muted">Kayıt bulunamadı.</td></tr>';
+}
+
+async function loadApps() {
+  document.getElementById('app-rows').innerHTML = '<tr><td colspan="4" class="muted">Taranıyor…</td></tr>';
+  try {
+    installedApps = await invoke('apps_installed');
+    document.getElementById('app-count').textContent = String(installedApps.length);
+    renderApps();
+  } catch (error) {
+    document.getElementById('app-rows').innerHTML = `<tr><td colspan="4" class="muted">Okunamadı: ${escapeHtml(error)}</td></tr>`;
+  }
+}
+
+document.getElementById('scan-apps').addEventListener('click', () => { void loadApps(); });
+document.getElementById('app-search').addEventListener('input', renderApps);
+
 async function loadManagers() {
   const strip = document.getElementById('manager-status');
   try {
