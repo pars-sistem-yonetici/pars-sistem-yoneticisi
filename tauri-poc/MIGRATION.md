@@ -28,8 +28,8 @@
 | `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` (kurulum, kaldırma, liste, pin) | ⏳ |
 | `apps:installed` (kayıt defteri taraması) | ✅ POC |
 | `apps:uninstall`, `apps:*leftovers*` (kaldırma ve kalıntılar) | ⏳ |
-| `package:backup-list` | ✅ POC |
-| `package:export`, `package:import`, `package:read-backup`, `package:pick-list`, `package:backup-folder` | ⏳ |
+| `package:backup-list`, `package:export`, `package:read-backup` | ✅ POC |
+| `package:import`, `package:pick-list`, `package:backup-folder` | ⏳ |
 | `startup:list` (Run anahtarları + Başlangıç klasörleri) | ✅ POC |
 | `startup:set`, `startup:timings`, `autoruns:*` | ⏳ |
 | `firewall:scan`, `firewall:backup-path` | ✅ POC |

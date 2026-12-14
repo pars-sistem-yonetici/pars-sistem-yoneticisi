@@ -931,6 +931,63 @@ async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
 
 // ---------- winget listesi ve paket yedekleri ----------
 
+/// winget export JSON'unu yedek girdilerine çevirir.
+fn read_winget_export(file: &Path) -> Result<Vec<Value>, String> {
+    let text = fs::read_to_string(file).map_err(|error| error.to_string())?;
+    let data: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+    let mut entries = Vec::new();
+    if let Some(sources) = data.get("Sources").and_then(Value::as_array) {
+        for source in sources {
+            let source_name = source.get("SourceDetails")
+                .and_then(|details| details.get("Identifier").or_else(|| details.get("Name")))
+                .and_then(Value::as_str)
+                .unwrap_or("winget")
+                .to_string();
+            for pkg in source.get("Packages").and_then(Value::as_array).into_iter().flatten() {
+                let id = pkg.get("PackageIdentifier").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                if id.is_empty() {
+                    continue;
+                }
+                let name = id.split('.').last().unwrap_or(&id).to_string();
+                entries.push(json!({
+                    "id": id, "name": name,
+                    "version": pkg.get("Version").and_then(Value::as_str).unwrap_or("").trim(),
+                    "source": source_name, "selected": true,
+                }));
+            }
+        }
+    }
+    Ok(entries)
+}
+
+#[tauri::command]
+fn package_read_backup(path: String) -> Result<Vec<Value>, String> {
+    read_winget_export(&PathBuf::from(path))
+}
+
+/// Kurulu paketleri winget export ile yedekler; başarısızsa yarım dosya silinir.
+#[tauri::command]
+fn package_export() -> Result<Value, String> {
+    let folder = app_data_dir().join("package_backups");
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let target = folder.join(format!("paket-yedek-{stamp}.json"));
+    let output = Command::new("winget")
+        .args(["export", "-o", &target.display().to_string(), "--accept-source-agreements"])
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        let _ = fs::remove_file(&target);
+        return Err(format!("winget dışa aktarma başarısız: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    let entries = read_winget_export(&target)?;
+    if entries.is_empty() {
+        let _ = fs::remove_file(&target);
+        return Err("winget boş bir liste döndürdü; yedek oluşturulmadı.".into());
+    }
+    Ok(json!({ "ok": true, "path": target.display().to_string(), "count": entries.len(), "message": format!("{} paket yedeklendi.", entries.len()) }))
+}
+
 #[tauri::command]
 fn winget_list() -> Vec<Value> {
     match run_program("winget", &["list", "--disable-interactivity", "--nowarn", "--accept-source-agreements"]) {
@@ -1556,7 +1613,9 @@ fn main() {
             tweaks_set,
             profile_list,
             winget_list,
-            package_backup_list
+            package_backup_list,
+            package_read_backup,
+            package_export
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())
