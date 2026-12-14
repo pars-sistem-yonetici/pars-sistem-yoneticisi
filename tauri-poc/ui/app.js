@@ -121,6 +121,26 @@ async function loadUpdates() {
   }
 }
 
+async function loadStartup() {
+  const list = document.getElementById('startup-list');
+  list.innerHTML = '<li class="muted">Taranıyor…</li>';
+  try {
+    const items = await invoke('startup_list');
+    document.getElementById('startup-count').textContent = String(items.length);
+    list.innerHTML = items.length
+      ? items.slice(0, 40).map((item) => `
+        <li>
+          <span>${escapeHtml(item.name)}</span>
+          <code title="${escapeHtml(item.command)}">${escapeHtml(item.location)}</code>
+        </li>`).join('')
+      : '<li class="muted">Kayıt bulunamadı.</li>';
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+document.getElementById('scan-startup').addEventListener('click', () => { void loadStartup(); });
+
 let installedApps = [];
 
 function renderApps() {

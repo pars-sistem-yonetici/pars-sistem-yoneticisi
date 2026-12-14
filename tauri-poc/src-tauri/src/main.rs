@@ -437,6 +437,44 @@ fn apps_installed() -> Result<Value, String> {
     Ok(if value.is_array() { value } else { json!([value]) })
 }
 
+// ---------- Başlangıç öğeleri ----------
+
+const STARTUP_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$rows = New-Object System.Collections.Generic.List[object]
+$sources = @(
+  @{ path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; location = 'HKCU Run' },
+  @{ path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'; location = 'HKCU RunOnce' },
+  @{ path = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'; location = 'HKLM Run' },
+  @{ path = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce'; location = 'HKLM RunOnce' },
+  @{ path = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'; location = 'HKLM Run (32-bit)' }
+)
+foreach ($source in $sources) {
+  $props = Get-ItemProperty -Path $source.path -ErrorAction SilentlyContinue
+  if (-not $props) { continue }
+  foreach ($prop in $props.PSObject.Properties) {
+    if ($prop.Name -like 'PS*') { continue }
+    $rows.Add([pscustomobject]@{ name = $prop.Name; command = [string]$prop.Value; location = $source.location; kind = 'registry' })
+  }
+}
+foreach ($folder in @([Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('CommonStartup'))) {
+  Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue | ForEach-Object {
+    $rows.Add([pscustomobject]@{ name = $_.BaseName; command = $_.FullName; location = $folder; kind = 'folder' })
+  }
+}
+$rows | ConvertTo-Json -Compress
+"#;
+
+#[tauri::command]
+fn startup_list() -> Result<Value, String> {
+    let text = run_powershell(STARTUP_SCRIPT)?;
+    if text.trim().is_empty() {
+        return Ok(json!([]));
+    }
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    Ok(if value.is_array() { value } else { json!([value]) })
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -449,7 +487,8 @@ fn main() {
             updates_list,
             package_manager_status,
             package_search,
-            apps_installed
+            apps_installed,
+            startup_list
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");

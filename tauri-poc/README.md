@@ -17,6 +17,7 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `package_manager_status` | 9 yönetici problandı (Bun hariç hepsi mevcut) |
 | `package_search` | "7zip" araması 40 sonuç döndürdü |
 | `apps_installed` | 82 kurulu uygulama (7-Zip, Git, HMS Core…) |
+| `startup_list` | 6 başlangıç öğesi (OneDrive, SecurityHealth…) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 
 ## Araç zinciri (bu makinede)

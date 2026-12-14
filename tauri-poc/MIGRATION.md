@@ -26,7 +26,8 @@
 | `apps:installed` (kayıt defteri taraması) | ✅ POC |
 | `apps:uninstall`, `apps:*leftovers*` (kaldırma ve kalıntılar) | ⏳ |
 | `package:*` (yedek/geri yükleme) | ⏳ |
-| `startup:*`, `autoruns:*` | ⏳ |
+| `startup:list` (Run anahtarları + Başlangıç klasörleri) | ✅ POC |
+| `startup:set`, `startup:timings`, `autoruns:*` | ⏳ |
 | `firewall:*` | ⏳ |
 | `malware:*` (tarama, karantina) | ⏳ |
 | `disk:*`, `files:*`, `analysis:scan` | ⏳ |
