@@ -929,6 +929,41 @@ async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- winget listesi ve paket yedekleri ----------
+
+#[tauri::command]
+fn winget_list() -> Vec<Value> {
+    match run_program("winget", &["list", "--disable-interactivity", "--nowarn", "--accept-source-agreements"]) {
+        Ok(text) => parse_winget_table(&text, false),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// package_backups klasöründeki JSON yedeklerini listeler.
+#[tauri::command]
+fn package_backup_list() -> Value {
+    let folder = app_data_dir().join("package_backups");
+    let mut items: Vec<Value> = Vec::new();
+    if let Ok(entries) = fs::read_dir(&folder) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.extension().map(|ext| ext.eq_ignore_ascii_case("json")).unwrap_or(false) {
+                continue;
+            }
+            if let Ok(meta) = entry.metadata() {
+                items.push(json!({
+                    "name": entry.file_name().to_string_lossy(),
+                    "path": path.display().to_string(),
+                    "size": meta.len(),
+                    "modified": meta.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
+                }));
+            }
+        }
+    }
+    items.sort_by(|a, b| b["modified"].as_u64().unwrap_or(0).cmp(&a["modified"].as_u64().unwrap_or(0)));
+    json!({ "folder": folder.display().to_string(), "items": items })
+}
+
 // ---------- Sistem ayarları (tweaks) ----------
 
 #[tauri::command]
@@ -1494,7 +1529,9 @@ fn main() {
             shell_ext_list,
             malware_scan,
             tweaks_list,
-            tweaks_set
+            tweaks_set,
+            winget_list,
+            package_backup_list
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())

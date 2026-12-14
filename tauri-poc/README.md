@@ -42,6 +42,8 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `shell_ext_list` | 73 kabuk eklentisi (MPC-HC, Git GUI…) · ~30 sn |
 | `malware_scan` | 8 motor tam tarama: 9 bulgu · persistence 596, signatures 97 nesne · 18 sn |
 | `tweaks_list` | 49 kayıt ayarı; 10'u uygulanmış · boş konum yok · ~19 sn |
+| `winget_list` | 211 kurulu paket · ~14 sn |
+| `package_backup_list` | 0 yedek · %APPDATA%\pars-sistem-yoneticisi-ts\package_backups |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
