@@ -121,6 +121,24 @@ async function loadUpdates() {
   }
 }
 
+async function loadDiskTargets() {
+  const list = document.getElementById('disk-list');
+  list.innerHTML = '<li class="muted">Taranıyor…</li>';
+  try {
+    const targets = await invoke('disk_targets');
+    document.getElementById('disk-count').textContent = String(targets.length);
+    list.innerHTML = targets.map((target) => `
+      <li class="${target.available ? '' : 'muted'}">
+        <span>${escapeHtml(target.name)}</span>
+        <code>${target.available ? sizeText(target.size) : 'yok'}</code>
+      </li>`).join('');
+  } catch (error) {
+    list.innerHTML = `<li class="muted">Okunamadı: ${escapeHtml(error)}</li>`;
+  }
+}
+
+document.getElementById('scan-disk').addEventListener('click', () => { void loadDiskTargets(); });
+
 async function loadStartup() {
   const list = document.getElementById('startup-list');
   list.innerHTML = '<li class="muted">Taranıyor…</li>';

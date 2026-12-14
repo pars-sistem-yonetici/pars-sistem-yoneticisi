@@ -11,7 +11,8 @@
 
 | Alan | Tauri durumu |
 | --- | --- |
-| `window:*` (pencere kontrolü, izleyici) | ✅ POC (monitor penceresi dahil) |
+| `window:is-maximized`, `window:action` (küçült/büyüt/kapat) | ⏳ |
+| `window:monitor` (yüzen izleyici penceresi) | ⏳ |
 | `system:snapshot`, `system:drives` | ✅ POC |
 | `system:drive-labels` | ⏳ |
 | `power:plans` | ✅ POC |
@@ -30,7 +31,8 @@
 | `startup:set`, `startup:timings`, `autoruns:*` | ⏳ |
 | `firewall:*` | ⏳ |
 | `malware:*` (tarama, karantina) | ⏳ |
-| `disk:*`, `files:*`, `analysis:scan` | ⏳ |
+| `disk:targets` (boyut taraması) | ✅ POC |
+| `disk:scan`, `disk:clean`, `disk:*log*`, `files:*`, `analysis:scan` | ⏳ |
 | `repair:*`, `drivers:*` | ⏳ |
 | `registry:*` | ⏳ |
 | `schedule:*` | ⏳ |

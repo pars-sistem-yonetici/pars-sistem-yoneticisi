@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -475,6 +475,132 @@ fn startup_list() -> Result<Value, String> {
     Ok(if value.is_array() { value } else { json!([value]) })
 }
 
+// ---------- Disk temizleme hedefleri ----------
+
+/// `*` destekli basit glob eşleştirici (dosya adı için).
+fn glob_match(pattern: &str, name: &str) -> bool {
+    let pattern = pattern.to_lowercase();
+    let name = name.to_lowercase();
+    match pattern.split_once('*') {
+        Some((prefix, suffix)) => name.starts_with(prefix) && name.ends_with(suffix) && name.len() >= prefix.len() + suffix.len(),
+        None => pattern == name,
+    }
+}
+
+/// Bir klasörün toplam boyutunu ve dosya sayısını çıkarır; sembolik bağlantıları izlemez.
+fn dir_stats(root: &Path, budget: &mut u64) -> (u64, u64) {
+    let mut size = 0u64;
+    let mut count = 0u64;
+    let Ok(entries) = fs::read_dir(root) else { return (0, 0) };
+    for entry in entries.flatten() {
+        if *budget == 0 {
+            break;
+        }
+        *budget -= 1;
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        if meta.is_dir() {
+            let (child_size, child_count) = dir_stats(&entry.path(), budget);
+            size += child_size;
+            count += child_count;
+        } else if meta.is_file() {
+            size += meta.len();
+            count += 1;
+        }
+    }
+    (size, count)
+}
+
+fn glob_files(pattern: &str) -> Vec<PathBuf> {
+    let path = Path::new(pattern);
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else { return Vec::new() };
+    let Ok(entries) = fs::read_dir(parent) else { return Vec::new() };
+    entries.flatten()
+        .filter(|entry| entry.path().is_file() && glob_match(name, &entry.file_name().to_string_lossy()))
+        .map(|entry| entry.path())
+        .collect()
+}
+
+struct CleanRule {
+    key: &'static str,
+    name: &'static str,
+    description: &'static str,
+    needs_admin: bool,
+    action: &'static str,
+    dirs: Vec<PathBuf>,
+    files: Vec<PathBuf>,
+}
+
+fn cleanup_rules() -> Vec<CleanRule> {
+    let home = std::env::var("USERPROFILE").unwrap_or_else(|_| "C:\\Users\\user".into());
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| format!("{home}\\AppData\\Local"));
+    let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
+    let program_data = std::env::var("PROGRAMDATA").unwrap_or_else(|_| "C:\\ProgramData".into());
+    let temp = std::env::var("TEMP").unwrap_or_else(|_| format!("{local}\\Temp"));
+    let explorer = format!("{local}\\Microsoft\\Windows\\Explorer");
+    let rule = |key, name, description, needs_admin, action: &'static str, dirs: Vec<String>, files: Vec<String>| CleanRule {
+        key, name, description, needs_admin, action,
+        dirs: dirs.into_iter().map(PathBuf::from).collect(),
+        files: files.into_iter().map(PathBuf::from).collect(),
+    };
+    vec![
+        rule("user_temp", "Kullanıcı Geçici Dosyaları", "Uygulamaların oluşturduğu geçici dosyalar (%TEMP%).", false, "", vec![temp.clone()], vec![]),
+        rule("windows_temp", "Windows Geçici Dosyaları", "Sistem genelindeki geçici dosyalar.", true, "", vec![format!("{windows}\\Temp")], vec![]),
+        rule("thumbnails", "Küçük Resim Önbelleği", "Gezginin küçük resim/simge veritabanları.", false, "", vec![], vec![format!("{explorer}\\thumbcache_*.db"), format!("{explorer}\\iconcache_*.db")]),
+        rule("windows_update", "Windows Update İndirmeleri", "İndirilen güncelleme kurulum dosyaları.", true, "", vec![format!("{windows}\\SoftwareDistribution\\Download")], vec![]),
+        rule("error_reports", "Hata Raporları", "Windows Error Reporting kuyruğu ve arşivi.", false, "",
+            vec![format!("{local}\\Microsoft\\Windows\\WER\\ReportQueue"), format!("{local}\\Microsoft\\Windows\\WER\\ReportArchive"),
+                format!("{program_data}\\Microsoft\\Windows\\WER\\ReportQueue"), format!("{program_data}\\Microsoft\\Windows\\WER\\ReportArchive")], vec![]),
+        rule("internet_cache", "İnternet Önbelleği", "WinINet geçici internet dosyaları.", false, "", vec![format!("{local}\\Microsoft\\Windows\\INetCache")], vec![]),
+        rule("delivery_optimization", "Delivery Optimization Önbelleği", "Windows Update eşler arası indirme önbelleği.", true, "",
+            vec![format!("{local}\\Microsoft\\Windows\\DeliveryOptimization"), format!("{windows}\\SoftwareDistribution\\DeliveryOptimization")], vec![]),
+        rule("winget_cache", "winget Kurulum Önbelleği", "winget’in yeniden indirilebilir geçici kurulum dosyaları.", false, "",
+            vec![format!("{temp}\\WinGet\\cache"), format!("{local}\\Microsoft\\WinGet\\Cache")], vec![]),
+        rule("developer_cache", "Geliştirici Paket Önbellekleri", "npm, NuGet ve pip önbellekleri.", false, "",
+            vec![format!("{local}\\npm-cache"), format!("{local}\\npm\\cache"), format!("{home}\\.nuget\\packages"), format!("{local}\\pip\\Cache")], vec![]),
+        rule("dns", "DNS Önbelleği", "Çözülmüş alan adı kayıtlarını temizler.", false, "flushdns", vec![], vec![]),
+        rule("recycle", "Geri Dönüşüm Kutusu", "Silinmiş dosyaları kalıcı olarak kaldırır.", false, "recycle", vec![], vec![]),
+    ]
+}
+
+#[tauri::command]
+fn disk_targets() -> Vec<Value> {
+    cleanup_rules().into_iter().map(|rule| {
+        let mut budget = 200_000u64;
+        let mut size = 0u64;
+        let mut count = 0u64;
+        let mut available = false;
+        for dir in &rule.dirs {
+            if dir.exists() {
+                available = true;
+                let (dir_size, dir_count) = dir_stats(dir, &mut budget);
+                size += dir_size;
+                count += dir_count;
+            }
+        }
+        for pattern in &rule.files {
+            let matches = glob_files(&pattern.to_string_lossy());
+            if !matches.is_empty() {
+                available = true;
+            }
+            for file in matches {
+                if let Ok(meta) = file.metadata() {
+                    size += meta.len();
+                    count += 1;
+                }
+            }
+        }
+        json!({
+            "key": rule.key, "name": rule.name, "description": rule.description,
+            "needsAdmin": rule.needs_admin, "action": rule.action,
+            "available": available || !rule.action.is_empty(),
+            "size": size, "count": count,
+        })
+    }).collect()
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -488,7 +614,8 @@ fn main() {
             package_manager_status,
             package_search,
             apps_installed,
-            startup_list
+            startup_list,
+            disk_targets
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");
@@ -512,5 +639,14 @@ mod tests {
         assert_eq!(plans[0]["name"], "Dengeli");
         assert_eq!(plans[0]["active"], true);
         assert_eq!(plans[1]["active"], false);
+    }
+
+    #[test]
+    fn glob_eslesmesi() {
+        assert!(glob_match("thumbcache_*.db", "thumbcache_96.db"));
+        assert!(glob_match("thumbcache_*.db", "THUMBCACHE_32.DB"));
+        assert!(!glob_match("thumbcache_*.db", "iconcache_32.db"));
+        assert!(glob_match("abc", "abc"));
+        assert!(!glob_match("abc", "abcd"));
     }
 }
