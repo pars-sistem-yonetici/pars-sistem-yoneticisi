@@ -38,6 +38,7 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `system_drive_labels` | C: ve D: etiketleri sürücü listesinde gösterildi |
 | `window_monitor` | İkinci pencere açıldı: CPU %36 · RAM %75 · 3,9 GB boş; kapatma çalıştı |
 | `registry_scan` | Kısmi: 77 bulgu/296 anahtar · Tam (9 kapsam): 94 bulgu/2403 anahtar · uzun betik geçici dosyadan çalıştı |
+| `drivers_scan` | 220 kurulu sürücü · 0 sürücü güncellemesi · ~40 sn |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |

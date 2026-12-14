@@ -40,7 +40,8 @@
 | `disk:cleanup-log-path` | ✅ POC |
 | `disk:scan`, `disk:clean`, `files:delete` | ⏳ |
 | `repair:run` (salt-okunur tanılamalar) | 🟡 POC (DISM yönetici izni ister) |
-| `repair:*` yazma türleri, `drivers:*` | ⏳ |
+| `drivers:scan` | ✅ POC |
+| `repair:*` yazma türleri, `drivers:download/install/backup` | ⏳ |
 | `registry:scan` (9 kapsam, uzun betik), `registry:backup-path` | ✅ POC |
 | `registry:delete`, `registry:export` | ⏳ |
 | `schedule:list` (aynı veri klasöründen) | ✅ POC |

@@ -926,6 +926,17 @@ async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- Sürücü taraması ----------
+
+const DRIVERS_SCAN: &str = include_str!("drivers-scan.ps1");
+
+/// Kurulu sürücüleri ve Windows Update'teki sürücü güncellemelerini tarar (salt okunur).
+#[tauri::command]
+fn drivers_scan() -> Result<Value, String> {
+    let text = run_powershell(DRIVERS_SCAN)?;
+    serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))
+}
+
 // ---------- Kayıt defteri taraması ----------
 
 const REGISTRY_SCAN: &str = include_str!("registry-scan.ps1");
@@ -1307,7 +1318,8 @@ fn main() {
             firewall_scan,
             system_drive_labels,
             window_monitor,
-            registry_scan
+            registry_scan,
+            drivers_scan
         ])
         .manage(ApiState::default())
         .run(tauri::generate_context!())
