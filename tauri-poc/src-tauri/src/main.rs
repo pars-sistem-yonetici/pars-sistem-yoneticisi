@@ -601,6 +601,94 @@ fn disk_targets() -> Vec<Value> {
     }).collect()
 }
 
+// ---------- Disk analizi ----------
+
+const ANALYSIS_DEPTH: u32 = 3;
+const ANALYSIS_MAX_NODES: u64 = 6000;
+
+#[derive(Default)]
+struct AnalysisState {
+    extensions: std::collections::HashMap<String, (u64, u64)>,
+    large: Vec<(String, u64)>,
+    errors: Vec<String>,
+    nodes: u64,
+    folders: u64,
+}
+
+/// Bir klasörün toplam boyutunu ve dosya sayısını çıkarır (sembolik bağlantıları atlar).
+fn walk_size(dir: &Path, depth: u32, state: &mut AnalysisState) -> (u64, u64) {
+    if state.nodes >= ANALYSIS_MAX_NODES {
+        return (0, 0);
+    }
+    state.nodes += 1;
+    let mut size = 0u64;
+    let mut files = 0u64;
+    let Ok(entries) = fs::read_dir(dir) else {
+        if state.errors.len() < 50 {
+            state.errors.push(format!("{}: okunamadı", dir.display()));
+        }
+        return (0, 0);
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        if meta.is_file() {
+            size += meta.len();
+            files += 1;
+            let extension = path.extension()
+                .map(|ext| format!(".{}", ext.to_string_lossy().to_lowercase()))
+                .unwrap_or_else(|| "(uzantısız)".to_string());
+            let row = state.extensions.entry(extension).or_insert((0, 0));
+            row.0 += meta.len();
+            row.1 += 1;
+            if meta.len() >= 20 * 1024 * 1024 && state.large.len() < 500 {
+                state.large.push((path.display().to_string(), meta.len()));
+            }
+        } else if meta.is_dir() {
+            state.folders += 1;
+            let (child_size, child_files) = if depth < ANALYSIS_DEPTH {
+                walk_size(&path, depth + 1, state)
+            } else {
+                let mut budget = 100_000u64;
+                dir_stats(&path, &mut budget)
+            };
+            size += child_size;
+            files += child_files;
+        }
+    }
+    (size, files)
+}
+
+#[tauri::command]
+fn analysis_scan(root: String) -> Result<Value, String> {
+    let path = PathBuf::from(root.trim());
+    if root.trim().is_empty() || !path.is_dir() {
+        return Err("Geçerli bir klasör seçilmedi.".into());
+    }
+    let started = std::time::Instant::now();
+    let mut state = AnalysisState::default();
+    let (total, files) = walk_size(&path, 0, &mut state);
+
+    let mut extensions: Vec<(String, u64, u64)> = state.extensions.into_iter().map(|(ext, (size, count))| (ext, size, count)).collect();
+    extensions.sort_by(|a, b| b.1.cmp(&a.1));
+    let mut large = state.large;
+    large.sort_by(|a, b| b.1.cmp(&a.1));
+
+    Ok(json!({
+        "root": path.display().to_string(),
+        "total": total,
+        "files": files,
+        "folders": state.folders,
+        "topFiles": large.iter().take(60).map(|(p, s)| json!({ "path": p, "size": s })).collect::<Vec<_>>(),
+        "extensions": extensions.iter().take(40).map(|(ext, size, count)| json!({ "extension": ext, "size": size, "files": count })).collect::<Vec<_>>(),
+        "durationMs": started.elapsed().as_millis() as u64,
+        "errors": state.errors,
+    }))
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -615,7 +703,8 @@ fn main() {
             package_search,
             apps_installed,
             startup_list,
-            disk_targets
+            disk_targets,
+            analysis_scan
         ])
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");
@@ -648,5 +737,20 @@ mod tests {
         assert!(!glob_match("thumbcache_*.db", "iconcache_32.db"));
         assert!(glob_match("abc", "abc"));
         assert!(!glob_match("abc", "abcd"));
+    }
+
+    #[test]
+    fn disk_analizi_boyut_ve_uzanti() {
+        let dir = std::env::temp_dir().join(format!("pars-analysis-test-{}", std::process::id()));
+        fs::create_dir_all(dir.join("alt")).unwrap();
+        fs::write(dir.join("a.txt"), vec![0u8; 2048]).unwrap();
+        fs::write(dir.join("alt").join("b.log"), vec![0u8; 1024]).unwrap();
+        let mut state = AnalysisState::default();
+        let (total, files) = walk_size(&dir, 0, &mut state);
+        assert_eq!(total, 3072);
+        assert_eq!(files, 2);
+        assert_eq!(state.extensions.get(".txt").copied(), Some((2048, 1)));
+        assert_eq!(state.extensions.get(".log").copied(), Some((1024, 1)));
+        fs::remove_dir_all(&dir).ok();
     }
 }

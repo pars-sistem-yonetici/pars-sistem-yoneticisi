@@ -121,6 +121,26 @@ async function loadUpdates() {
   }
 }
 
+async function runAnalysis() {
+  const root = document.getElementById('analysis-path').value.trim();
+  if (!root) return;
+  const summary = document.getElementById('analysis-summary');
+  summary.textContent = 'Taranıyor…';
+  try {
+    const result = await invoke('analysis_scan', { root });
+    summary.textContent = `${sizeText(result.total)} · ${result.files} dosya · ${result.folders} klasör · ${(result.durationMs / 1000).toFixed(1)} sn`;
+    document.getElementById('analysis-ext').innerHTML = (result.extensions || []).slice(0, 10).map((row) => `
+      <li>
+        <span>${escapeHtml(row.extension)}</span>
+        <code>${row.files} dosya · ${sizeText(row.size)}</code>
+      </li>`).join('');
+  } catch (error) {
+    summary.textContent = 'Hata: ' + String(error);
+  }
+}
+
+document.getElementById('scan-analysis').addEventListener('click', () => { void runAnalysis(); });
+
 async function loadDiskTargets() {
   const list = document.getElementById('disk-list');
   list.innerHTML = '<li class="muted">Taranıyor…</li>';

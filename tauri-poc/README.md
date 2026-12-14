@@ -19,7 +19,8 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `apps_installed` | 82 kurulu uygulama (7-Zip, Git, HMS Core…) |
 | `startup_list` | 6 başlangıç öğesi (OneDrive, SecurityHealth…) |
 | `disk_targets` | 11 temizlik hedefi ve gerçek boyutları (geçici dosyalar ~1007 MB) |
-| `cargo test` | 2/2 geçti (güç planı ayrıştırma, glob eşleşmesi) |
+| `analysis_scan` | D:\tauri-poc tarandı: 821,8 KB · 15 dosya · 6 klasör |
+| `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 
 ## Araç zinciri (bu makinede)
