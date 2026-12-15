@@ -1671,6 +1671,65 @@ fn update_check() -> Result<Value, String> {
     }))
 }
 
+/// En yeni meta dosyasındaki özgün değeri döner.
+fn latest_original(folder: &Path, id: &str) -> Option<String> {
+    let prefix = format!("{id}-");
+    let mut files: Vec<PathBuf> = fs::read_dir(folder).ok()?.flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            let name = path.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
+            name.starts_with(&prefix) && name.ends_with(".json")
+        })
+        .collect();
+    files.sort();
+    let text = fs::read_to_string(files.pop()?).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    Some(value.get("original").and_then(Value::as_str).unwrap_or("").to_string())
+}
+
+/// Gizlilik ayarını uygular veya özgün değeri geri yazar; yedek alınamazsa değişiklik yapılmaz.
+#[tauri::command]
+fn privacy_set(id: String, apply: bool) -> Result<Value, String> {
+    let def = PRIVACY_DEFS.iter().find(|item| item.id == id).ok_or("Bilinmeyen gizlilik ayarı.")?;
+    let backup_dir = app_data_dir().join("privacy_backups");
+    fs::create_dir_all(&backup_dir).map_err(|error| error.to_string())?;
+    let stamp = now_seconds();
+    let backup = backup_dir.join(format!("{}-{stamp}.reg", def.id));
+    let meta_file = backup_dir.join(format!("{}-{stamp}.json", def.id));
+    let key = format!("{}\\{}", def.hive, def.location);
+    let _ = Command::new("reg.exe").args(["export", &key, &backup.display().to_string(), "/y"]).output();
+    if !backup.exists() {
+        return Err("Yedek alınamadı; ayar değiştirilmedi.".into());
+    }
+    let output = if apply {
+        let original = read_reg_value(def.hive, def.location, def.name);
+        fs::write(&meta_file, json!({ "hive": def.hive, "location": def.location, "name": def.name, "original": original }).to_string())
+            .map_err(|error| error.to_string())?;
+        let numeric = !def.value.is_empty() && def.value.chars().all(|c| c.is_ascii_digit());
+        let kind = if numeric { "REG_DWORD" } else { "REG_SZ" };
+        Command::new("reg.exe").args(["add", &key, "/v", def.name, "/t", kind, "/d", def.value, "/f"]).output()
+    } else {
+        // Anahtar başka süreçlerce açıkken tüm anahtarı içe aktarmak başarısız olur;
+        // özgün değer tek tek geri yazılır.
+        let original = latest_original(&backup_dir, def.id).ok_or("Geri alınacak özgün değer bulunamadı.")?;
+        if original.is_empty() {
+            Command::new("reg.exe").args(["delete", &key, "/v", def.name, "/f"]).output()
+        } else {
+            let kind = if original.chars().all(|c| c.is_ascii_digit()) { "REG_DWORD" } else { "REG_SZ" };
+            Command::new("reg.exe").args(["add", &key, "/v", def.name, "/t", kind, "/d", &original, "/f"]).output()
+        }
+    }.map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    let current = read_reg_value(def.hive, def.location, def.name);
+    Ok(json!({
+        "id": def.id, "ok": true, "applied": apply, "current": current,
+        "backupPath": backup.display().to_string(),
+        "message": if apply { "Ayar uygulandı." } else { "Özgün ayar geri yüklendi." },
+    }))
+}
+
 // ---------- Yerel API sunucusu (yalnızca 127.0.0.1) ----------
 
 /// Son kayıt defteri taramasının sonucu; rapor dışa aktarmada kullanılır.
@@ -2097,6 +2156,7 @@ fn main() {
             api_server_stop,
             api_server_status,
             privacy_list,
+            privacy_set,
             firewall_scan,
             system_drive_labels,
             window_monitor,

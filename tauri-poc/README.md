@@ -60,6 +60,7 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `update_check` | Canlı manifest okundu: 3.2.0 → "Güncel sürüm: 3.2.0" |
 | Gerçek React arayüzü | Adaptörle Tauri penceresinde açıldı; 27 sekme gezildi, **0 sorunlu sekme** |
 | NSIS paketleme | `Pars Sistem Yoneticisi POC_3.2.0_x64-setup.exe` üretildi: **4,76 MB** |
+| `privacy_set` | HideFileExt: 1 → 0 (uygula) → 1 (geri al); kayıt defteri doğrulandı |
 | `cargo test` | 6/6 (güç planı, glob, disk analizi, winget uyarı satırları, nslookup gecikmesi, sürüm karşılaştırma) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
