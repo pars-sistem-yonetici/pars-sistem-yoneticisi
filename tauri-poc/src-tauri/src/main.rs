@@ -1685,6 +1685,50 @@ fn dns_providers() -> Vec<Value> {
     ]
 }
 
+const DNS_PROVIDER_DATA: &[(&str, &str, &str, &str)] = &[
+    ("cloudflare", "Cloudflare", "1.1.1.1", "1.0.0.1"),
+    ("google", "Google", "8.8.8.8", "8.8.4.4"),
+    ("quad9", "Quad9", "9.9.9.9", "149.112.112.112"),
+    ("adguard", "AdGuard", "94.140.14.14", "94.140.15.15"),
+    ("opendns", "OpenDNS", "208.67.222.222", "208.67.220.220"),
+];
+
+/// nslookup çıktısındaki "14 ms" benzeri gecikmeyi çeker.
+fn parse_latency(text: &str) -> Option<u64> {
+    let lower = text.to_lowercase();
+    let index = lower.find("ms")?;
+    let prefix = lower[..index].trim_end();
+    let digits: String = prefix.chars().rev().take_while(|c| c.is_ascii_digit()).collect::<String>().chars().rev().collect();
+    digits.parse().ok()
+}
+
+/// Her sağlayıcıyı iki kez nslookup ile ölçer; en düşük gecikmeyi raporlar. Salt okunur.
+#[tauri::command]
+fn dns_benchmark() -> Value {
+    let sample_host = "example.com";
+    let mut rows = Vec::new();
+    for (id, name, primary, secondary) in DNS_PROVIDER_DATA {
+        let mut samples: Vec<u64> = Vec::new();
+        for _ in 0..2 {
+            if let Ok(output) = Command::new("nslookup.exe")
+                .args(["-timeout=2", "-retry=0", sample_host, primary])
+                .output()
+            {
+                let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+                if let Some(ms) = parse_latency(&text) {
+                    samples.push(ms);
+                }
+            }
+        }
+        rows.push(json!({
+            "id": id, "name": name, "primary": primary, "secondary": secondary,
+            "latencyMs": samples.iter().min().copied(),
+            "ok": !samples.is_empty(),
+        }));
+    }
+    json!({ "rows": rows, "sample": sample_host })
+}
+
 const DNS_CURRENT_SCRIPT: &str = r#"
 $ErrorActionPreference = 'SilentlyContinue'
 $items = @()
@@ -1910,6 +1954,7 @@ fn main() {
             locale_folder,
             dns_providers,
             dns_current,
+            dns_benchmark,
             crash_reports_list,
             crash_reports_delete_all,
             locale_list,
@@ -1980,6 +2025,13 @@ mod tests {
         assert!(is_notice_row(&["2 upgrades available.", "", "", "", ""]));
         assert!(is_notice_row(&["No package found matching input criteria.", "", "", "", ""]));
         assert!(!is_notice_row(&["7-Zip", "7zip.7zip", "26.06", "", "winget"]));
+    }
+
+    #[test]
+    fn nslookup_gecikmesi_ayristirilir() {
+        assert_eq!(parse_latency("Yanıt süresi: 14 ms"), Some(14));
+        assert_eq!(parse_latency("Response time: 8ms"), Some(8));
+        assert_eq!(parse_latency("No response from server"), None);
     }
 
     #[test]
