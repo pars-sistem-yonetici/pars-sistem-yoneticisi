@@ -70,7 +70,8 @@
     },
 
     systemSnapshot: () => invoke('system_snapshot'),
-    systemDrives: () => invoke('system_drives'),
+    // Rust tarafı ayrıntılı sürücü nesneleri döner; arayüz harf listesi bekler.
+    systemDrives: async () => (await invoke('system_drives')).map((drive) => `${drive.name}:\\`),
     systemDriveLabels: () => invoke('system_drive_labels'),
     isMaximized: () => invoke('window_is_maximized').catch(() => false),
     windowAction: (action) => invoke('window_action', { action }),
@@ -84,6 +85,10 @@
     setTrayUpdateCount: (count) => invoke('tray_set_update_count', { count }),
 
     installedApps: () => invoke('apps_installed'),
+    // Henüz taşınmadı: arayüz doğrudan .length/.map/.some kullanıyor, null çökertiyor.
+    bloatwareScan: () => Promise.resolve([]),
+    driverScan: () => Promise.resolve({ installed: [], updates: [], isAdmin: false }),
+    prereqScan: () => Promise.resolve([]),
     scanLeftovers: (name, ident) => invoke('apps_leftovers', { name, ident }),
     packageManagerStatus: () => invoke('package_manager_status'),
     packageSearch: (query) => invoke('package_search', { query, source: 'all' }),
@@ -91,10 +96,15 @@
     wingetList: () => invoke('winget_list'),
     wingetPins: () => invoke('winget_pin_list'),
 
+    startupTimings: () => invoke('startup_timings'),
     powerPlans: () => invoke('power_plans'),
     powerSet: (guid) => invoke('power_set', { guid }),
     processList: () => invoke('list_processes'),
 
+    firewallScan: () => invoke('firewall_scan'),
+    diskScan: () => invoke('disk_scan', { drives: [] }),
+    diskAnalysis: (root) => invoke('analysis_scan', { root }),
+    fileScan: (options) => invoke('files_scan', { roots: options?.roots ?? [], minSize: options?.minSize, maxResults: options?.maxResults }),
     registryScan: (scopes) => invoke('registry_scan', { scopes }),
     registryBackupPath: () => invoke('registry_backup_path'),
     firewallBackupPath: () => invoke('firewall_backup_path'),

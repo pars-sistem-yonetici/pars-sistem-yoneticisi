@@ -36,9 +36,9 @@ function renderProcesses() {
 async function loadSnapshot() {
   try {
     const data = await invoke('system_snapshot');
-    document.getElementById('stat-cpu').textContent = `${data.cpu ?? 0}%`;
-    document.getElementById('stat-ram').textContent = `${data.ram ?? 0}%`;
-    document.getElementById('stat-free').textContent = `${data.freeGb ?? 0} / ${data.totalGb ?? 0} GB`;
+    document.getElementById('stat-cpu').textContent = `${data.cpuPercent ?? 0}%`;
+    document.getElementById('stat-ram').textContent = `${data.memoryPercent ?? 0}%`;
+    document.getElementById('stat-free').textContent = `${((data.memoryAvailable ?? 0) / 1024 ** 3).toFixed(1)} / ${((data.memoryTotal ?? 0) / 1024 ** 3).toFixed(1)} GB`;
   } catch (error) {
     document.getElementById('stat-cpu').textContent = 'hata';
     console.error(error);
@@ -426,9 +426,9 @@ if (isMonitorView) {
     try {
       const snapshot = await invoke('system_snapshot');
       document.getElementById('monitor-values').innerHTML = `
-        <div class="monitor-row"><span>CPU</span><b>${Number(snapshot.cpu ?? 0).toFixed(0)}%</b></div>
-        <div class="monitor-row"><span>RAM</span><b>${Number(snapshot.ram ?? 0).toFixed(0)}%</b></div>
-        <div class="monitor-row"><span>Boş RAM</span><b>${snapshot.freeGb ?? 0} GB</b></div>`;
+        <div class="monitor-row"><span>CPU</span><b>${Number(snapshot.cpuPercent ?? 0).toFixed(0)}%</b></div>
+        <div class="monitor-row"><span>RAM</span><b>${Number(snapshot.memoryPercent ?? 0).toFixed(0)}%</b></div>
+        <div class="monitor-row"><span>Boş RAM</span><b>${((snapshot.memoryAvailable ?? 0) / 1024 ** 3).toFixed(1)} GB</b></div>`;
     } catch {
       // Ölçüm alınamazsa son değerler korunur.
     }

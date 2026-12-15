@@ -137,16 +137,24 @@ Get-Process | ForEach-Object {
 } | ConvertTo-Json -Compress
 "#;
 
+/// Uygulamadaki SystemSnapshot sözleşmesiyle aynı alanları döner.
 const SNAPSHOT_SCRIPT: &str = r#"
 $ErrorActionPreference = 'SilentlyContinue'
 $os = Get-CimInstance Win32_OperatingSystem
 $cpu = 0.0
 try { $cpu = [double]((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average) } catch { }
+$driveName = $env:SystemDrive.TrimEnd(':')
+$disk = Get-PSDrive -Name $driveName -PSProvider FileSystem
+$diskTotal = [double]$disk.Used + [double]$disk.Free
 [pscustomobject]@{
-  cpu = [math]::Round($cpu, 1)
-  ram = [math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) * 100 / $os.TotalVisibleMemorySize, 1)
-  freeGb = [math]::Round($os.FreePhysicalMemory / 1MB, 1)
-  totalGb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+  cpuPercent = [math]::Round($cpu, 1)
+  memoryTotal = [int64]$os.TotalVisibleMemorySize * 1024
+  memoryAvailable = [int64]$os.FreePhysicalMemory * 1024
+  memoryPercent = [math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) * 100 / $os.TotalVisibleMemorySize, 1)
+  diskTotal = [int64]$diskTotal
+  diskFree = [int64]$disk.Free
+  diskPercent = if ($diskTotal -gt 0) { [math]::Round([double]$disk.Used * 100 / $diskTotal, 1) } else { 0 }
+  diskPath = $env:SystemDrive + '\'
 } | ConvertTo-Json -Compress
 "#;
 
