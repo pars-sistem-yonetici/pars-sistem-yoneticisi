@@ -91,6 +91,36 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9444'
 D:\rust\target\debug\pars-tauri-poc.exe
 ```
 
+## Güncelleyici ve imzalama
+
+- İmzalama anahtarı: `D:\rust\updater.key` (genel anahtar `tauri.conf.json` → `plugins.updater.pubkey` içinde). Anahtar ve parola depoya **girmez**; POC parolası `pars-poc`.
+- İmzalı paket üretimi:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY='D:\rust\updater.key'
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD='pars-poc'
+npx @tauri-apps/cli@2 build
+```
+
+- Çıktı: NSIS kurulumu (**6,25 MB**) + `..._x64-setup.exe.sig` imzası.
+- Yayın için uç nokta `https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/updates/latest.json`. Bu dosya Tauri biçiminde olmalıdır:
+
+```json
+{
+  "version": "3.3.0",
+  "notes": "Sürüm notları",
+  "pub_date": "2026-12-15T12:00:00Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "<.sig dosyasının içeriği>",
+      "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/<sürüm>/<kurulum>.exe"
+    }
+  }
+}
+```
+
+- Kod imzalama (Authenticode) sertifikası olmadığından SmartScreen uyarısı sürer; Tauri güncelleme imzası ayrı bir bütünlük katmanıdır.
+
 ## Kapsam
 
 - Rust komutları: `power_plans`, `list_processes`, `system_snapshot`

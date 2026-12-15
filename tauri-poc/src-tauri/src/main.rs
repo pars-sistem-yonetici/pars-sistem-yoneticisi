@@ -2112,6 +2112,7 @@ fn tray_set_update_count(app: tauri::AppHandle, count: u32) -> Value {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             power_plans,
             power_set,
