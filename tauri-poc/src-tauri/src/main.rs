@@ -1074,6 +1074,42 @@ fn winget_pin_list() -> Vec<Value> {
     }).collect()
 }
 
+fn validate_package_ident(ident: &str) -> Result<String, String> {
+    let value = ident.trim();
+    if value.len() < 3 || value.len() > 128 || !value.chars().all(|c| c.is_ascii_alphanumeric() || ".-_+".contains(c)) {
+        return Err("Geçersiz paket kimliği.".into());
+    }
+    Ok(value.to_string())
+}
+
+#[tauri::command]
+fn winget_pin_add(ident: String) -> Result<Value, String> {
+    let value = validate_package_ident(&ident)?;
+    let output = Command::new("winget")
+        .args(["pin", "add", "--id", &value, "--exact", "--blocking", "--accept-source-agreements", "--disable-interactivity", "--nowarn"])
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        let detail = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        return Err(detail.trim().chars().take(400).collect());
+    }
+    Ok(json!({ "ok": true, "ident": value }))
+}
+
+#[tauri::command]
+fn winget_pin_remove(ident: String) -> Result<Value, String> {
+    let value = validate_package_ident(&ident)?;
+    let output = Command::new("winget")
+        .args(["pin", "remove", "--id", &value, "--exact", "--disable-interactivity", "--nowarn"])
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        let detail = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        return Err(detail.trim().chars().take(400).collect());
+    }
+    Ok(json!({ "ok": true, "ident": value }))
+}
+
 #[tauri::command]
 fn winget_list() -> Vec<Value> {
     match run_program("winget", &["list", "--disable-interactivity", "--nowarn", "--accept-source-agreements"]) {
@@ -2172,6 +2208,8 @@ fn main() {
             startup_timings,
             apps_leftovers,
             winget_pin_list,
+            winget_pin_add,
+            winget_pin_remove,
             winget_list,
             package_backup_list,
             package_read_backup,

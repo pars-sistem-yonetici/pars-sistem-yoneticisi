@@ -27,7 +27,8 @@
 | `package-manager:status` | ✅ POC |
 | `package:search` (winget + choco) | ✅ POC |
 | `winget:version`, `winget:list` (211 paket), `winget:pin-list` | ✅ POC |
-| `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` (kurulum, kaldırma, liste, pin) | ⏳ |
+| `winget:pin-add`, `winget:pin-remove` | ✅ POC |
+| `winget:install/upgrade/uninstall`, diğer kaynakların kurulum/kaldırma kanalları | ⏳ |
 | `apps:installed` (kayıt defteri taraması) | ✅ POC |
 | `apps:leftovers` (salt-okunur tarama) | ✅ POC |
 | `apps:uninstall`, kalıntı silme kanalları | ⏳ |
