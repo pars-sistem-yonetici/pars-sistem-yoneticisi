@@ -127,3 +127,12 @@ npx @tauri-apps/cli@2 build
 - Rust komutlarÄ±: `power_plans`, `list_processes`, `system_snapshot`
 - Yeni arayÃ¼z: `ui/` (vanilla HTML/CSS/JS, `window.__TAURI__.core.invoke`)
 - HenÃ¼z taÅŸÄ±nmayanlar: gerÃ§ek `window.api` sÃ¶zleÅŸmesi, gÃ¼ncelleyici, paketleme ve diÄŸer tÃ¼m servisler.
+## Tek komutla derleme
+
+`robocopy /MIR` kaynak kopyasını D:'ye eşitlerken depoda olmayan üretilmiş `ui\real` klasörünü silebilir; bu yüzden her derlemeden önce gerçek arayüz yeniden hazırlanmalıdır. `tauri-poc/scripts/build.ps1` bunu otomatik yapar:
+
+```powershell
+powershell -File tauri-poc\scripts\build.ps1          # geliştirme derlemesi
+powershell -File tauri-poc\scripts\build.ps1 -Test    # birim testleri
+powershell -File tauri-poc\scripts\build.ps1 -Package # imzalı NSIS kurulumu
+```
