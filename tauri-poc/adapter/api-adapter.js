@@ -65,7 +65,7 @@
     setSettings: async (patch) => {
       const current = await handlers.getSettings();
       const next = { ...current, ...patch };
-      await invoke('settings_set', { patch: { language: next.language, theme: next.theme } });
+      await invoke('settings_set', { patch: next });
       return next;
     },
 
@@ -81,7 +81,6 @@
     ignoredUpdates: () => invoke('ignored_updates_list'),
     ignoreUpdate: (rule) => invoke('updates_ignore', { rule }),
     unignoreUpdate: (rule) => invoke('updates_unignore', { rule }),
-    pendingRestarts: async () => [],
     setTrayUpdateCount: (count) => invoke('tray_set_update_count', { count }),
 
     installedApps: () => invoke('apps_installed'),
@@ -94,6 +93,8 @@
     packageSearch: (query) => invoke('package_search', { query, source: 'all' }),
     wingetVersion: () => invoke('winget_version'),
     wingetList: () => invoke('winget_list'),
+    wingetUpdates: () => invoke('updates_list', { source: 'winget' }),
+    wingetSearch: (query) => invoke('package_search', { query, source: 'winget' }),
     wingetPins: () => invoke('winget_pin_list'),
     // Arayüz başarılı işlemde 0 (çıkış kodu) bekler; Rust {ok,ident} döndürür.
     wingetPinAdd: async (ident) => { await invoke('winget_pin_add', { ident }); return 0; },
@@ -104,17 +105,24 @@
     diskCleanupLogPath: () => invoke('cleanup_log_path'),
 
     startupList: () => invoke('startup_list'),
+    startupSet: (item, enabled) => invoke('startup_set', { item, enabled }),
     startupTimings: () => invoke('startup_timings'),
     powerPlans: () => invoke('power_plans'),
     powerSet: (guid) => invoke('power_set', { guid }),
     processList: () => invoke('list_processes'),
 
     firewallScan: () => invoke('firewall_scan'),
+    malwareScan: (engines) => invoke('malware_scan', { engines: Array.isArray(engines) ? engines : [] }),
     diskTargets: () => invoke('disk_targets'),
-    diskScan: () => invoke('disk_scan', { drives: [] }),
+    diskScan: async () => {
+      const settings = await handlers.getSettings();
+      return invoke('disk_scan', { drives: settings.drive ? [settings.drive] : [] });
+    },
     diskAnalysis: (root) => invoke('analysis_scan', { root }),
+    repairRun: (kind) => invoke('repair_run', { kind }),
     fileScan: (options) => invoke('files_scan', { roots: options?.roots ?? [], minSize: options?.minSize, maxResults: options?.maxResults }),
     registryScan: (scopes) => invoke('registry_scan', { scopes }),
+    registryExportReport: (format) => invoke('registry_export', { format }),
     registryBackupPath: () => invoke('registry_backup_path'),
     firewallBackupPath: () => invoke('firewall_backup_path'),
     repairBackupFolder: () => invoke('repair_backup_folder'),
@@ -128,10 +136,15 @@
     tweaksSet: (id, apply) => invoke('tweaks_set', { id, apply }),
     profileList: () => invoke('profile_list'),
     privacyList: () => invoke('privacy_list'),
-    privacySet: (id, apply) => invoke('privacy_set', { id, apply }),
+    privacySet: (tweak, apply) => invoke('privacy_set', {
+      id: typeof tweak === 'string' ? tweak : tweak?.id,
+      apply,
+    }),
     dnsProviders: () => invoke('dns_providers'),
     dnsCurrent: () => invoke('dns_current'),
     dnsBenchmark: () => invoke('dns_benchmark'),
+    dnsSwitch: (id) => invoke('dns_switch', { id }),
+    dnsReset: () => invoke('dns_reset'),
     contextMenuStatus: () => invoke('context_menu_status'),
     shellExtensions: () => invoke('shell_ext_list'),
 
@@ -144,8 +157,12 @@
     packageExport: () => invoke('package_export'),
     packageReadBackup: (path) => invoke('package_read_backup', { path }),
 
-    apiServerStart: (host, port, token) => invoke('api_server_start', { host, port, token }),
-    apiServerStop: () => invoke('api_server_stop'),
+    apiServerStart: async () => {
+      const settings = await handlers.getSettings();
+      const message = await invoke('api_server_start', { port: Number(settings.apiServerPort) || 8765 });
+      return { ok: true, message };
+    },
+    apiServerStop: async () => ({ ok: true, message: await invoke('api_server_stop') }),
     apiServerStatus: () => invoke('api_server_status'),
   };
 

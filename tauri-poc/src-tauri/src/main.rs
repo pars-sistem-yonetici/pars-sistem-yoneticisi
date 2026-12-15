@@ -20,20 +20,28 @@ use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
-struct Settings {
+pub(crate) struct Settings {
     language: String,
     theme: String,
+    #[serde(rename = "excludedFolders", default)]
+    excluded_folders: Vec<String>,
+    #[serde(rename = "excludedExtensions", default)]
+    excluded_extensions: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { language: "tr".into(), theme: "dark".into() }
+        Self {
+            language: "tr".into(),
+            theme: "windows11".into(),
+            excluded_folders: Vec::new(),
+            excluded_extensions: Vec::new(),
+        }
     }
 }
 
-fn settings_path() -> PathBuf {
-    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
-    PathBuf::from(base).join("pars-tauri-poc").join("settings.json")
+pub(crate) fn settings_path() -> PathBuf {
+    app_data_dir().join("settings.json")
 }
 
 #[tauri::command]
@@ -57,8 +65,72 @@ fn settings_set(patch: Settings) -> Result<Settings, String> {
     Ok(patch)
 }
 
+pub(crate) fn current_settings() -> Settings {
+    settings_get().unwrap_or_default()
+}
+
+/// PowerShell değişkenlerini güvenli tek tırnaklı literal olarak gömer.
+pub(crate) fn ps_literal(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "''"))
+}
+
+pub(crate) fn sha256_hex(input: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(input.as_bytes());
+    hasher.finalize().iter().map(|byte| format!("{byte:02X}")).collect()
+}
+
+pub(crate) fn path_key(path: &Path) -> String {
+    path.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase()
+}
+
+pub(crate) fn absolute_normalized(path: PathBuf) -> PathBuf {
+    let base = if path.is_absolute() {
+        path
+    } else {
+        std::env::current_dir().unwrap_or_default().join(path)
+    };
+    let mut result = PathBuf::new();
+    for component in base.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => { result.pop(); }
+            other => result.push(other.as_os_str()),
+        }
+    }
+    result
+}
+
+pub(crate) fn canonical_path(value: &str) -> PathBuf {
+    let candidate = absolute_normalized(PathBuf::from(value));
+    fs::canonicalize(&candidate).unwrap_or(candidate)
+}
+
+pub(crate) fn is_inside_path(path: &Path, root: &Path) -> bool {
+    let path = path_key(path);
+    let root = path_key(root);
+    path == root || path.starts_with(&format!("{root}\\"))
+}
+
+pub(crate) fn excluded_path(value: &str) -> bool {
+    if value.trim().is_empty() { return false; }
+    let settings = current_settings();
+    let resolved = path_key(&canonical_path(value));
+    let extension = Path::new(value).extension().map(|ext| format!(".{}", ext.to_string_lossy()).to_lowercase()).unwrap_or_default();
+    if !extension.is_empty() && settings.excluded_extensions.iter().any(|item| {
+        let cleaned = item.trim().trim_start_matches(['*', '.']).to_lowercase();
+        !cleaned.is_empty() && format!(".{cleaned}") == extension
+    }) {
+        return true;
+    }
+    settings.excluded_folders.iter().any(|folder| {
+        let folder = path_key(&absolute_normalized(PathBuf::from(folder.trim())));
+        !folder.is_empty() && (resolved == folder || resolved.starts_with(&format!("{folder}\\")))
+    })
+}
+
 /// `powercfg /list` çıktısını ayrıştırır: "Power Scheme GUID: <guid>  (Ad) *"
-fn parse_power_plans(output: &str) -> Vec<Value> {
+pub(crate) fn parse_power_plans(output: &str) -> Vec<Value> {
     let mut plans = Vec::new();
     for line in output.lines() {
         if !line.contains("GUID") {
@@ -158,7 +230,7 @@ $diskTotal = [double]$disk.Used + [double]$disk.Free
 } | ConvertTo-Json -Compress
 "#;
 
-fn run_powershell(script: &str) -> Result<String, String> {
+pub(crate) fn run_powershell(script: &str) -> Result<String, String> {
     // Windows komut satırı sınırı ~32 KB; uzun betikler geçici dosyadan -File ile çalıştırılır.
     const MAX_COMMAND: usize = 24_000;
     if script.len() > MAX_COMMAND {
@@ -207,22 +279,22 @@ fn system_drives() -> Result<Value, String> {
 
 // ---------- Güncelleme taraması ----------
 
-fn run_program(command: &str, args: &[&str]) -> Result<String, String> {
+pub(crate) fn run_program(command: &str, args: &[&str]) -> Result<String, String> {
     let output = Command::new(command).args(args).output().map_err(|error| error.to_string())?;
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
 /// .cmd/.bat dosyaları CreateProcess ile başlatılamaz; cmd.exe üzerinden çağrılır.
-fn run_cmd_line(line: &str) -> Result<String, String> {
+pub(crate) fn run_cmd_line(line: &str) -> Result<String, String> {
     run_program("cmd.exe", &["/d", "/s", "/c", line])
 }
 
-fn has_update(available: &str) -> bool {
+pub(crate) fn has_update(available: &str) -> bool {
     let value = available.trim().to_lowercase();
     !value.is_empty() && !matches!(value.as_str(), "unknown" | "n/a" | "-")
 }
 
-fn is_notice_row(cells: &[&str]) -> bool {
+pub(crate) fn is_notice_row(cells: &[&str]) -> bool {
     let text = cells.join(" ").split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
     if text.is_empty() {
         return false;
@@ -237,7 +309,7 @@ fn is_notice_row(cells: &[&str]) -> bool {
 
 /// winget tablo çıktısını ayrıştırır (başlık yerelleştirilebilir).
 /// `require_update` yalnızca güncelleme listesinde sürüm filtresi uygular.
-fn parse_winget_table(text: &str, require_update: bool) -> Vec<Value> {
+pub(crate) fn parse_winget_table(text: &str, require_update: bool) -> Vec<Value> {
     let lines: Vec<&str> = text.lines().collect();
     let header_index = lines.iter().enumerate().take(lines.len().saturating_sub(1)).find_map(|(index, line)| {
         let lower = line.to_lowercase();
@@ -300,7 +372,7 @@ fn parse_winget_table(text: &str, require_update: bool) -> Vec<Value> {
     rows
 }
 
-fn winget_updates() -> Vec<Value> {
+pub(crate) fn winget_updates() -> Vec<Value> {
     let base = ["list", "--disable-interactivity", "--nowarn", "--accept-source-agreements", "--upgrade-available"];
     if let Ok(text) = run_program("winget", &base) {
         parse_winget_table(&text, true)
@@ -309,7 +381,7 @@ fn winget_updates() -> Vec<Value> {
     }
 }
 
-fn choco_updates() -> Vec<Value> {
+pub(crate) fn choco_updates() -> Vec<Value> {
     let Ok(text) = run_program("choco", &["outdated", "--limit-output", "--no-color"]) else { return Vec::new() };
     text.lines().filter_map(|line| {
         let cells: Vec<&str> = line.trim().split('|').map(str::trim).collect();
@@ -325,7 +397,7 @@ fn choco_updates() -> Vec<Value> {
     }).collect()
 }
 
-fn npm_updates() -> Vec<Value> {
+pub(crate) fn npm_updates() -> Vec<Value> {
     let Ok(text) = run_cmd_line("npm.cmd outdated -g --json --no-audit --no-fund") else { return Vec::new() };
     let start = text.find('{');
     let end = text.rfind('}');
@@ -343,7 +415,7 @@ fn npm_updates() -> Vec<Value> {
     }).collect()
 }
 
-fn scoop_updates() -> Vec<Value> {
+pub(crate) fn scoop_updates() -> Vec<Value> {
     let Ok(text) = run_cmd_line("scoop.cmd status") else { return Vec::new() };
     text.lines().filter_map(|line| {
         let trimmed = line.trim();
@@ -362,7 +434,7 @@ fn scoop_updates() -> Vec<Value> {
     }).collect()
 }
 
-fn pip_updates() -> Vec<Value> {
+pub(crate) fn pip_updates() -> Vec<Value> {
     let text = run_program("python", &["-m", "pip", "list", "--outdated", "--format=json"])
         .or_else(|_| run_program("pip", &["list", "--outdated", "--format=json"]))
         .unwrap_or_default();
@@ -393,7 +465,7 @@ fn updates_list(source: String) -> Vec<Value> {
 
 // ---------- Paket yöneticileri ve yazılım arama ----------
 
-fn status_row(source: &str, label: &str, command: &str, args: &[&str]) -> Value {
+pub(crate) fn status_row(source: &str, label: &str, command: &str, args: &[&str]) -> Value {
     let (available, version) = match Command::new(command).args(args).output() {
         Ok(output) if output.status.success() => {
             let text = String::from_utf8_lossy(&output.stdout);
@@ -432,14 +504,14 @@ fn package_manager_status() -> Vec<Value> {
     ]
 }
 
-fn winget_search(query: &str) -> Vec<Value> {
+pub(crate) fn winget_search(query: &str) -> Vec<Value> {
     match run_program("winget", &["search", query, "--disable-interactivity", "--nowarn", "--accept-source-agreements"]) {
         Ok(text) => parse_winget_table(&text, false),
         Err(_) => Vec::new(),
     }
 }
 
-fn choco_search(query: &str) -> Vec<Value> {
+pub(crate) fn choco_search(query: &str) -> Vec<Value> {
     let Ok(text) = run_program("choco", &["search", query, "--limit-output", "--no-color"]) else { return Vec::new() };
     text.lines().filter_map(|line| {
         let cells: Vec<&str> = line.trim().split('|').map(str::trim).collect();
@@ -542,10 +614,124 @@ fn startup_list() -> Result<Value, String> {
     Ok(if value.is_array() { value } else { json!([value]) })
 }
 
+/// Başlangıç öğesini etkinleştirir/devre dışı bırakır. Özgün değer yedek anahtara yazılır.
+#[tauri::command]
+fn startup_set(item: Value, enabled: bool) -> Result<String, String> {
+    fn field<'a>(item: &'a Value, name: &str) -> Result<&'a str, String> {
+        item.get(name).and_then(Value::as_str).filter(|value| !value.is_empty())
+            .ok_or_else(|| format!("Başlangıç öğesi alanı eksik: {name}"))
+    }
+    let id = field(&item, "id")?;
+    let source_path = field(&item, "sourcePath")?;
+    let value_name = field(&item, "valueName")?;
+    let command = item.get("command").and_then(Value::as_str).unwrap_or("");
+    let kind = field(&item, "kind")?;
+    let scope = item.get("scope").and_then(Value::as_str).unwrap_or("user");
+    let value_type = item.get("valueType").and_then(Value::as_str).unwrap_or("String");
+    if excluded_path(source_path) {
+        return Err("Bu öğe hariç tutulan bir klasörde; işlem yapılmadı.".into());
+    }
+    let hash = sha256_hex(id).chars().take(16).collect::<String>();
+    let backup = "HKCU:\\Software\\ParsSistemYoneticisi\\StartupDisabled";
+    let message = if enabled {
+        "Başlangıç öğesi etkinleştirildi."
+    } else {
+        "Başlangıç öğesi devre dışı bırakıldı."
+    };
+
+    let script = if kind == "folder" {
+        let folder = canonical_path(source_path);
+        let folder_text = folder.display().to_string();
+        let name_path = Path::new(value_name);
+        if name_path.components().count() != 1 || value_name.contains(['\\', '/']) {
+            return Err("Başlangıç klasörü dosya adı geçersiz.".into());
+        }
+        let target = if enabled {
+            value_name.strip_suffix(".disabled").unwrap_or(value_name).to_string()
+        } else if value_name.to_ascii_lowercase().ends_with(".disabled") {
+            value_name.to_string()
+        } else {
+            format!("{value_name}.disabled")
+        };
+        format!(r#"
+$ErrorActionPreference = 'Stop'
+$startupFolders = @([Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('CommonStartup')) | ForEach-Object {{ (Resolve-Path -LiteralPath $_).Path }}
+$folder = {folder}
+if ($startupFolders -notcontains $folder) {{ throw 'Başlangıç klasörü dışındaki dosyalar değiştirilemez.' }}
+$from = Join-Path $folder {name}
+$to = Join-Path $folder {target}
+if (-not (Test-Path -LiteralPath $from)) {{ throw ('Dosya bulunamadı: ' + $from) }}
+Rename-Item -LiteralPath $from -NewName ([System.IO.Path]::GetFileName($to))
+'@{{ ok = $true }}' | ConvertFrom-Json | ConvertTo-Json -Compress
+"#, folder = ps_literal(&folder_text), name = ps_literal(value_name), target = ps_literal(&target))
+    } else {
+        let lower = source_path.to_lowercase();
+        if !(lower.starts_with("hkcu:\\") || lower.starts_with("hklm:\\"))
+            || !lower.contains("\\software\\microsoft\\windows\\currentversion\\run")
+            || value_name.contains(['\\', '/'])
+        {
+            return Err("Yalnızca Run/RunOnce kayıt defteri öğeleri değiştirilebilir.".into());
+        }
+        let backup_lit = ps_literal(backup);
+        let hash_lit = ps_literal(&hash);
+        if enabled {
+            format!(r#"
+$ErrorActionPreference = 'Stop'
+$backup = {backup}
+$hash = {hash}
+$raw = (Get-ItemProperty -LiteralPath $backup -Name $hash).$hash
+$d = $raw | ConvertFrom-Json
+$path = [string]$d.path
+$name = [string]$d.name
+$value = $d.value
+$type = [string]$d.type
+if ($type -eq 'Binary') {{ $value = [byte[]]@($value) }}
+elseif ($type -eq 'MultiString') {{ $value = [string[]]@($value) }}
+elseif ($type -eq 'DWord' -or $type -eq 'QWord') {{ $value = [int64]$value }}
+if (-not ($path.ToLower().Contains('\software\microsoft\windows\currentversion\run'))) {{ throw 'Yalnızca Run/RunOnce öğeleri geri yüklenebilir.' }}
+New-ItemProperty -LiteralPath $path -Name $name -Value $value -PropertyType $type -Force | Out-Null
+Remove-ItemProperty -LiteralPath $backup -Name $hash -ErrorAction SilentlyContinue
+'@{{ ok = $true }}' | ConvertFrom-Json | ConvertTo-Json -Compress
+"#, backup = backup_lit, hash = hash_lit)
+        } else {
+            let payload = json!({
+                "key": id,
+                "path": source_path,
+                "name": value_name,
+                "value": item.get("command").and_then(Value::as_str).unwrap_or(command),
+                "type": value_type,
+                "scope": scope,
+                "kind": "registry",
+            }).to_string();
+            format!(r#"
+$ErrorActionPreference = 'Stop'
+$backup = {backup}
+$hash = {hash}
+$path = {path}
+$name = {name}
+$type = 'String'
+$value = (Get-ItemProperty -LiteralPath $path -Name $name).$name
+try {{ $regKey = Get-Item -LiteralPath $path; $type = $regKey.GetValueKind($name).ToString() }} catch {{ }}
+$payload = {payload}
+New-Item -Path $backup -Force | Out-Null
+New-ItemProperty -LiteralPath $backup -Name $hash -Value $payload -PropertyType String -Force | Out-Null
+Remove-ItemProperty -LiteralPath $path -Name $name
+'@{{ ok = $true }}' | ConvertFrom-Json | ConvertTo-Json -Compress
+"#, backup = backup_lit, hash = hash_lit, path = ps_literal(source_path), name = ps_literal(value_name), payload = ps_literal(&payload))
+        }
+    };
+    let text = run_powershell(&script)?;
+    let result: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    if result.get("ok").and_then(Value::as_bool) != Some(true) {
+        return Err("Başlangıç öğesi değiştirilemedi.".into());
+    }
+    Ok(message.into())
+}
+
 // ---------- Disk temizleme hedefleri ----------
 
 /// `*` destekli basit glob eşleştirici (dosya adı için).
-fn glob_match(pattern: &str, name: &str) -> bool {
+pub(crate) fn glob_match(pattern: &str, name: &str) -> bool {
     let pattern = pattern.to_lowercase();
     let name = name.to_lowercase();
     match pattern.split_once('*') {
@@ -555,7 +741,7 @@ fn glob_match(pattern: &str, name: &str) -> bool {
 }
 
 /// Bir klasörün toplam boyutunu ve dosya sayısını çıkarır; sembolik bağlantıları izlemez.
-fn dir_stats(root: &Path, budget: &mut u64) -> (u64, u64) {
+pub(crate) fn dir_stats(root: &Path, budget: &mut u64) -> (u64, u64) {
     let mut size = 0u64;
     let mut count = 0u64;
     let Ok(entries) = fs::read_dir(root) else { return (0, 0) };
@@ -580,7 +766,7 @@ fn dir_stats(root: &Path, budget: &mut u64) -> (u64, u64) {
     (size, count)
 }
 
-fn glob_files(pattern: &str) -> Vec<PathBuf> {
+pub(crate) fn glob_files(pattern: &str) -> Vec<PathBuf> {
     let path = Path::new(pattern);
     let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else { return Vec::new() };
     let Ok(entries) = fs::read_dir(parent) else { return Vec::new() };
@@ -600,7 +786,7 @@ struct CleanRule {
     files: Vec<PathBuf>,
 }
 
-fn cleanup_rules() -> Vec<CleanRule> {
+pub(crate) fn cleanup_rules() -> Vec<CleanRule> {
     let home = std::env::var("USERPROFILE").unwrap_or_else(|_| "C:\\Users\\user".into());
     let local = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| format!("{home}\\AppData\\Local"));
     let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
@@ -710,7 +896,7 @@ struct AnalysisState {
 }
 
 /// Bir klasörün toplam boyutunu ve dosya sayısını çıkarır (sembolik bağlantıları atlar).
-fn walk_size(dir: &Path, depth: u32, state: &mut AnalysisState) -> (u64, u64) {
+pub(crate) fn walk_size(dir: &Path, depth: u32, state: &mut AnalysisState) -> (u64, u64) {
     if state.nodes >= ANALYSIS_MAX_NODES {
         return (0, 0);
     }
@@ -785,7 +971,7 @@ fn analysis_scan(root: String) -> Result<Value, String> {
 
 // ---------- Dosya tarayıcı ----------
 
-fn hash_file(file: &Path) -> std::io::Result<String> {
+pub(crate) fn hash_file(file: &Path) -> std::io::Result<String> {
     let mut handle = fs::File::open(file)?;
     let mut hasher = Sha256::new();
     std::io::copy(&mut handle, &mut hasher)?;
@@ -989,7 +1175,7 @@ async fn window_monitor(app: tauri::AppHandle) -> Result<(), String> {
 // ---------- winget listesi ve paket yedekleri ----------
 
 /// winget export JSON'unu yedek girdilerine çevirir.
-fn read_winget_export(file: &Path) -> Result<Vec<Value>, String> {
+pub(crate) fn read_winget_export(file: &Path) -> Result<Vec<Value>, String> {
     let text = fs::read_to_string(file).map_err(|error| error.to_string())?;
     let data: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
     let mut entries = Vec::new();
@@ -1074,7 +1260,7 @@ fn winget_pin_list() -> Vec<Value> {
     }).collect()
 }
 
-fn validate_package_ident(ident: &str) -> Result<String, String> {
+pub(crate) fn validate_package_ident(ident: &str) -> Result<String, String> {
     let value = ident.trim();
     if value.len() < 3 || value.len() > 128 || !value.chars().all(|c| c.is_ascii_alphanumeric() || ".-_+".contains(c)) {
         return Err("Geçersiz paket kimliği.".into());
@@ -1198,7 +1384,7 @@ fn tweaks_set(id: String, apply: bool) -> Result<Value, String> {
 const STARTUP_TIMINGS: &str = include_str!("startup-timings.ps1");
 
 /// Komut veya işlem adından karşılaştırılabilir süreç anahtarı çıkarır.
-fn process_key(value: &str) -> String {
+pub(crate) fn process_key(value: &str) -> String {
     let text = value.trim();
     let token = if let Some(rest) = text.strip_prefix('"') {
         rest.split('"').next().unwrap_or(rest)
@@ -1264,7 +1450,7 @@ if ($found) {
 } else { '{}' }
 "#;
 
-fn is_system_folder(path: &Path) -> bool {
+pub(crate) fn is_system_folder(path: &Path) -> bool {
     let text = path.to_string_lossy().to_lowercase();
     let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into()).to_lowercase();
     let trimmed = text.trim_end_matches('\\');
@@ -1311,7 +1497,7 @@ fn apps_leftovers(name: String, ident: String) -> Result<Vec<Value>, String> {
 
 // ---------- Optimizasyon profilleri ----------
 
-fn profile(id: &str, title: &str, icon: &str, description: &str, tweak_ids: &[&str]) -> Value {
+pub(crate) fn profile(id: &str, title: &str, icon: &str, description: &str, tweak_ids: &[&str]) -> Value {
     let known: std::collections::HashSet<&str> = TWEAKS.iter().map(|def| def.id).collect();
     json!({
         "id": id, "title": title, "icon": icon, "description": description,
@@ -1348,14 +1534,14 @@ const MALWARE_ENGINES: &[(&str, &str)] = &[
 ];
 
 /// Çıktıdaki ilk JSON değerini ayıklar; PowerShell'in ek metinlerini yok sayar.
-fn extract_json(text: &str) -> Result<Value, String> {
+pub(crate) fn extract_json(text: &str) -> Result<Value, String> {
     let start = text.find(|c| c == '{' || c == '[').ok_or("PowerShell JSON döndürmedi.")?;
     let mut stream = serde_json::Deserializer::from_str(&text[start..]).into_iter::<Value>();
     stream.next().ok_or_else(|| "PowerShell JSON çıktısı eksik.".to_string())?.map_err(|error| error.to_string())
 }
 
 /// Motor betiğini zaman aşımıyla çalıştırır; çıktı dosyaya yazılır (boru tıkanması olmaz).
-fn run_engine_script(engine: &str, script: &str, timeout: Duration) -> Result<String, String> {
+pub(crate) fn run_engine_script(engine: &str, script: &str, timeout: Duration) -> Result<String, String> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     let file = std::env::temp_dir().join(format!("pars-malware-{engine}-{}-{stamp}.ps1", std::process::id()));
     let output_file = file.with_extension("out");
@@ -1551,7 +1737,7 @@ fn firewall_scan() -> Result<Value, String> {
 
 // ---------- Yok sayılan güncellemeler ----------
 
-fn toggle_ignored(rule: Value, add: bool) -> Result<Vec<Value>, String> {
+pub(crate) fn toggle_ignored(rule: Value, add: bool) -> Result<Vec<Value>, String> {
     let file = app_data_dir().join("ignored-updates.json");
     let mut data: Value = fs::read_to_string(&file)
         .ok()
@@ -1615,7 +1801,7 @@ const PRIVACY_DEFS: &[PrivacyDef] = &[
     PrivacyDef { id: "hidden", title: "Gizli dosyaları göster", description: "Gizli dosya ve klasörleri Gezgin’de görünür yapar.", category: "interface", hive: "HKCU", location: "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", name: "Hidden", value: "1" },
 ];
 
-fn read_reg_value(hive: &str, location: &str, name: &str) -> String {
+pub(crate) fn read_reg_value(hive: &str, location: &str, name: &str) -> String {
     let key = format!("{hive}\\{location}");
     let Ok(output) = Command::new("reg.exe").args(["query", &key, "/v", name]).output() else { return String::new() };
     if !output.status.success() {
@@ -1656,7 +1842,7 @@ fn privacy_list() -> Vec<Value> {
 
 const UPDATE_SOURCE: &str = "https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/downloads";
 
-fn clean_version(value: &str) -> String {
+pub(crate) fn clean_version(value: &str) -> String {
     let text = value.trim().trim_start_matches(['v', 'V']);
     let mut out = String::new();
     let mut dots = 0;
@@ -1673,7 +1859,7 @@ fn clean_version(value: &str) -> String {
     out.trim_end_matches('.').to_string()
 }
 
-fn version_parts(value: &str) -> [u64; 3] {
+pub(crate) fn version_parts(value: &str) -> [u64; 3] {
     let mut parts = [0u64; 3];
     for (index, part) in clean_version(value).split('.').take(3).enumerate() {
         parts[index] = part.parse().unwrap_or(0);
@@ -1681,7 +1867,7 @@ fn version_parts(value: &str) -> [u64; 3] {
     parts
 }
 
-fn compare_versions(left: &str, right: &str) -> std::cmp::Ordering {
+pub(crate) fn compare_versions(left: &str, right: &str) -> std::cmp::Ordering {
     version_parts(left).cmp(&version_parts(right))
 }
 
@@ -1707,21 +1893,67 @@ fn update_check() -> Result<Value, String> {
     }))
 }
 
+/// Electron tarafındaki `externalUrl` doğrulayıcısıyla aynı HTTPS allowlist'i.
+pub(crate) fn open_external_allowed(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit('@').next().unwrap_or("")
+        .split(':').next().unwrap_or("")
+        .trim_matches(['[', ']']).to_ascii_lowercase();
+    [
+        "github.com", "www.github.com", "buymeacoffee.com", "www.buymeacoffee.com",
+        "pars-sistem-yonetici.github.io",
+    ].contains(&host.as_str())
+}
+
 #[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
     let trimmed = url.trim();
-    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
-        return Err("Yalnızca http/https bağlantılarına izin verilir.".into());
+    if trimmed.len() > 2048 { return Err("Adres çok uzun.".into()); }
+    if !open_external_allowed(trimmed) {
+        return Err("Yalnızca uygulamaya ait HTTPS bağlantıları açılabilir.".into());
     }
-    Command::new("cmd").args(["/C", "start", "", trimmed]).spawn().map_err(|e| e.to_string())?;
+    // `start` ilk tırnaklı değişkeni başlık sanır; boş başlık verip URL'yi tırnaklıyoruz.
+    let quoted = format!("\"{}\"", trimmed.replace('"', "%22"));
+    Command::new("cmd").args(["/C", "start", "", &quoted]).spawn().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+pub(crate) fn open_path_allowed(path: &Path) -> bool {
+    let local = std::env::var("LOCALAPPDATA")
+        .map(PathBuf::from).unwrap_or_else(|_| app_data_dir().join("..").join("Local"));
+    let downloads = std::env::var("USERPROFILE")
+        .map(|home| PathBuf::from(home).join("Downloads"))
+        .unwrap_or_else(|_| app_data_dir().join("Downloads"));
+    let allowed = [
+        app_data_dir(),
+        downloads,
+        local.join("ParsSistemYoneticisi"),
+        std::env::temp_dir(),
+    ];
+    let denied = [
+        std::env::var("SystemRoot").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("C:\\Windows")),
+        std::env::var("ProgramFiles").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("C:\\Program Files")),
+        std::env::var("ProgramFiles(x86)").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("C:\\Program Files (x86)")),
+    ];
+    if path.parent().is_none() { return false; }
+    if denied.iter().any(|root| is_inside_path(path, root)) { return false; }
+    allowed.iter().any(|root| is_inside_path(path, root))
 }
 
 #[tauri::command]
 fn open_path(path: String) -> Result<(), String> {
     let trimmed = path.trim();
-    if trimmed.is_empty() { return Err("Yol boş.".into()); }
-    Command::new("explorer.exe").arg(trimmed).spawn().map_err(|e| e.to_string())?;
+    if trimmed.is_empty() || trimmed.len() > 4096 { return Err("Yol geçersiz.".into()); }
+    let target = canonical_path(trimmed);
+    if !open_path_allowed(&target) {
+        return Err("Bu yol açma izni verilen klasörlerde değil.".into());
+    }
+    if target.is_dir() {
+        Command::new("explorer.exe").arg(&target).spawn().map_err(|e| e.to_string())?;
+    } else {
+        Command::new("explorer.exe").arg("/select,").arg(&target).spawn().map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
@@ -1733,7 +1965,7 @@ fn app_update_folder() -> String {
 }
 
 /// En yeni meta dosyasındaki özgün değeri döner.
-fn latest_original(folder: &Path, id: &str) -> Option<String> {
+pub(crate) fn latest_original(folder: &Path, id: &str) -> Option<String> {
     let prefix = format!("{id}-");
     let mut files: Vec<PathBuf> = fs::read_dir(folder).ok()?.flatten()
         .map(|entry| entry.path())
@@ -1803,11 +2035,11 @@ struct ApiState {
     handle: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
-fn now_seconds() -> u64 {
+pub(crate) fn now_seconds() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-fn handle_http(stream: &mut std::net::TcpStream) {
+pub(crate) fn handle_http(stream: &mut std::net::TcpStream) {
     let mut buffer = [0u8; 2048];
     let Ok(read) = stream.read(&mut buffer) else { return };
     let request = String::from_utf8_lossy(&buffer[..read]);
@@ -1920,7 +2152,7 @@ const DNS_PROVIDER_DATA: &[(&str, &str, &str, &str)] = &[
 ];
 
 /// nslookup çıktısındaki "14 ms" benzeri gecikmeyi çeker.
-fn parse_latency(text: &str) -> Option<u64> {
+pub(crate) fn parse_latency(text: &str) -> Option<u64> {
     let lower = text.to_lowercase();
     let index = lower.find("ms")?;
     let prefix = lower[..index].trim_end();
@@ -1980,6 +2212,93 @@ fn dns_current() -> Result<Value, String> {
     }))
 }
 
+/// DNS değişikliğinden önce zorunlu kayıt defteri yedeği alır; başarısızsa değişiklik yapılmaz.
+pub(crate) fn dns_mandatory_backup(stamp: &str) -> Result<String, String> {
+    const BACKUP_KEY: &str = "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces";
+    let folder = app_data_dir().join("dns_backups");
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let file = folder.join(format!("interfaces_{stamp}.reg"));
+    let output = Command::new("reg.exe")
+        .args(["export", BACKUP_KEY, &file.display().to_string(), "/y"])
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() || !file.exists() || fs::metadata(&file).map(|m| m.len() < 20).unwrap_or(true) {
+        return Err("DNS arabirim kayıt defteri yedeği alınamadı; değişiklik yapılmadı.".into());
+    }
+    Ok(file.display().to_string())
+}
+
+/// Sağlayıcı uygular veya DHCP'ye döndürür. Yedek ve önceki değerler kaydedilir.
+pub(crate) fn dns_change(provider: Option<(&str, &str, &str, &str)>, label: &str) -> Result<Value, String> {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis()).unwrap_or(0).to_string();
+    let current = dns_current()?;
+    let previous = current.get("adapters").and_then(Value::as_array).map(|adapters| {
+        adapters.iter()
+            .filter_map(|adapter| adapter.get("servers").and_then(Value::as_array))
+            .flat_map(|servers| servers.iter().cloned())
+            .collect::<Vec<_>>()
+    }).unwrap_or_default();
+    let backup_path = dns_mandatory_backup(&stamp)?;
+    let folder = app_data_dir().join("dns_backups");
+    fs::write(
+        folder.join(format!("{label}_{stamp}.json")),
+        json!({ "at": stamp, "adapters": current.get("adapters"), "provider": provider.map(|(id, _, primary, secondary)| json!({ "id": id, "primary": primary, "secondary": secondary })) }).to_string(),
+    ).map_err(|error| error.to_string())?;
+
+    let (addresses, action, id, name) = match provider {
+        Some((id, name, primary, secondary)) => (
+            format!("@('{primary}','{secondary}')"),
+            "Set-DnsClientServerAddress -InterfaceIndex $idx -ServerAddresses $addresses -ErrorAction Stop".to_string(),
+            id, name,
+        ),
+        None => (
+            "@()".to_string(),
+            "Set-DnsClientServerAddress -InterfaceIndex $idx -ResetServerAddresses -ErrorAction Stop".to_string(),
+            "dhcp", "DHCP",
+        ),
+    };
+    let script = format!(r#"
+$ErrorActionPreference = 'Stop'
+$addresses = {addresses}
+$indexes = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object {{ $_.Status -eq 'Up' }} | ForEach-Object {{ [int]$_.InterfaceIndex }})
+if ($indexes.Count -eq 0) {{ throw 'Etkin ağ bağdaştırıcısı bulunamadı.' }}
+foreach ($idx in $indexes) {{
+  {action}
+  Write-Output ('DNS: ' + $idx)
+}}
+'DNS_OK'
+"#);
+    let text = run_powershell(&script)?;
+    if !text.contains("DNS_OK") {
+        return Err(text.trim().chars().take(300).collect());
+    }
+    let count = current.get("adapters").and_then(Value::as_array).map(|v| v.len()).unwrap_or(0);
+    Ok(json!({
+        "ok": true,
+        "id": id,
+        "backupPath": backup_path,
+        "previous": previous,
+        "message": if provider.is_some() {
+            format!("{name} DNS sunucuları {count} bağdaştırıcıya uygulandı.")
+        } else {
+            "DNS sunucuları DHCP'den alınacak şekilde sıfırlandı.".to_string()
+        },
+    }))
+}
+
+#[tauri::command]
+fn dns_switch(id: String) -> Result<Value, String> {
+    let provider = DNS_PROVIDER_DATA.iter().find(|(item, _, _, _)| *item == id)
+        .copied().ok_or("Bilinmeyen DNS sağlayıcısı.")?;
+    dns_change(Some(provider), "switch")
+}
+
+#[tauri::command]
+fn dns_reset() -> Result<Value, String> {
+    dns_change(None, "reset")
+}
+
 /// Çökme raporu klasöründeki JSON dosyalarını siler.
 #[tauri::command]
 fn crash_reports_delete_all() -> Value {
@@ -2011,7 +2330,7 @@ fn crash_reports_list() -> Vec<Value> {
 
 // ---------- Yedek ve veri yolları ----------
 
-fn local_app_data() -> PathBuf {
+pub(crate) fn local_app_data() -> PathBuf {
     PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| "C:\\Users\\user\\AppData\\Local".into()))
 }
 
@@ -2076,7 +2395,7 @@ fn cleanup_log_path() -> String {
 // ---------- Zamanlanmış görevler ----------
 
 /// Ana uygulamayla aynı veri klasörü (geçiş sırasında ayarlar korunur).
-fn app_data_dir() -> PathBuf {
+pub(crate) fn app_data_dir() -> PathBuf {
     let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
     PathBuf::from(base).join("pars-sistem-yoneticisi-ts")
 }
@@ -2117,7 +2436,7 @@ async fn window_real_ui(app: tauri::AppHandle) -> Result<(), String> {
 
 // ---------- Tepsi simgesi ----------
 
-fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+pub(crate) fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Pencereyi göster", true, None::<&str>)?;
     let monitor = MenuItem::with_id(app, "monitor", "Sistem izleyici", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
@@ -2171,7 +2490,7 @@ fn tray_set_update_count(app: tauri::AppHandle, count: u32) -> Value {
     }
 }
 
-fn main() {
+pub(crate) fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
@@ -2187,6 +2506,7 @@ fn main() {
             package_search,
             apps_installed,
             startup_list,
+            startup_set,
             disk_targets,
             disk_scan,
             analysis_scan,
@@ -2203,6 +2523,8 @@ fn main() {
             dns_providers,
             dns_current,
             dns_benchmark,
+            dns_switch,
+            dns_reset,
             crash_reports_list,
             crash_reports_delete_all,
             locale_list,
