@@ -48,6 +48,7 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `package_export` / `package_read_backup` | 63 paket yedeklendi ve geri okundu (7zip.7zip, Anomaly.OpenCode.Desktop…) |
 | `startup_timings` | Eşleşen öğe: 0 - betik yalnızca önyüklemeden sonraki ilk 2 saatte başlayan süreçleri kapsıyor (Electron sürümüyle aynı davranış) |
 | `tray_set_update_count` | Tepsi simgesi oluştu; ipucu "5 güncelleme" → "Pars Sistem Yöneticisi" olarak güncellendi |
+| `winget_pin_list` | 0 pin (bu makinede sabitlenmiş paket yok) |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |

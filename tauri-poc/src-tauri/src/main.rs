@@ -991,6 +991,35 @@ fn package_export() -> Result<Value, String> {
     Ok(json!({ "ok": true, "path": target.display().to_string(), "count": entries.len(), "message": format!("{} paket yedeklendi.", entries.len()) }))
 }
 
+/// `winget pin list` tablosunu okur; "Blocking" türü pinleri işaretler.
+#[tauri::command]
+fn winget_pin_list() -> Vec<Value> {
+    let Ok(text) = run_program("winget", &["pin", "list", "--disable-interactivity", "--nowarn"]) else { return Vec::new() };
+    let lines: Vec<&str> = text.lines().collect();
+    let Some(header_index) = lines.iter().position(|line| {
+        let lower = line.to_lowercase();
+        lower.contains("name") && lower.contains("id")
+    }) else { return Vec::new() };
+    let mut blocking = std::collections::HashMap::new();
+    for line in &lines[header_index + 1..] {
+        let is_block = line.to_lowercase().contains("block");
+        for token in line.split_whitespace() {
+            blocking.insert(token.to_string(), is_block);
+        }
+    }
+    parse_winget_table(&text, false).into_iter().map(|row| {
+        let ident = row.get("ident").and_then(Value::as_str).unwrap_or("").to_string();
+        let is_blocking = *blocking.get(&ident).unwrap_or(&false);
+        json!({
+            "name": row.get("name").cloned().unwrap_or(Value::Null),
+            "ident": ident,
+            "version": row.get("version").cloned().unwrap_or(Value::Null),
+            "pinnedVersion": row.get("version").cloned().unwrap_or(Value::Null),
+            "blocking": is_blocking,
+        })
+    }).collect()
+}
+
 #[tauri::command]
 fn winget_list() -> Vec<Value> {
     match run_program("winget", &["list", "--disable-interactivity", "--nowarn", "--accept-source-agreements"]) {
@@ -1727,6 +1756,7 @@ fn main() {
             tweaks_set,
             profile_list,
             startup_timings,
+            winget_pin_list,
             winget_list,
             package_backup_list,
             package_read_backup,
