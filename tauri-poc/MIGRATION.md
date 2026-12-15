@@ -49,7 +49,8 @@
 | `drivers:scan` | ✅ POC |
 | `repair:*` yazma türleri, `drivers:download/install/backup` | ⏳ |
 | `registry:scan` (9 kapsam, uzun betik), `registry:backup-path` | ✅ POC |
-| `registry:delete`, `registry:export` | ⏳ |
+| `registry:export` (JSON/CSV rapor) | ✅ POC |
+| `registry:delete` | ⏳ |
 | `schedule:list` (aynı veri klasöründen) | ✅ POC |
 | `schedule:save`, `schedule:run`, zamanlayıcı | ⏳ |
 | `dns:providers`, `dns:current` | ✅ POC |

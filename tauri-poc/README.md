@@ -54,6 +54,7 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `package_backup_folder`, `locale_dictionary` | Doğru yol; tr/xx sözlüğü boş döndü |
 | `disk_scan` | 12 hedef · ~4,09 GB · D:\Temp dahil edildi |
 | `crash_reports_delete_all` | 0 rapor silindi (rapor yoktu) |
+| `registry_export` | 94 bulgu için JSON (58 KB) ve CSV (13 KB) raporu yazıldı |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |

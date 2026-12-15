@@ -1425,7 +1425,7 @@ const REG_SCAN_SCOPES: &[&str] = &["uninstall", "app-paths", "com-shell", "com-h
 
 /// Mevcut PowerShell tarama betiğini seçilen kapsamlarla çalıştırır (salt okunur).
 #[tauri::command]
-fn registry_scan(scopes: Option<Vec<String>>) -> Result<Value, String> {
+fn registry_scan(state: tauri::State<RegistryState>, scopes: Option<Vec<String>>) -> Result<Value, String> {
     let selected: Vec<&str> = match scopes {
         Some(list) if !list.is_empty() => REG_SCAN_SCOPES.iter().copied().filter(|scope| list.iter().any(|item| item == scope)).collect(),
         _ => REG_SCAN_SCOPES.to_vec(),
@@ -1433,7 +1433,36 @@ fn registry_scan(scopes: Option<Vec<String>>) -> Result<Value, String> {
     let scopes_json = serde_json::to_string(&selected).map_err(|error| error.to_string())?;
     let script = REGISTRY_SCAN.replace("__SCOPES__", &scopes_json);
     let text = run_powershell(&script)?;
-    serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))
+    let result: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    if let Ok(mut last) = state.0.lock() {
+        *last = Some(result.clone());
+    }
+    Ok(result)
+}
+
+/// Son tarama raporunu JSON veya CSV olarak uygulama veri klasörüne yazar.
+#[tauri::command]
+fn registry_export(state: tauri::State<RegistryState>, format: String) -> Result<Value, String> {
+    let last = state.0.lock().map_err(|error| error.to_string())?.clone().ok_or("Önce bir tarama yapın.")?;
+    let issues = last.get("issues").and_then(Value::as_array).cloned().unwrap_or_default();
+    let folder = app_data_dir().join("reports");
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if format == "csv" {
+        let mut lines = vec!["kategori;risk;ad;kok;anahtar;deger;oneri".to_string()];
+        for issue in &issues {
+            let cell = |key: &str| issue.get(key).and_then(Value::as_str).unwrap_or("").replace([';', '\n', '\r'], " ");
+            lines.push(format!("{};{};{};{};{};{};{}",
+                cell("category"), cell("risk"), cell("name"), cell("label"), cell("key"), cell("valueName"), cell("recommendation")));
+        }
+        let file = folder.join(format!("kayit-defteri-{stamp}.csv"));
+        fs::write(&file, lines.join("\r\n")).map_err(|error| error.to_string())?;
+        Ok(json!({ "ok": true, "path": file.display().to_string(), "message": "CSV raporu kaydedildi." }))
+    } else {
+        let file = folder.join(format!("kayit-defteri-{stamp}.json"));
+        fs::write(&file, serde_json::to_string_pretty(&last).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+        Ok(json!({ "ok": true, "path": file.display().to_string(), "message": "JSON raporu kaydedildi." }))
+    }
 }
 
 // ---------- Güvenlik duvarı ----------
@@ -1537,6 +1566,10 @@ fn privacy_list() -> Vec<Value> {
 }
 
 // ---------- Yerel API sunucusu (yalnızca 127.0.0.1) ----------
+
+/// Son kayıt defteri taramasının sonucu; rapor dışa aktarmada kullanılır.
+#[derive(Default)]
+struct RegistryState(Mutex<Option<Value>>);
 
 #[derive(Default)]
 struct ApiState {
@@ -1895,6 +1928,7 @@ fn main() {
             system_drive_labels,
             window_monitor,
             registry_scan,
+            registry_export,
             drivers_scan,
             shell_ext_list,
             malware_scan,
@@ -1915,6 +1949,7 @@ fn main() {
             Ok(())
         })
         .manage(ApiState::default())
+        .manage(RegistryState::default())
         .run(tauri::generate_context!())
         .expect("Tauri uygulaması başlatılamadı");
 }
