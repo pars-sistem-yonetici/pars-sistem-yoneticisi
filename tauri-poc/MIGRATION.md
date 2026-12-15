@@ -27,7 +27,8 @@
 | `winget:version`, `winget:list` (211 paket), `winget:pin-list` | ✅ POC |
 | `winget:*`, `choco/npm/scoop/pip/uv/bun/dotnet/psgallery:*` (kurulum, kaldırma, liste, pin) | ⏳ |
 | `apps:installed` (kayıt defteri taraması) | ✅ POC |
-| `apps:uninstall`, `apps:*leftovers*` (kaldırma ve kalıntılar) | ⏳ |
+| `apps:leftovers` (salt-okunur tarama) | ✅ POC |
+| `apps:uninstall`, kalıntı silme kanalları | ⏳ |
 | `package:backup-list`, `package:export`, `package:read-backup` | ✅ POC |
 | `package:import`, `package:pick-list`, `package:backup-folder` | ⏳ |
 | `startup:list` (Run anahtarları + Başlangıç klasörleri) | ✅ POC |

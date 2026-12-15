@@ -1158,6 +1158,67 @@ fn startup_timings() -> Result<Vec<Value>, String> {
     Ok(matched)
 }
 
+// ---------- Kalıntı taraması (salt okunur) ----------
+
+const LEFTOVER_QUERY: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$name = __NAME__
+$paths = @(
+  'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+  'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+  'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+)
+$found = Get-ItemProperty $paths | Where-Object { $_.DisplayName -and ($_.DisplayName -eq $name -or $_.DisplayName -like "*$name*") } | Select-Object -First 1
+if ($found) {
+  [pscustomobject]@{ name = [string]$found.DisplayName; installLocation = [string]$found.InstallLocation; displayIcon = [string]$found.DisplayIcon } | ConvertTo-Json -Compress
+} else { '{}' }
+"#;
+
+fn is_system_folder(path: &Path) -> bool {
+    let text = path.to_string_lossy().to_lowercase();
+    let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into()).to_lowercase();
+    let trimmed = text.trim_end_matches('\\');
+    text.starts_with(&windows) || trimmed == "c:" || trimmed == "d:"
+}
+
+/// Kurulu bir uygulamanın kurulum klasöründeki kalıntı adaylarını listeler; hiçbir şey silmez.
+#[tauri::command]
+fn apps_leftovers(name: String, ident: String) -> Result<Vec<Value>, String> {
+    let safe_name = name.replace('\'', "''").chars().take(120).collect::<String>();
+    let script = LEFTOVER_QUERY.replace("__NAME__", &format!("'{safe_name}'"));
+    let text = run_powershell(&script)?;
+    let entry: Value = serde_json::from_str(text.trim()).unwrap_or(json!({}));
+    let mut items = Vec::new();
+    if let Some(location) = entry.get("installLocation").and_then(Value::as_str).filter(|value| !value.trim().is_empty()) {
+        let root = PathBuf::from(location.trim());
+        if root.is_dir() && !is_system_folder(&root) {
+            if let Ok(entries) = fs::read_dir(&root) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    let Ok(meta) = entry.metadata() else { continue };
+                    if meta.file_type().is_symlink() || is_system_folder(&path) {
+                        continue;
+                    }
+                    let size = if meta.is_dir() {
+                        let mut budget = 100_000u64;
+                        dir_stats(&path, &mut budget).0
+                    } else {
+                        meta.len()
+                    };
+                    items.push(json!({
+                        "path": path.display().to_string(),
+                        "kind": if meta.is_dir() { "folder" } else { "file" },
+                        "size": size,
+                        "reason": format!("Kurulum klasörü kalıntısı ({ident})"),
+                    }));
+                }
+            }
+        }
+    }
+    items.sort_by(|a, b| b["size"].as_u64().unwrap_or(0).cmp(&a["size"].as_u64().unwrap_or(0)));
+    Ok(items)
+}
+
 // ---------- Optimizasyon profilleri ----------
 
 fn profile(id: &str, title: &str, icon: &str, description: &str, tweak_ids: &[&str]) -> Value {
@@ -1756,6 +1817,7 @@ fn main() {
             tweaks_set,
             profile_list,
             startup_timings,
+            apps_leftovers,
             winget_pin_list,
             winget_list,
             package_backup_list,
