@@ -1505,6 +1505,49 @@ fn firewall_scan() -> Result<Value, String> {
     Ok(if value.is_array() { value } else { json!([value]) })
 }
 
+// ---------- Yok sayılan güncellemeler ----------
+
+fn toggle_ignored(rule: Value, add: bool) -> Result<Vec<Value>, String> {
+    let file = app_data_dir().join("ignored-updates.json");
+    let mut data: Value = fs::read_to_string(&file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or(json!({ "version": 1, "rules": [] }));
+    let ident = rule.get("ident").and_then(Value::as_str).unwrap_or("").trim().to_lowercase();
+    let source = rule.get("source").and_then(Value::as_str).unwrap_or("").trim().to_lowercase();
+    if ident.is_empty() || source.is_empty() {
+        return Err("Geçersiz kural.".into());
+    }
+    let available = rule.get("available").and_then(Value::as_str).unwrap_or("").to_string();
+    let mut rules = data.get("rules").and_then(Value::as_array).cloned().unwrap_or_default();
+    rules.retain(|item| {
+        !(item.get("ident").and_then(Value::as_str).unwrap_or("").eq_ignore_ascii_case(&ident)
+            && item.get("source").and_then(Value::as_str).unwrap_or("").eq_ignore_ascii_case(&source)
+            && item.get("available").and_then(Value::as_str).unwrap_or("") == available)
+    });
+    if add {
+        rules.push(json!({
+            "name": rule.get("name").and_then(Value::as_str).unwrap_or(&ident),
+            "ident": ident, "source": source, "available": available,
+            "ignoredAt": now_seconds().to_string(),
+        }));
+    }
+    data["rules"] = Value::Array(rules.clone());
+    fs::create_dir_all(app_data_dir()).map_err(|error| error.to_string())?;
+    fs::write(&file, serde_json::to_string_pretty(&data).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    Ok(rules)
+}
+
+#[tauri::command]
+fn updates_ignore(rule: Value) -> Result<Vec<Value>, String> {
+    toggle_ignored(rule, true)
+}
+
+#[tauri::command]
+fn updates_unignore(rule: Value) -> Result<Vec<Value>, String> {
+    toggle_ignored(rule, false)
+}
+
 // ---------- Gizlilik ayarları ----------
 
 struct PrivacyDef {
@@ -1948,6 +1991,8 @@ fn main() {
             repair_run,
             schedule_list,
             ignored_updates_list,
+            updates_ignore,
+            updates_unignore,
             registry_backup_path,
             firewall_backup_path,
             repair_backup_folder,

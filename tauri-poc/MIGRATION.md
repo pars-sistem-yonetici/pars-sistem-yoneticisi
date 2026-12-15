@@ -21,7 +21,7 @@
 | `settings:get`, `settings:set` | ✅ POC |
 | `updates:list` (winget/choco/npm/scoop/pip taraması) | ✅ POC |
 | `updates:ignored` (yok sayılan kurallar) | ✅ POC |
-| `updates:ignore`, `updates:unignore` | ⏳ |
+| `updates:ignore`, `updates:unignore` | ✅ POC (ekle-kaldır turu) |
 | `package-manager:status` | ✅ POC |
 | `package:search` (winget + choco) | ✅ POC |
 | `winget:version`, `winget:list` (211 paket), `winget:pin-list` | ✅ POC |
