@@ -1608,6 +1608,61 @@ fn privacy_list() -> Vec<Value> {
     }).collect()
 }
 
+// ---------- Uygulama güncelleme kontrolü ----------
+
+const UPDATE_SOURCE: &str = "https://pars-sistem-yonetici.github.io/pars-sistem-yoneticisi/downloads";
+
+fn clean_version(value: &str) -> String {
+    let text = value.trim().trim_start_matches(['v', 'V']);
+    let mut out = String::new();
+    let mut dots = 0;
+    for c in text.chars() {
+        if c.is_ascii_digit() {
+            out.push(c);
+        } else if c == '.' && dots < 2 {
+            out.push('.');
+            dots += 1;
+        } else {
+            break;
+        }
+    }
+    out.trim_end_matches('.').to_string()
+}
+
+fn version_parts(value: &str) -> [u64; 3] {
+    let mut parts = [0u64; 3];
+    for (index, part) in clean_version(value).split('.').take(3).enumerate() {
+        parts[index] = part.parse().unwrap_or(0);
+    }
+    parts
+}
+
+fn compare_versions(left: &str, right: &str) -> std::cmp::Ordering {
+    version_parts(left).cmp(&version_parts(right))
+}
+
+/// Varsayılan güncelleme kaynağındaki manifesti okuyup sürümü karşılaştırır (salt okunur).
+#[tauri::command]
+fn update_check() -> Result<Value, String> {
+    let url = format!("{UPDATE_SOURCE}/latest.json");
+    let script = format!("$ProgressPreference='SilentlyContinue'; Invoke-RestMethod -Uri '{url}' -UseBasicParsing | ConvertTo-Json -Compress");
+    let text = run_powershell(&script)?;
+    let manifest: Value = serde_json::from_str(&text).map_err(|error| format!("Güncelleme bildirimi geçersiz: {error}"))?;
+    let version = clean_version(manifest.get("version").and_then(Value::as_str).unwrap_or(""));
+    if version.is_empty() {
+        return Err("Güncelleme bildiriminde geçerli sürüm yok.".into());
+    }
+    let current = env!("CARGO_PKG_VERSION");
+    let available = compare_versions(&version, current).is_gt();
+    Ok(json!({
+        "available": available,
+        "currentVersion": current,
+        "latestVersion": version,
+        "notes": manifest.get("notes").and_then(Value::as_str).unwrap_or(""),
+        "message": if available { format!("{current} -> {version}") } else { format!("Güncel sürüm: {current}") },
+    }))
+}
+
 // ---------- Yerel API sunucusu (yalnızca 127.0.0.1) ----------
 
 /// Son kayıt defteri taramasının sonucu; rapor dışa aktarmada kullanılır.
@@ -2010,6 +2065,7 @@ fn main() {
             window_action,
             context_menu_status,
             winget_version,
+            update_check,
             api_server_start,
             api_server_stop,
             api_server_status,
@@ -2070,6 +2126,15 @@ mod tests {
         assert!(is_notice_row(&["2 upgrades available.", "", "", "", ""]));
         assert!(is_notice_row(&["No package found matching input criteria.", "", "", "", ""]));
         assert!(!is_notice_row(&["7-Zip", "7zip.7zip", "26.06", "", "winget"]));
+    }
+
+    #[test]
+    fn surum_karsilastirma() {
+        assert_eq!(clean_version("v3.2.0"), "3.2.0");
+        assert_eq!(clean_version("3.2"), "3.2");
+        assert!(compare_versions("3.2.0", "3.1.9").is_gt());
+        assert!(compare_versions("3.2", "3.2.0").is_eq());
+        assert!(compare_versions("2.9.9", "3.0.0").is_lt());
     }
 
     #[test]

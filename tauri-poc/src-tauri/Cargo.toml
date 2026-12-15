@@ -1,6 +1,6 @@
 [package]
 name = "pars-tauri-poc"
-version = "0.1.0"
+version = "3.2.0"
 description = "Pars Sistem Yöneticisi - Tauri gecis denemesi"
 edition = "2021"
 

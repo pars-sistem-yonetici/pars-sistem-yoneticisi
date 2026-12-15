@@ -57,7 +57,8 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `registry_export` | 94 bulgu için JSON (58 KB) ve CSV (13 KB) raporu yazıldı |
 | `dns_benchmark` | Dış DNS bu ortamda engelli (tüm sağlayıcılar yanıtsız); gecikme ayrıştırıcısı birim testli |
 | `updates_ignore` / `updates_unignore` | Kural eklendi (1) ve kaldırıldı (0); dosya eski hâline döndü |
-| `cargo test` | 5/5 (güç planı, glob, disk analizi, winget uyarı satırları, nslookup gecikmesi) |
+| `update_check` | Canlı manifest okundu: 3.2.0 → "Güncel sürüm: 3.2.0" |
+| `cargo test` | 6/6 (güç planı, glob, disk analizi, winget uyarı satırları, nslookup gecikmesi, sürüm karşılaştırma) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |
 

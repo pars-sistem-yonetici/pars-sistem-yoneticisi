@@ -62,7 +62,8 @@
 | `contextMenu:status` | ✅ POC |
 | `shell-ext:list` | ✅ POC |
 | `contextMenu:set`, `shell-ext:set`, `managedPolicy:*` | ⏳ |
-| `update:*` (uygulama güncelleyici) | ⏳ |
+| `update:check` (manifest + sürüm karşılaştırma) | ✅ POC |
+| `update:download`, `update:install`, `update:folder` | ⏳ |
 | `crash-reports:list`, `locale:list`, `locale:folder` | ✅ POC |
 | `api-server:start`, `api-server:stop`, `api-server:status` | ✅ POC |
 | `locale:dictionary` | ✅ POC |
