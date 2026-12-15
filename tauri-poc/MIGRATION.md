@@ -73,6 +73,7 @@
 | `crash-reports:delete` | ⏳ |
 | `install:queue`, `update:queue` ve iptal kanalları | ⏳ |
 | `tray:set-update-count` (tepsi simgesi + ipucu) | ✅ POC |
+| Paketleme: Tauri NSIS kurulumu | ✅ POC (4,76 MB - Electron ~85 MB) |
 
 ✅ = POC'da gerçek veriyle çalıştığı doğrulandı · 🟡 = kısmen (yetki veya kapsam sınırı) · ⏳ = sıradaki taşımalar
 
