@@ -1707,6 +1707,31 @@ fn update_check() -> Result<Value, String> {
     }))
 }
 
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("Yalnızca http/https bağlantılarına izin verilir.".into());
+    }
+    Command::new("cmd").args(["/C", "start", "", trimmed]).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn open_path(path: String) -> Result<(), String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() { return Err("Yol boş.".into()); }
+    Command::new("explorer.exe").arg(trimmed).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn app_update_folder() -> String {
+    let dir = app_data_dir().join("updates");
+    let _ = fs::create_dir_all(&dir);
+    dir.display().to_string()
+}
+
 /// En yeni meta dosyasındaki özgün değeri döner.
 fn latest_original(folder: &Path, id: &str) -> Option<String> {
     let prefix = format!("{id}-");
@@ -2184,6 +2209,9 @@ fn main() {
             locale_dictionary,
             package_backup_folder,
             cleanup_log_path,
+            open_external,
+            open_path,
+            app_update_folder,
             window_is_maximized,
             window_action,
             context_menu_status,

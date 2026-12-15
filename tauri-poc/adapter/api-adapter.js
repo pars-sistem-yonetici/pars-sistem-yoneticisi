@@ -87,7 +87,7 @@
     installedApps: () => invoke('apps_installed'),
     // Henüz taşınmadı: arayüz doğrudan .length/.map/.some kullanıyor, null çökertiyor.
     bloatwareScan: () => Promise.resolve([]),
-    driverScan: () => Promise.resolve({ installed: [], updates: [], isAdmin: false }),
+    driversScan: () => invoke('drivers_scan'),
     prereqScan: () => Promise.resolve([]),
     scanLeftovers: (name, ident) => invoke('apps_leftovers', { name, ident }),
     packageManagerStatus: () => invoke('package_manager_status'),
@@ -95,19 +95,29 @@
     wingetVersion: () => invoke('winget_version'),
     wingetList: () => invoke('winget_list'),
     wingetPins: () => invoke('winget_pin_list'),
+    // Arayüz başarılı işlemde 0 (çıkış kodu) bekler; Rust {ok,ident} döndürür.
+    wingetPinAdd: async (ident) => { await invoke('winget_pin_add', { ident }); return 0; },
+    wingetPinRemove: async (ident) => { await invoke('winget_pin_remove', { ident }); return 0; },
 
+    openExternal: (url) => invoke('open_external', { url }),
+    openPath: (targetPath) => invoke('open_path', { path: targetPath }),
+    diskCleanupLogPath: () => invoke('cleanup_log_path'),
+
+    startupList: () => invoke('startup_list'),
     startupTimings: () => invoke('startup_timings'),
     powerPlans: () => invoke('power_plans'),
     powerSet: (guid) => invoke('power_set', { guid }),
     processList: () => invoke('list_processes'),
 
     firewallScan: () => invoke('firewall_scan'),
+    diskTargets: () => invoke('disk_targets'),
     diskScan: () => invoke('disk_scan', { drives: [] }),
     diskAnalysis: (root) => invoke('analysis_scan', { root }),
     fileScan: (options) => invoke('files_scan', { roots: options?.roots ?? [], minSize: options?.minSize, maxResults: options?.maxResults }),
     registryScan: (scopes) => invoke('registry_scan', { scopes }),
     registryBackupPath: () => invoke('registry_backup_path'),
     firewallBackupPath: () => invoke('firewall_backup_path'),
+    repairBackupFolder: () => invoke('repair_backup_folder'),
     scheduleList: () => invoke('schedule_list'),
 
     localeList: () => invoke('locale_list'),
@@ -118,6 +128,7 @@
     tweaksSet: (id, apply) => invoke('tweaks_set', { id, apply }),
     profileList: () => invoke('profile_list'),
     privacyList: () => invoke('privacy_list'),
+    privacySet: (id, apply) => invoke('privacy_set', { id, apply }),
     dnsProviders: () => invoke('dns_providers'),
     dnsCurrent: () => invoke('dns_current'),
     dnsBenchmark: () => invoke('dns_benchmark'),
@@ -125,10 +136,17 @@
     shellExtensions: () => invoke('shell_ext_list'),
 
     appUpdateCheck: () => invoke('update_check'),
+    appUpdateFolder: () => invoke('app_update_folder'),
     crashReportsList: () => invoke('crash_reports_list'),
+    crashReportsDeleteAll: () => invoke('crash_reports_delete_all'),
     packageBackupList: () => invoke('package_backup_list'),
+    packageBackupFolder: () => invoke('package_backup_folder'),
     packageExport: () => invoke('package_export'),
     packageReadBackup: (path) => invoke('package_read_backup', { path }),
+
+    apiServerStart: (host, port, token) => invoke('api_server_start', { host, port, token }),
+    apiServerStop: () => invoke('api_server_stop'),
+    apiServerStatus: () => invoke('api_server_status'),
   };
 
   /** Taşınmamış kanallar için tipe uygun, çökertmeyen yedek. */

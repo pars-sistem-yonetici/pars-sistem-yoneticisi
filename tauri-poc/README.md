@@ -136,3 +136,5 @@ powershell -File tauri-poc\scripts\build.ps1          # geliþtirme derlemesi
 powershell -File tauri-poc\scripts\build.ps1 -Test    # birim testleri
 powershell -File tauri-poc\scripts\build.ps1 -Package # imzalý NSIS kurulumu
 ```
+| `winget_pin_add` / `winget_pin_remove` | 7zip.7zip: 0 › 1 › 0 pin; geçersiz kimlik reddedildi |
+| adaptör köprüleri | `open_external`, `open_path`, `winget_pin_add/remove`, `privacy_set`, `startup_list`, `disk_targets`, `drivers_scan`, API sunucusu; 6 sekme duman testinde hata yok |
