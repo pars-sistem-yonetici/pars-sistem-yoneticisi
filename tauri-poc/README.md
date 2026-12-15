@@ -52,6 +52,8 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `apps_leftovers` | 7-Zip için 15 kalıntı adayı · ~5,9 MB (salt-okunur) |
 | `power_set` | Mevcut plana ayarlandı; geçersiz GUID reddedildi |
 | `package_backup_folder`, `locale_dictionary` | Doğru yol; tr/xx sözlüğü boş döndü |
+| `disk_scan` | 12 hedef · ~4,09 GB · D:\Temp dahil edildi |
+| `crash_reports_delete_all` | 0 rapor silindi (rapor yoktu) |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |

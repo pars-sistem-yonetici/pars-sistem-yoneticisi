@@ -43,7 +43,8 @@
 | `analysis:scan` (disk analizi, ağaç yürüyüşü) | ✅ POC |
 | `files:scan` (yinelenen/büyük/boş dosya taraması) | ✅ POC |
 | `disk:cleanup-log-path` | ✅ POC |
-| `disk:scan`, `disk:clean`, `files:delete` | ⏳ |
+| `disk:scan` | ✅ POC |
+| `disk:clean`, `files:delete` | ⏳ |
 | `repair:run` (salt-okunur tanılamalar) | 🟡 POC (DISM yönetici izni ister) |
 | `drivers:scan` | ✅ POC |
 | `repair:*` yazma türleri, `drivers:download/install/backup` | ⏳ |
@@ -63,7 +64,8 @@
 | `crash-reports:list`, `locale:list`, `locale:folder` | ✅ POC |
 | `api-server:start`, `api-server:stop`, `api-server:status` | ✅ POC |
 | `locale:dictionary` | ✅ POC |
-| `crash-reports:delete*` | ⏳ |
+| `crash-reports:delete-all` | ✅ POC |
+| `crash-reports:delete` | ⏳ |
 | `install:queue`, `update:queue` ve iptal kanalları | ⏳ |
 | `tray:set-update-count` (tepsi simgesi + ipucu) | ✅ POC |
 

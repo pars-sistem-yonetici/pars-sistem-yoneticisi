@@ -660,6 +660,33 @@ fn disk_targets() -> Vec<Value> {
     }).collect()
 }
 
+/// Sistem sürücüsüne ek olarak verilen sürücülerin kök Temp klasörlerini de tarar.
+#[tauri::command]
+fn disk_scan(drives: Option<Vec<String>>) -> Vec<Value> {
+    let mut items = disk_targets();
+    let system_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+    let system_letter = system_drive.trim_end_matches(['\\', '/']).trim_end_matches(':').to_uppercase();
+    for drive in drives.unwrap_or_default() {
+        let letter = drive.trim_end_matches(['\\', '/']).trim_end_matches(':').to_uppercase();
+        if letter.len() != 1 || letter == system_letter {
+            continue;
+        }
+        let root = PathBuf::from(format!("{letter}:\\Temp"));
+        if !root.exists() {
+            continue;
+        }
+        let mut budget = 200_000u64;
+        let (size, count) = dir_stats(&root, &mut budget);
+        items.push(json!({
+            "key": format!("drive_temp_{letter}"),
+            "name": format!("{letter}: Temp"),
+            "description": format!("{letter} sürücüsündeki kök Temp klasörü."),
+            "needsAdmin": true, "action": "", "available": true, "size": size, "count": count,
+        }));
+    }
+    items
+}
+
 // ---------- Disk analizi ----------
 
 const ANALYSIS_DEPTH: u32 = 3;
@@ -1650,6 +1677,22 @@ fn dns_current() -> Result<Value, String> {
     }))
 }
 
+/// Çökme raporu klasöründeki JSON dosyalarını siler.
+#[tauri::command]
+fn crash_reports_delete_all() -> Value {
+    let folder = app_data_dir().join("crash-reports");
+    let mut deleted = 0u32;
+    if let Ok(entries) = fs::read_dir(&folder) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().map(|ext| ext.eq_ignore_ascii_case("json")).unwrap_or(false) && fs::remove_file(&path).is_ok() {
+                deleted += 1;
+            }
+        }
+    }
+    json!({ "ok": true, "message": format!("{deleted} rapor silindi.") })
+}
+
 /// Aynı veri klasöründeki çökme raporlarını (JSON) en yeniden eskiye döner.
 #[tauri::command]
 fn crash_reports_list() -> Vec<Value> {
@@ -1822,6 +1865,7 @@ fn main() {
             apps_installed,
             startup_list,
             disk_targets,
+            disk_scan,
             analysis_scan,
             files_scan,
             repair_run,
@@ -1834,6 +1878,7 @@ fn main() {
             dns_providers,
             dns_current,
             crash_reports_list,
+            crash_reports_delete_all,
             locale_list,
             locale_dictionary,
             package_backup_folder,
