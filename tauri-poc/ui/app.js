@@ -402,6 +402,7 @@ async function refreshAll() {
 }
 
 document.getElementById('open-monitor').addEventListener('click', () => { void invoke('window_monitor'); });
+document.getElementById('open-real-ui').addEventListener('click', () => { void invoke('window_real_ui'); });
 
 // İzleyici penceresi: aynı sayfa ?view=monitor ile açılır, normal arayüz gizlenir.
 const isMonitorView = new URLSearchParams(location.search).get('view') === 'monitor';

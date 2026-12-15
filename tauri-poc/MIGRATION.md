@@ -1,5 +1,7 @@
 # Electron → Tauri Geçiş Haritası
 
+**Durum:** Gerçek React arayüzü, `window.api` adaptörü üzerinden Tauri penceresinde açılıyor (27 menü öğesi, konsol hatası yok).
+
 ## Mimari kararlar
 
 - **Arayüz kalır:** mevcut React arayüzü (App.tsx) korunur; `window.api` nesnesi Electron preload yerine Tauri `invoke` çağrılarıyla sağlanır.

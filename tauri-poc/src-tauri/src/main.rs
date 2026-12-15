@@ -1968,6 +1968,25 @@ fn ignored_updates_list() -> Vec<Value> {
     value.get("rules").and_then(Value::as_array).cloned().unwrap_or_default()
 }
 
+// ---------- Gerçek arayüz penceresi ----------
+
+/// Gerçek React arayüzünü ayrı pencerede açar (window.api adaptörü enjekte edilmiş).
+#[tauri::command]
+async fn window_real_ui(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("real-ui") {
+        existing.show().map_err(|error| error.to_string())?;
+        existing.set_focus().map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "real-ui", tauri::WebviewUrl::App("real/index.html".into()))
+        .title("Pars Sistem Yöneticisi - Gerçek arayüz")
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(1020.0, 640.0)
+        .build()
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
 // ---------- Tepsi simgesi ----------
 
 fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
@@ -2088,7 +2107,8 @@ fn main() {
             package_backup_list,
             package_read_backup,
             package_export,
-            tray_set_update_count
+            tray_set_update_count,
+            window_real_ui
         ])
         .setup(|app| {
             build_tray(app.handle())?;
