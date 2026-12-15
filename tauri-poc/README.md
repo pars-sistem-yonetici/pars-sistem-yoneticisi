@@ -50,6 +50,8 @@ Rust komutları ve yeni arayüz WebView2 üzerinde uçtan uca doğrulandı:
 | `tray_set_update_count` | Tepsi simgesi oluştu; ipucu "5 güncelleme" → "Pars Sistem Yöneticisi" olarak güncellendi |
 | `winget_pin_list` | 0 pin (bu makinede sabitlenmiş paket yok) |
 | `apps_leftovers` | 7-Zip için 15 kalıntı adayı · ~5,9 MB (salt-okunur) |
+| `power_set` | Mevcut plana ayarlandı; geçersiz GUID reddedildi |
+| `package_backup_folder`, `locale_dictionary` | Doğru yol; tr/xx sözlüğü boş döndü |
 | `cargo test` | 4/4 (güç planı, glob, disk analizi, winget uyarı satırları) |
 | `cargo test` | 3/3 geçti (güç planı, glob, disk analizi) |
 | Birim testi (`parse_power_plans`) | `cargo test` ile çalıştırılabilir |

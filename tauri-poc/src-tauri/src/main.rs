@@ -95,6 +95,25 @@ fn power_plans() -> Result<Vec<Value>, String> {
     Ok(parse_power_plans(&String::from_utf8_lossy(&output.stdout)))
 }
 
+#[tauri::command]
+fn power_set(guid: String) -> Result<Value, String> {
+    let value = guid.trim().to_lowercase();
+    let valid = value.len() == 36
+        && value.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+        && value.matches('-').count() == 4;
+    if !valid {
+        return Err("Geçersiz güç planı GUID.".into());
+    }
+    let output = Command::new("powercfg.exe")
+        .args(["/setactive", &value])
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    Ok(json!({ "ok": true, "message": "Güç planı değiştirildi" }))
+}
+
 const PROCESS_SCRIPT: &str = r#"
 $ErrorActionPreference = 'SilentlyContinue'
 $cores = [Environment]::ProcessorCount
@@ -1670,6 +1689,24 @@ fn locale_folder() -> String {
     app_data_dir().join("translations").display().to_string()
 }
 
+#[tauri::command]
+fn package_backup_folder() -> String {
+    app_data_dir().join("package_backups").display().to_string()
+}
+
+/// Dil sözlüğü: Türkçe kaynak metin olduğu için boş; diğer diller translations/<kod>.json.
+#[tauri::command]
+fn locale_dictionary(language: String) -> Value {
+    if language == "tr" {
+        return json!({});
+    }
+    let file = app_data_dir().join("translations").join(format!("{language}.json"));
+    fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .unwrap_or(json!({}))
+}
+
 /// Yerleşik diller + translations klasöründeki gerçek çeviri dosyaları.
 #[tauri::command]
 fn locale_list() -> Vec<String> {
@@ -1773,6 +1810,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             power_plans,
+            power_set,
             list_processes,
             system_snapshot,
             settings_get,
@@ -1797,6 +1835,8 @@ fn main() {
             dns_current,
             crash_reports_list,
             locale_list,
+            locale_dictionary,
+            package_backup_folder,
             cleanup_log_path,
             window_is_maximized,
             window_action,

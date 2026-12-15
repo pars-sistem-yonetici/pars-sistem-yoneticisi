@@ -16,7 +16,7 @@
 | `system:snapshot`, `system:drives` | ✅ POC |
 | `system:drive-labels` | ✅ POC |
 | `power:plans` | ✅ POC |
-| `power:set` | ⏳ |
+| `power:set` (GUID doğrulamalı) | ✅ POC |
 | `process:list` | ✅ POC |
 | `settings:get`, `settings:set` | ✅ POC |
 | `updates:list` (winget/choco/npm/scoop/pip taraması) | ✅ POC |
@@ -30,7 +30,8 @@
 | `apps:leftovers` (salt-okunur tarama) | ✅ POC |
 | `apps:uninstall`, kalıntı silme kanalları | ⏳ |
 | `package:backup-list`, `package:export`, `package:read-backup` | ✅ POC |
-| `package:import`, `package:pick-list`, `package:backup-folder` | ⏳ |
+| `package:backup-folder` | ✅ POC |
+| `package:import`, `package:pick-list` | ⏳ |
 | `startup:list` (Run anahtarları + Başlangıç klasörleri) | ✅ POC |
 | `startup:timings` (başlangıç öğeleriyle eşleştirme) | ✅ POC |
 | `startup:set`, `autoruns:*` | ⏳ |
@@ -61,7 +62,8 @@
 | `update:*` (uygulama güncelleyici) | ⏳ |
 | `crash-reports:list`, `locale:list`, `locale:folder` | ✅ POC |
 | `api-server:start`, `api-server:stop`, `api-server:status` | ✅ POC |
-| `crash-reports:delete*`, `locale:dictionary` | ⏳ |
+| `locale:dictionary` | ✅ POC |
+| `crash-reports:delete*` | ⏳ |
 | `install:queue`, `update:queue` ve iptal kanalları | ⏳ |
 | `tray:set-update-count` (tepsi simgesi + ipucu) | ✅ POC |
 
