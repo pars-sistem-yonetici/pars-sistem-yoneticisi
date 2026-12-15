@@ -106,6 +106,15 @@ pub(crate) fn canonical_path(value: &str) -> PathBuf {
     fs::canonicalize(&candidate).unwrap_or(candidate)
 }
 
+/// `fs::canonicalize` Windows'ta `\\?\` önekli yol döndürür; .NET/Explorer bunu kabul etmez.
+fn plain_path(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path.to_path_buf(),
+    }
+}
+
 pub(crate) fn is_inside_path(path: &Path, root: &Path) -> bool {
     let path = path_key(path);
     let root = path_key(root);
@@ -275,6 +284,30 @@ Get-PSDrive -PSProvider FileSystem | ForEach-Object {
 fn system_drives() -> Result<Value, String> {
     let text = run_powershell(DRIVES_SCRIPT)?;
     serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))
+}
+
+const NETWORK_SPEED_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+function Get-Total {
+  $stats = Get-NetAdapterStatistics
+  if (-not $stats) { return 0 }
+  return [double](($stats | Measure-Object -Property ReceivedBytes -Sum).Sum)
+}
+$before = Get-Total
+Start-Sleep -Seconds 1
+$after = Get-Total
+$delta = $after - $before
+if ($delta -lt 0) { $delta = 0 }
+@{ bytesPerSec = [math]::Round($delta) } | ConvertTo-Json -Compress
+"#;
+
+/// Anlık ağ alış hızı (bayt/sn); hata durumunda 0 döner.
+#[tauri::command]
+fn network_speed() -> u64 {
+    run_powershell(NETWORK_SPEED_SCRIPT).ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|value| value.get("bytesPerSec").and_then(Value::as_u64))
+        .unwrap_or(0)
 }
 
 // ---------- Güncelleme taraması ----------
@@ -536,6 +569,111 @@ fn package_search(query: String, source: String) -> Vec<Value> {
     rows
 }
 
+#[tauri::command]
+fn winget_source_update() -> Result<i32, String> {
+    let output = Command::new("winget")
+        .args(["source", "update", "--disable-interactivity"])
+        .output()
+        .map_err(|error| format!("winget.exe bulunamadı: {error}"))?;
+    Ok(output.status.code().unwrap_or(1))
+}
+
+/// `winget show` çıktısındaki anahtar: değer satırlarını sade bir ayrıntı modeline çevirir.
+fn parse_winget_show(text: &str) -> Value {
+    let mut details = serde_json::Map::new();
+    let mut description = String::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() { continue; }
+        let Some((key, value)) = line.split_once(':') else {
+            if !description.is_empty() && raw.starts_with("  ") {
+                description.push(' ');
+                description.push_str(line);
+            }
+            continue;
+        };
+        let key = key.trim().to_lowercase();
+        let value = value.trim();
+        if value.is_empty() { continue; }
+        let target = match key.as_str() {
+            "publisher" | "yayıncı" => Some("publisher"),
+            "description" | "açıklama" => { description = value.to_string(); Some("description") }
+            "homepage" | "ana sayfa" | "package url" | "publisher url" => Some("homepage"),
+            "installer url" | "installer download url" => Some("downloadUrl"),
+            "installer type" => Some("installerType"),
+            "download size" | "i̇ndirme boyutu" => Some("sizeText"),
+            "version" | "sürüm" => Some("available"),
+            "name" | "ad" => Some("name"),
+            _ => None,
+        };
+        if let Some(target) = target {
+            if target == "homepage" && details.contains_key("homepage") { continue; }
+            details.insert(target.into(), json!(value));
+        }
+    }
+    if !description.is_empty() {
+        details.insert("description".into(), json!(description));
+    }
+    Value::Object(details)
+}
+
+fn parse_download_size(value: &str) -> Option<u64> {
+    let cleaned = value.trim().replace(' ', "").replace(',', ".");
+    let split = cleaned.find(|c: char| !c.is_ascii_digit() && c != '.')?;
+    let amount: f64 = cleaned[..split].parse().ok()?;
+    let factor = match cleaned[split..].to_uppercase().as_str() {
+        "B" => 1f64,
+        "KB" => 1024f64,
+        "MB" => 1024f64 * 1024f64,
+        "GB" => 1024f64 * 1024f64 * 1024f64,
+        "TB" => 1024f64 * 1024f64 * 1024f64 * 1024f64,
+        _ => return None,
+    };
+    Some((amount * factor) as u64)
+}
+
+/// Paket ayrıntıları: `winget show` + kimlik doğrulama; kimlik geçersizse ada göre aranır.
+#[tauri::command]
+fn package_details(pkg: Value) -> Result<Value, String> {
+    let ident = pkg.get("ident").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let name = pkg.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let mut args: Vec<String> = vec!["show".into()];
+    match validate_package_ident(&ident) {
+        Ok(valid) => {
+            args.extend(["--id".into(), valid, "--exact".into()]);
+        }
+        Err(_) => {
+            if name.is_empty() || name.len() > 120 || name.starts_with('-') || name.contains(['\r', '\n']) {
+                return Err("Paket kimliği veya adı geçersiz.".into());
+            }
+            args.extend(["--name".into(), name.clone()]);
+        }
+    }
+    args.extend(["--accept-source-agreements".into(), "--disable-interactivity".into()]);
+    let output = Command::new("winget").args(&args).output()
+        .map_err(|error| format!("winget.exe bulunamadı: {error}"))?;
+    let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    let parsed = parse_winget_show(&text);
+    let get = |key: &str| parsed.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+    if !output.status.success() && get("publisher").is_empty() && get("description").is_empty() {
+        return Err(format!("{} için paket ayrıntıları alınamadı (kod {}).", if name.is_empty() { &ident } else { &name }, output.status.code().unwrap_or(1)));
+    }
+    let size_text = get("sizeText");
+    Ok(json!({
+        "name": if get("name").is_empty() { name } else { get("name") },
+        "ident": ident,
+        "source": pkg.get("source").and_then(Value::as_str).unwrap_or("winget"),
+        "version": pkg.get("version").and_then(Value::as_str).unwrap_or(""),
+        "available": if pkg.get("available").and_then(Value::as_str).unwrap_or("").is_empty() { get("available") } else { pkg.get("available").and_then(Value::as_str).unwrap_or("").to_string() },
+        "publisher": get("publisher"),
+        "description": get("description"),
+        "homepage": get("homepage"),
+        "downloadUrl": get("downloadUrl"),
+        "installerType": get("installerType"),
+        "size": parse_download_size(&size_text),
+    }))
+}
+
 // ---------- Kurulu uygulamalar ----------
 
 /// Kayıt defterindeki uninstall anahtarlarını (64/32-bit + kullanıcı) okur.
@@ -580,28 +718,92 @@ fn apps_installed() -> Result<Value, String> {
 
 const STARTUP_SCRIPT: &str = r#"
 $ErrorActionPreference = 'SilentlyContinue'
-$rows = New-Object System.Collections.Generic.List[object]
-$sources = @(
-  @{ path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; location = 'HKCU Run' },
-  @{ path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'; location = 'HKCU RunOnce' },
-  @{ path = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'; location = 'HKLM Run' },
-  @{ path = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce'; location = 'HKLM RunOnce' },
-  @{ path = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'; location = 'HKLM Run (32-bit)' }
+$items = New-Object System.Collections.ArrayList
+$backup = 'HKCU:\Software\ParsSistemYoneticisi\StartupDisabled'
+$disabled = @{}
+if (Test-Path -LiteralPath $backup) {
+  $bk = Get-ItemProperty -LiteralPath $backup
+  foreach ($p in $bk.PSObject.Properties) {
+    if ($p.Name -like 'PS*') { continue }
+    try { $d = $p.Value | ConvertFrom-Json; $disabled[([string]$d.key).ToLowerInvariant()] = $d } catch { }
+  }
+}
+function Get-LinkCommand([string]$file) {
+  try {
+    $sh = New-Object -ComObject WScript.Shell
+    $lnk = $sh.CreateShortcut($file)
+    $cmd = ([string]$lnk.TargetPath + ' ' + [string]$lnk.Arguments).Trim()
+    if ($cmd) { return $cmd }
+  } catch { }
+  return $file
+}
+$registryKeys = @(
+  @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; Scope = 'user' },
+  @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'; Scope = 'machine' },
+  @{ Path = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'; Scope = 'machine' },
+  @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'; Scope = 'user' },
+  @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce'; Scope = 'machine' }
 )
-foreach ($source in $sources) {
-  $props = Get-ItemProperty -Path $source.path -ErrorAction SilentlyContinue
-  if (-not $props) { continue }
-  foreach ($prop in $props.PSObject.Properties) {
-    if ($prop.Name -like 'PS*') { continue }
-    $rows.Add([pscustomobject]@{ name = $prop.Name; command = [string]$prop.Value; location = $source.location; kind = 'registry' })
+foreach ($k in $registryKeys) {
+  if (-not (Test-Path -LiteralPath $k.Path)) { continue }
+  $regKey = Get-Item -LiteralPath $k.Path
+  foreach ($name in $regKey.GetValueNames()) {
+    if ([string]::IsNullOrWhiteSpace($name)) { continue }
+    $value = [string]$regKey.GetValue($name)
+    if ([string]::IsNullOrWhiteSpace($value)) { continue }
+    $kind = 'String'
+    try { $kind = $regKey.GetValueKind($name).ToString() } catch { }
+    $id = 'reg|' + $k.Path + '|' + $name
+    $folderName = ($k.Path -split '\\')[-1]
+    [void]$items.Add([pscustomobject]@{
+      id = $id; name = $name; command = $value; location = $folderName
+      enabled = $true; kind = 'registry'; scope = $k.Scope
+      sourcePath = $k.Path; valueName = $name; valueType = $kind
+    })
   }
 }
-foreach ($folder in @([Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('CommonStartup'))) {
-  Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue | ForEach-Object {
-    $rows.Add([pscustomobject]@{ name = $_.BaseName; command = $_.FullName; location = $folder; kind = 'folder' })
+foreach ($entry in $disabled.Values) {
+  if ([string]$entry.kind -ne 'registry') { continue }
+  $key = [string]$entry.key
+  $path = [string]$entry.path
+  if ($key -eq ('reg|' + $path + '|' + [string]$entry.name)) {
+    $already = $false
+    foreach ($it in $items) { if ($it.id -eq $key) { $already = $true; break } }
+    if (-not $already) {
+      [void]$items.Add([pscustomobject]@{
+        id = $key; name = [string]$entry.name; command = [string]$entry.value
+        location = (($path -split '\\')[-1]); enabled = $false
+        kind = 'registry'; scope = [string]$entry.scope
+        sourcePath = $path; valueName = [string]$entry.name; valueType = [string]$entry.type
+      })
+    }
   }
 }
-$rows | ConvertTo-Json -Compress
+$startupFolders = @(
+  @{ Path = (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'); Scope = 'user' },
+  @{ Path = (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Startup'); Scope = 'machine' }
+)
+foreach ($f in $startupFolders) {
+  if (-not (Test-Path -LiteralPath $f.Path)) { continue }
+  foreach ($file in (Get-ChildItem -LiteralPath $f.Path -File)) {
+    $isDisabled = $file.Extension -eq '.disabled'
+    if (-not ($isDisabled -or $file.Extension -eq '.lnk')) { continue }
+    $base = $file.Name
+    if ($isDisabled) { $base = $base.Substring(0, $base.Length - 9) }
+    $display = $base
+    if ($display.EndsWith('.lnk')) { $display = $display.Substring(0, $display.Length - 4) }
+    $command = Get-LinkCommand $file.FullName
+    $id = 'folder|' + $f.Path + '|' + $file.Name
+    [void]$items.Add([pscustomobject]@{
+      id = $id; name = $display; command = $command
+      location = 'Başlangıç klasörü'
+      enabled = (-not $isDisabled); kind = 'folder'; scope = $f.Scope
+      sourcePath = $f.Path; valueName = $file.Name; valueType = ''
+    })
+  }
+}
+$result = @($items)
+$result | ConvertTo-Json -Depth 6 -Compress
 "#;
 
 #[tauri::command]
@@ -611,7 +813,10 @@ fn startup_list() -> Result<Value, String> {
         return Ok(json!([]));
     }
     let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
-    Ok(if value.is_array() { value } else { json!([value]) })
+    let rows = if value.is_array() { value.as_array().cloned().unwrap_or_default() } else { vec![value] };
+    Ok(Value::Array(rows.into_iter()
+        .filter(|row| !excluded_path(row.get("sourcePath").and_then(Value::as_str).unwrap_or("")))
+        .collect()))
 }
 
 /// Başlangıç öğesini etkinleştirir/devre dışı bırakır. Özgün değer yedek anahtara yazılır.
@@ -662,7 +867,7 @@ $from = Join-Path $folder {name}
 $to = Join-Path $folder {target}
 if (-not (Test-Path -LiteralPath $from)) {{ throw ('Dosya bulunamadı: ' + $from) }}
 Rename-Item -LiteralPath $from -NewName ([System.IO.Path]::GetFileName($to))
-'@{{ ok = $true }}' | ConvertFrom-Json | ConvertTo-Json -Compress
+@{{ ok = $true }} | ConvertTo-Json -Compress
 "#, folder = ps_literal(&folder_text), name = ps_literal(value_name), target = ps_literal(&target))
     } else {
         let lower = source_path.to_lowercase();
@@ -691,7 +896,7 @@ elseif ($type -eq 'DWord' -or $type -eq 'QWord') {{ $value = [int64]$value }}
 if (-not ($path.ToLower().Contains('\software\microsoft\windows\currentversion\run'))) {{ throw 'Yalnızca Run/RunOnce öğeleri geri yüklenebilir.' }}
 New-ItemProperty -LiteralPath $path -Name $name -Value $value -PropertyType $type -Force | Out-Null
 Remove-ItemProperty -LiteralPath $backup -Name $hash -ErrorAction SilentlyContinue
-'@{{ ok = $true }}' | ConvertFrom-Json | ConvertTo-Json -Compress
+@{{ ok = $true }} | ConvertTo-Json -Compress
 "#, backup = backup_lit, hash = hash_lit)
         } else {
             let payload = json!({
@@ -716,7 +921,7 @@ $payload = {payload}
 New-Item -Path $backup -Force | Out-Null
 New-ItemProperty -LiteralPath $backup -Name $hash -Value $payload -PropertyType String -Force | Out-Null
 Remove-ItemProperty -LiteralPath $path -Name $name
-'@{{ ok = $true }}' | ConvertFrom-Json | ConvertTo-Json -Compress
+@{{ ok = $true }} | ConvertTo-Json -Compress
 "#, backup = backup_lit, hash = hash_lit, path = ps_literal(source_path), name = ps_literal(value_name), payload = ps_literal(&payload))
         }
     };
@@ -726,6 +931,956 @@ Remove-ItemProperty -LiteralPath $path -Name $name
         return Err("Başlangıç öğesi değiştirilemedi.".into());
     }
     Ok(message.into())
+}
+
+// ---------- Kayıt defteri temizliği ----------
+
+/// Yalnızca izinli Uninstall/App Paths köklerinde, her bulgu için zorunlu `.reg` yedeği alarak siler.
+const REGISTRY_DELETE_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$issues = Get-Content -Raw -LiteralPath __TEMP__ | ConvertFrom-Json
+$results = New-Object System.Collections.Generic.List[object]
+$allowed = @('uninstall', 'app-paths')
+$allowedRoots = @(
+  'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+  'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+  'Software\Microsoft\Windows\CurrentVersion\Uninstall',
+  'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths',
+  'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths',
+  'Software\Microsoft\Windows\CurrentVersion\App Paths'
+)
+foreach ($issue in @($issues)) {
+  $root = [string]$issue.rootPath
+  $key = [string]$issue.key
+  if (($allowed -notcontains [string]$issue.category) -or ($allowedRoots -notcontains $root) -or ($key -notmatch '^[A-Za-z0-9][A-Za-z0-9 _.\-()+,@%!#~]{0,254}$')) {
+    $results.Add([pscustomobject]@{ issue = $issue; ok = $false; message = 'Bu bulgu izinli kök dışında; silinmedi.' })
+    continue
+  }
+  if (-not $issue.fixable) {
+    $results.Add([pscustomobject]@{ issue = $issue; ok = $false; message = 'Bu bulgu yalnızca rapor amaçlı; silinmedi.' })
+    continue
+  }
+  $hiveShort = [string]$issue.hive
+  if (($hiveShort -ne 'HKLM') -and ($hiveShort -ne 'HKCU')) {
+    $results.Add([pscustomobject]@{ issue = $issue; ok = $false; message = 'Geçersiz kök; silinmedi.' })
+    continue
+  }
+  $view = if ([int]$issue.view -eq 32) { [Microsoft.Win32.RegistryView]::Registry32 } else { [Microsoft.Win32.RegistryView]::Registry64 }
+  $regView = if ([int]$issue.view -eq 32) { '32' } else { '64' }
+  $fullPath = $hiveShort + '\' + $root + '\' + $key
+  $safe = (([string]$issue.category) + '_' + ([string]$issue.label) + '_' + $key) -replace '[^A-Za-z0-9_.-]', '_'
+  if ($safe.Length -gt 100) { $safe = $safe.Substring(0, 100) }
+  $backupFolder = __BACKUP__
+  New-Item -ItemType Directory -Force -Path $backupFolder | Out-Null
+  $backup = Join-Path $backupFolder ($safe + '_' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '_' + (Get-Random -Maximum 9999) + '.reg')
+  $regArgs = @('export', $fullPath, $backup, '/y')
+  if ($regView -eq '32') { $regArgs += '/reg:32' }
+  & reg @regArgs | Out-Null
+  if (-not (Test-Path -LiteralPath $backup)) {
+    $results.Add([pscustomobject]@{ issue = $issue; ok = $false; message = 'Yedek alınamadı; silinmedi.' })
+    continue
+  }
+  try {
+    $hive = if ($hiveShort -eq 'HKLM') { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+    $parent = $base.OpenSubKey($root, $true)
+    if (-not $parent) { throw 'Üst anahtar açılamadı.' }
+    $parent.DeleteSubKey($key, $false)
+    $parent.Close(); $base.Close()
+    $results.Add([pscustomobject]@{ issue = $issue; ok = $true; message = ('Silindi. Yedek: ' + (Split-Path $backup -Leaf)) })
+  } catch {
+    $results.Add([pscustomobject]@{ issue = $issue; ok = $false; message = $_.Exception.Message })
+  }
+}
+[pscustomobject]@{ results = @($results.ToArray()) } | ConvertTo-Json -Depth 5 -Compress
+"#;
+
+#[tauri::command]
+fn registry_delete(issues: Vec<Value>) -> Result<Vec<Value>, String> {
+    if issues.is_empty() { return Ok(Vec::new()); }
+    let temp = std::env::temp_dir().join(format!("pars-reg-{}-{}.json", std::process::id(), now_seconds()));
+    fs::write(&temp, serde_json::to_string(&issues).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?;
+    let script = REGISTRY_DELETE_SCRIPT
+        .replace("__TEMP__", &ps_literal(&temp.display().to_string()))
+        .replace("__BACKUP__", &ps_literal(&registry_backup_path()));
+    let result = run_powershell(&script);
+    let _ = fs::remove_file(&temp);
+    let text = result?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    match value.get("results") {
+        Some(Value::Array(rows)) => Ok(rows.clone()),
+        Some(row @ Value::Object(_)) => Ok(vec![row.clone()]),
+        _ => Ok(Vec::new()),
+    }
+}
+
+// ---------- Güvenlik duvarı yazma ----------
+
+#[tauri::command]
+fn firewall_set(id: String, enabled: bool) -> Result<String, String> {
+    if id.trim().is_empty() || id.len() > 512 || id.contains(['\r', '\n']) {
+        return Err("Kural kimliği geçersiz.".into());
+    }
+    let script = format!(
+        "$ErrorActionPreference='Stop'\ntry {{\n  Set-NetFirewallRule -Name {name} -Enabled {state} -ErrorAction Stop\n  @{{ ok = $true; message = 'Kural güncellendi.' }} | ConvertTo-Json -Compress\n}} catch {{\n  @{{ ok = $false; message = ('Kural güncellenemedi: ' + $_.Exception.Message) }} | ConvertTo-Json -Compress\n}}",
+        name = ps_literal(&id),
+        state = if enabled { "True" } else { "False" },
+    );
+    let text = run_powershell(&script)?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    if value.get("ok").and_then(Value::as_bool) != Some(true) {
+        return Err(value.get("message").and_then(Value::as_str).unwrap_or("Kural güncellenemedi.").to_string());
+    }
+    Ok(if enabled { "Kural etkinleştirildi.".into() } else { "Kural devre dışı bırakıldı.".into() })
+}
+
+#[tauri::command]
+fn firewall_delete(id: String) -> Result<String, String> {
+    if id.trim().is_empty() || id.len() > 512 || id.contains(['\r', '\n']) {
+        return Err("Kural kimliği geçersiz.".into());
+    }
+    let folder = PathBuf::from(firewall_backup_path());
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let safe: String = id.chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-') { c } else { '_' })
+        .take(80).collect();
+    let safe = safe.trim_matches('_');
+    let backup = folder.join(format!("{}-{}.json", if safe.is_empty() { "kural" } else { safe }, now_seconds()));
+    let script = format!(r#"
+$ErrorActionPreference = 'Stop'
+try {{
+  $rule = Get-NetFirewallRule -Name {name} -ErrorAction Stop
+  $ports = @()
+  $applications = @()
+  try {{ $ports = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $rule -ErrorAction Stop) }} catch {{ }}
+  try {{ $applications = @(Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $rule -ErrorAction Stop) }} catch {{ }}
+  $backupObject = [pscustomobject]@{{ rule = $rule; portFilters = @($ports); applicationFilters = @($applications); backedUpAt = [DateTime]::UtcNow.ToString('o') }}
+  [System.IO.File]::WriteAllText({backup}, (ConvertTo-Json -InputObject $backupObject -Depth 10))
+  if (-not [System.IO.File]::Exists({backup})) {{ throw 'Yedek dosyası doğrulanamadı.' }}
+  Remove-NetFirewallRule -Name {name} -ErrorAction Stop
+  @{{ ok = $true; message = 'Kural silindi.' }} | ConvertTo-Json -Compress
+}} catch {{
+  @{{ ok = $false; message = $_.Exception.Message }} | ConvertTo-Json -Compress
+}}
+"#, name = ps_literal(&id), backup = ps_literal(&backup.display().to_string()));
+    let text = run_powershell(&script)?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    if value.get("ok").and_then(Value::as_bool) != Some(true) {
+        return Err(format!("Kural silinemedi: {}", value.get("message").and_then(Value::as_str).unwrap_or("bilinmeyen hata")));
+    }
+    Ok(format!("Kural silindi. Yedek: {}", backup.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default()))
+}
+
+// ---------- Zamanlanmış görevler (yazma) ----------
+
+#[tauri::command]
+fn schedule_save(tasks: Vec<Value>) -> Result<Vec<Value>, String> {
+    let path = app_data_dir().join("schedules.json");
+    if let Some(dir) = path.parent() { fs::create_dir_all(dir).map_err(|error| error.to_string())?; }
+    let temp = path.with_extension("json.tmp");
+    fs::write(&temp, serde_json::to_string_pretty(&tasks).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?;
+    fs::rename(&temp, &path).map_err(|error| error.to_string())?;
+    Ok(tasks)
+}
+
+#[tauri::command]
+fn schedule_run(task: Value) -> Result<Value, String> {
+    let id = task.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+    let kind = task.get("kind").and_then(Value::as_str).unwrap_or("custom").to_string();
+    let name = task.get("name").and_then(Value::as_str).unwrap_or(&id).to_string();
+    let outcome: Result<String, String> = match kind.as_str() {
+        "update-check" => {
+            let found = updates_list("all".into());
+            Ok(format!("{name} tamamlandı: {} güncelleme bulundu. Kurulum için onay gereklidir.", found.len()))
+        }
+        "package-backup" => package_export().map(|value| {
+            value.get("message").and_then(Value::as_str).unwrap_or("Paket yedeği alındı.").to_string()
+        }),
+        _ => {
+            let keys: &[&str] = match kind.as_str() {
+                "daily-light" => &["user_temp", "internet_cache", "dns", "thumbnails"],
+                "weekly-full" => &["user_temp", "windows_temp", "thumbnails", "error_reports", "internet_cache", "dns"],
+                "monthly-deep" => &["user_temp", "windows_temp", "thumbnails", "windows_update", "error_reports", "internet_cache", "dns", "winget_cache"],
+                _ => &["user_temp", "windows_temp", "thumbnails", "error_reports", "internet_cache", "dns"],
+            };
+            disk_clean(keys.iter().map(|key| key.to_string()).collect(), None)
+                .map(|results| format!("{name} tamamlandı: {} temizlik hedefi işlendi.", results.len()))
+        }
+    };
+    match outcome {
+        Ok(message) => Ok(json!({ "taskId": id, "ran": true, "message": message })),
+        Err(error) => Ok(json!({ "taskId": id, "ran": false, "message": format!("{name} çalıştırılamadı: {error}") })),
+    }
+}
+
+// ---------- Profil uygulama ----------
+
+#[tauri::command]
+fn profile_apply(id: String, apply: bool) -> Result<Value, String> {
+    let profiles = profile_list();
+    let profile = profiles.into_iter()
+        .find(|profile| profile.get("id").and_then(Value::as_str) == Some(id.as_str()))
+        .ok_or("Bilinmeyen optimizasyon profili.")?;
+    let title = profile.get("title").and_then(Value::as_str).unwrap_or(&id).to_string();
+    let mut ids: Vec<String> = profile.get("tweakIds").and_then(Value::as_array)
+        .map(|rows| rows.iter().filter_map(|row| row.as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    if !apply { ids.reverse(); }
+    let mut applied = Vec::new();
+    let mut failed = Vec::new();
+    let mut reboot = false;
+    for tweak_id in ids {
+        match tweaks_set(tweak_id.clone(), apply) {
+            Ok(result) => {
+                reboot = reboot || result.get("rebootRequired").and_then(Value::as_bool).unwrap_or(false);
+                if result.get("ok").and_then(Value::as_bool) == Some(true) {
+                    applied.push(tweak_id);
+                } else {
+                    failed.push(json!({
+                        "id": tweak_id,
+                        "message": result.get("message").and_then(Value::as_str).unwrap_or("Ayar uygulanamadı."),
+                    }));
+                }
+            }
+            Err(message) => failed.push(json!({ "id": tweak_id, "message": message })),
+        }
+    }
+    let ok = failed.is_empty();
+    Ok(json!({
+        "id": id,
+        "ok": ok,
+        "applied": applied,
+        "failed": failed,
+        "backupPath": tweaks_backup_folder(),
+        "rebootRequired": reboot,
+        "message": if ok {
+            format!("{title} profili {}: {} ayar.", if apply { "uygulandı" } else { "geri alındı" }, applied.len())
+        } else {
+            format!("{} ayar tamamlandı, {} ayar başarısız. Ayrıntıları inceleyin.", applied.len(), failed.len())
+        },
+    }))
+}
+
+// ---------- Gelişmiş başlangıç yazma ----------
+
+/// Görev, servis veya AppInit/IFEO girdisini önce yedekleyerek açar/kapatır.
+#[tauri::command]
+fn autorun_set(item: Value, enabled: bool) -> Result<Value, String> {
+    let category = item.get("category").and_then(Value::as_str).unwrap_or("");
+    let name = item.get("name").and_then(Value::as_str).unwrap_or("");
+    let id = item.get("id").and_then(Value::as_str).unwrap_or("");
+    let state = item.get("state").and_then(Value::as_str).unwrap_or("");
+    if name.is_empty() || id.is_empty() {
+        return Err("Başlangıç girdisi eksik.".into());
+    }
+    let folder = app_data_dir().join("autoruns_backups");
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let safe: String = id.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-') { c } else { '_' }).take(100).collect();
+    let extension = if category == "task" || category == "service" { "json" } else { "reg" };
+    let backup = folder.join(format!("{safe}_{}.{extension}", now_seconds()));
+
+    if category == "task" || category == "service" {
+        fs::write(&backup, serde_json::to_string_pretty(&item).map_err(|error| error.to_string())?)
+            .map_err(|error| error.to_string())?;
+        let script = if category == "task" {
+            let action = if enabled { "Enable-ScheduledTask" } else { "Disable-ScheduledTask" };
+            let location = item.get("location").and_then(Value::as_str).unwrap_or("\\");
+            format!(
+                "$ErrorActionPreference = 'Stop'\n{action} -TaskName {name} -TaskPath {location} | Out-Null\n'AUTORUN_OK'",
+                name = ps_literal(name), location = ps_literal(location),
+            )
+        } else {
+            let mode = if enabled {
+                if ["Automatic", "Manual", "AutomaticDelayedStart"].contains(&state) { state } else { "Automatic" }
+            } else { "Disabled" };
+            format!(
+                "$ErrorActionPreference = 'Stop'\nSet-Service -Name {name} -StartupType {mode} -ErrorAction Stop\n'SERVICE_MODE=' + (Get-Service -Name {name}).StartType",
+                name = ps_literal(name),
+            )
+        };
+        let text = run_powershell(&script)?;
+        let ok = text.contains("AUTORUN_OK") || text.contains("SERVICE_MODE=");
+        return Ok(json!({
+            "ok": ok,
+            "enabled": enabled,
+            "backupPath": backup.display().to_string(),
+            "message": if ok { if enabled { "Etkinleştirildi." } else { "Devre dışı bırakıldı." } } else { "Komut başarısız." },
+        }));
+    }
+    if category == "winlogon" || category == "wmi" {
+        return Ok(json!({
+            "ok": false,
+            "enabled": item.get("enabled").and_then(Value::as_bool).unwrap_or(false),
+            "backupPath": "",
+            "message": "Bu girdi sistem açılışı için kritik olduğundan otomatik değiştirilmez. İnceleyip elle müdahale edin.",
+        }));
+    }
+    let (key, reg_value) = if category == "appinit" {
+        ("HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Windows".to_string(), "AppInit_DLLs")
+    } else if category == "ifeo" {
+        (format!("HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\{name}"), "Debugger")
+    } else {
+        return Err("Bu girdi türü desteklenmiyor.".into());
+    };
+    if key.contains('\'') { return Err("Geçersiz kayıt yolu.".into()); }
+    let value = if enabled { state } else { "" };
+    let script = format!(
+        "$ErrorActionPreference = 'Stop'\n& reg.exe export {key} {backup} /y | Out-Null\nif (-not (Test-Path -LiteralPath {backup})) {{ throw 'Yedek alınamadı; değişiklik yapılmadı.' }}\nSet-ItemProperty -Path {path} -Name {name} -Value {value} -Type String -ErrorAction Stop\n'REGISTRY_OK'",
+        key = ps_literal(&key),
+        backup = ps_literal(&backup.display().to_string()),
+        path = ps_literal(&format!("Registry::HKEY_LOCAL_MACHINE\\{}", key.trim_start_matches("HKLM\\"))),
+        name = ps_literal(reg_value),
+        value = ps_literal(value),
+    );
+    let text = run_powershell(&script)?;
+    let ok = text.contains("REGISTRY_OK");
+    if !ok {
+        let _ = fs::remove_file(&backup);
+        return Ok(json!({ "ok": false, "enabled": item.get("enabled").and_then(Value::as_bool).unwrap_or(false), "backupPath": "", "message": text.chars().take(300).collect::<String>() }));
+    }
+    Ok(json!({
+        "ok": true, "enabled": enabled, "backupPath": backup.display().to_string(),
+        "message": if enabled { "Özgün değer geri yazıldı." } else { "Değer boşaltıldı; kayıt yedeği alındı." },
+    }))
+}
+
+// ---------- Sağ tık menüsü ve kabuk eklentileri ----------
+
+fn restart_explorer() -> bool {
+    let kill = Command::new("cmd").args(["/c", "taskkill /f /im explorer.exe"]).output();
+    let not_running = kill.as_ref().map(|output| {
+        let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)).to_lowercase();
+        text.contains("not found") || text.contains("bulunamadı") || text.contains("no process")
+    }).unwrap_or(false);
+    let start = Command::new("cmd").args(["/c", "start \"\" explorer.exe"]).output();
+    start.map(|output| output.status.success()).unwrap_or(false)
+        || kill.map(|output| output.status.success()).unwrap_or(false) && not_running
+}
+
+#[tauri::command]
+fn context_menu_set(style: String) -> Result<Value, String> {
+    if style != "windows10" && style != "windows11" {
+        return Err("Geçersiz menü stili.".into());
+    }
+    let output = if style == "windows10" {
+        Command::new("reg.exe").args(["add", "HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", "/f", "/ve"]).output()
+    } else {
+        Command::new("reg.exe").args(["delete", "HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}", "/f"]).output()
+    }.map_err(|error| error.to_string())?;
+    let combined = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)).to_lowercase();
+    let already_absent = style == "windows11" && (combined.contains("unable to find") || combined.contains("belirtilen kayıt defteri anahtarı"));
+    if !output.status.success() && !already_absent {
+        return Ok(json!({
+            "style": style, "ok": false, "explorerRestarted": false,
+            "message": combined.trim().chars().take(300).collect::<String>(),
+        }));
+    }
+    let explorer_restarted = restart_explorer();
+    let current = context_menu_status();
+    let current_style = current.get("style").and_then(Value::as_str).unwrap_or("windows11").to_string();
+    let ok = current_style == style;
+    let label = if style == "windows10" { "Windows 10" } else { "Windows 11" };
+    Ok(json!({
+        "style": current_style,
+        "ok": ok,
+        "explorerRestarted": explorer_restarted,
+        "message": if ok {
+            if explorer_restarted { format!("{label} sağ tık menüsü etkin. Windows Gezgini yeniden başlatıldı.") }
+            else { format!("{label} sağ tık menüsü etkin. Windows Gezgini yeniden başlatılamadı; oturumu kapatıp açın.") }
+        } else { "Kayıt defteri değişikliği doğrulanamadı.".to_string() },
+    }))
+}
+
+#[tauri::command]
+fn shell_extension_set(id: String, enabled: bool) -> Result<Value, String> {
+    let items = shell_ext_list()?;
+    let item = items.as_array().and_then(|rows| rows.iter().find(|row| row.get("id").and_then(Value::as_str) == Some(id.as_str())))
+        .cloned().ok_or("Kabuk eklentisi bulunamadı.")?;
+    let get = |key: &str| item.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+    let strategy = get("strategy");
+    if strategy == "unsupported" {
+        return Ok(json!({ "ok": false, "enabled": item.get("enabled").and_then(Value::as_bool).unwrap_or(false), "backupPath": "", "explorerRestarted": false, "message": "Bu eklenti güvenli biçimde değiştirilemiyor." }));
+    }
+    let folder = if get("kind") == "shellex" { "shellex\\ContextMenuHandlers" } else { "shell" };
+    let backup_folder = local_app_data().join("ParsSistemYoneticisi").join("registry_backups");
+    fs::create_dir_all(&backup_folder).map_err(|error| error.to_string())?;
+    let backup = backup_folder.join(format!("shellext_{}_{}.reg", id.replace(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '_' && c != '-', "_"), now_seconds()));
+    let script = format!(r#"
+$ErrorActionPreference = 'Stop'
+$id = {id}
+$enabled = {enabled}
+$clsid = {clsid}
+$strategy = {strategy}
+$root = {root}
+$folder = {folder}
+$name = {name}
+$location = {location}
+$backupPath = {backup}
+$allowed = @('*', 'Directory', 'Directory\Background', 'Folder', 'Drive')
+if ($allowed -notcontains $root) {{ throw 'Geçersiz kök.' }}
+if ($name -notmatch '^[A-Za-z0-9 _.,+(){{}}*-]{{1,120}}$') {{ throw 'Geçersiz girdi adı.' }}
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+$isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$useUserKey = ($location -eq 'HKCU' -or -not $isAdmin)
+if ($strategy -eq 'blocked' -or $useUserKey) {{ $targetBase = 'HKCU:\Software\Classes' }} else {{ $targetBase = 'HKLM:\SOFTWARE\Classes' }}
+if ($strategy -eq 'blocked') {{
+  $backupTarget = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Shell Extensions'
+}} else {{
+  $relative = $root + '\' + $folder + '\' + $name
+  $regBase = if ($targetBase.StartsWith('HKCU')) {{ 'HKCU\Software\Classes' }} else {{ 'HKLM\SOFTWARE\Classes' }}
+  $backupTarget = $regBase + '\' + $relative
+  if (-not (Test-Path -LiteralPath ($targetBase + '\' + $relative))) {{ $backupTarget = $regBase + '\' + $root + '\' + $folder }}
+}}
+& reg.exe export $backupTarget $backupPath /y | Out-Null
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $backupPath)) {{ throw 'Yedek alınamadı; kayıt defteri değiştirilmedi.' }}
+if ($strategy -eq 'blocked') {{
+  $blocked = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked'
+  if (-not (Test-Path -LiteralPath $blocked)) {{ New-Item -Path $blocked -Force | Out-Null }}
+  if ($enabled) {{ Remove-ItemProperty -LiteralPath $blocked -Name $clsid -ErrorAction SilentlyContinue }}
+  else {{ New-ItemProperty -LiteralPath $blocked -Name $clsid -Value '1' -PropertyType String -Force | Out-Null }}
+  $names = @((Get-Item -LiteralPath $blocked).GetValueNames())
+  $nowEnabled = -not ($names -contains $clsid)
+}} else {{
+  $targetKey = $regBase + '\' + $relative
+  if ($enabled) {{
+    & reg.exe delete $targetKey /v ProgrammaticAccessOnly /f | Out-Null
+    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1) {{ throw 'ProgrammaticAccessOnly kaldırılamadı.' }}
+  }} else {{
+    & reg.exe add $targetKey /v ProgrammaticAccessOnly /t REG_SZ /d 1 /f | Out-Null
+    if ($LASTEXITCODE -ne 0) {{ throw 'ProgrammaticAccessOnly yazılamadı.' }}
+  }}
+  & reg.exe query $targetKey /v ProgrammaticAccessOnly | Out-Null
+  $nowEnabled = ($LASTEXITCODE -ne 0)
+}}
+[pscustomobject]@{{ ok = ($nowEnabled -eq $enabled); enabled = $nowEnabled; backupPath = $backupPath }} | ConvertTo-Json -Compress
+"#,
+        id = ps_literal(&id), enabled = if enabled { "$true" } else { "$false" },
+        clsid = ps_literal(&get("clsid")), strategy = ps_literal(&strategy), root = ps_literal(&get("root")),
+        folder = ps_literal(folder), name = ps_literal(&get("name")), location = ps_literal(&get("location")),
+        backup = ps_literal(&backup.display().to_string()),
+    );
+    let text = run_powershell(&script)?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    let explorer_restarted = restart_explorer();
+    let after = shell_ext_list().ok().and_then(|rows| rows.as_array().and_then(|rows| rows.iter().find(|row| row.get("id").and_then(Value::as_str) == Some(id.as_str())).cloned()));
+    let after_enabled = after.as_ref().and_then(|row| row.get("enabled")).and_then(Value::as_bool).unwrap_or(!enabled);
+    Ok(json!({
+        "ok": value.get("ok").and_then(Value::as_bool).unwrap_or(false) && after_enabled == enabled,
+        "enabled": after_enabled,
+        "backupPath": value.get("backupPath").and_then(Value::as_str).unwrap_or(""),
+        "explorerRestarted": explorer_restarted,
+        "message": if after_enabled == enabled {
+            if enabled { "Sağ tık eklentisi yeniden açıldı." } else { "Sağ tık eklentisi kapatıldı; Gezgin menüsünde görünmez." }
+        } else { "Değişiklik doğrulanamadı; yedek dosyasını içe aktararak geri alabilirsiniz." },
+    }))
+}
+
+// ---------- Yönetilen ilke dosyaları ----------
+
+struct ManagedPolicyFix {
+    id: &'static str,
+    title: &'static str,
+    description: &'static str,
+    warning: &'static str,
+    file_name: &'static str,
+    keys: &'static [&'static str],
+}
+
+const MANAGED_POLICY_FIXES: &[ManagedPolicyFix] = &[
+    ManagedPolicyFix {
+        id: "windows",
+        title: "Windows yönetim bildirimi",
+        description: "Windows ayarlarındaki \"Kuruluşunuz tarafından yönetiliyor\" uyarısına yol açan ilke (policy) anahtarlarını kaldırır.",
+        warning: "Kurumsal bir cihazda bu ilkeler yönetici tarafından konulmuş olabilir. Uygulama öncesi tüm anahtarların .reg yedeği alınır; yedek başarısız olursa hiçbir değişiklik yapılmaz.",
+        file_name: "windows-managed-by-organization.reg",
+        keys: &[
+            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Group Policy Objects",
+            "HKCU\\Software\\Policies\\Microsoft\\Windows\\Control Panel\\Desktop",
+            "HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+            "HKCU\\Software\\Policies\\Microsoft\\Windows\\System",
+            "HKCU\\Software\\Policies\\Microsoft\\Windows\\Personalization",
+            "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+            "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+            "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Control Panel\\Desktop",
+            "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+            "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+            "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization",
+            "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+            "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender",
+            "HKCU\\Software\\Policies\\Microsoft\\Windows Defender",
+        ],
+    },
+    ManagedPolicyFix {
+        id: "browsers",
+        title: "Tarayıcı yönetim bildirimi",
+        description: "Chrome, Edge, Firefox, Brave, Opera, Vivaldi ve Yandex için \"Kuruluşunuz tarafından yönetiliyor\" uyarısına yol açan ilke anahtarlarını kaldırır.",
+        warning: "Uyguladıktan sonra açık tarayıcıları kapatıp yeniden açın. Kurumsal ilkeler yeniden gelebilir; yedek dosyaları ile geri alınabilir.",
+        file_name: "browsers-managed-by-organization.reg",
+        keys: &[
+            "HKCU\\SOFTWARE\\Policies\\Google\\Chrome",
+            "HKLM\\SOFTWARE\\Policies\\Google\\Chrome",
+            "HKCU\\SOFTWARE\\Policies\\Google\\Chromium",
+            "HKLM\\SOFTWARE\\Policies\\Google\\Chromium",
+            "HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge",
+            "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+            "HKCU\\SOFTWARE\\Policies\\Mozilla\\Firefox",
+            "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox",
+            "HKCU\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+            "HKLM\\SOFTWARE\\Policies\\BraveSoftware\\Brave",
+            "HKCU\\SOFTWARE\\Policies\\Opera Software",
+            "HKLM\\SOFTWARE\\Policies\\Opera Software",
+            "HKCU\\SOFTWARE\\Policies\\Vivaldi",
+            "HKLM\\SOFTWARE\\Policies\\Vivaldi",
+            "HKCU\\SOFTWARE\\Policies\\Yandex",
+            "HKLM\\SOFTWARE\\Policies\\Yandex",
+        ],
+    },
+];
+
+fn managed_policy(id: &str) -> Result<&'static ManagedPolicyFix, String> {
+    MANAGED_POLICY_FIXES.iter().find(|fix| fix.id == id).ok_or_else(|| "Bilinmeyen .reg dosyası.".to_string())
+}
+
+fn managed_reg_content(fix: &ManagedPolicyFix) -> String {
+    let mut lines = vec![
+        "Windows Registry Editor Version 5.00".to_string(),
+        String::new(),
+        format!("; {}", fix.title),
+        format!("; {}", fix.description),
+        "; Uygulama oncesi .reg yedegi alinir; yedek basarisiz olursa degisiklik yapilmaz.".to_string(),
+        String::new(),
+    ];
+    for key in fix.keys {
+        lines.push(format!("[-{key}]"));
+        lines.push(String::new());
+    }
+    format!("{}\r\n", lines.join("\r\n"))
+}
+
+fn managed_existing_keys(keys: &[&str]) -> Vec<Value> {
+    let list = keys.iter().map(|key| ps_literal(key)).collect::<Vec<_>>().join(", ");
+    let script = format!(r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$keys = @({list})
+$roots = @{{ 'HKCU' = [Microsoft.Win32.RegistryHive]::CurrentUser; 'HKLM' = [Microsoft.Win32.RegistryHive]::LocalMachine }}
+$views = @(@{{ name = '64'; value = [Microsoft.Win32.RegistryView]::Registry64 }}, @{{ name = '32'; value = [Microsoft.Win32.RegistryView]::Registry32 }})
+$found = New-Object System.Collections.Generic.List[object]
+foreach ($entry in $keys) {{
+  $parts = $entry -split '\\', 2
+  if ($parts.Count -ne 2) {{ continue }}
+  $hiveName = $parts[0]; $subKey = $parts[1]
+  if (-not $roots.ContainsKey($hiveName)) {{ continue }}
+  foreach ($view in $views) {{
+    try {{
+      $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($roots[$hiveName], $view.value)
+      $key = $base.OpenSubKey($subKey)
+      if ($null -ne $key) {{ $found.Add([pscustomobject]@{{ key = $entry; view = $view.name }}); $key.Close() }}
+      $base.Close()
+    }} catch {{ }}
+  }}
+}}
+@{{ keys = @($found.ToArray()) }} | ConvertTo-Json -Depth 3 -Compress
+"#);
+    let text = match run_powershell(&script) { Ok(text) => text, Err(_) => return Vec::new() };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    match value.get("keys") {
+        Some(Value::Array(rows)) => rows.clone(),
+        Some(row @ Value::Object(_)) => vec![row.clone()],
+        _ => Vec::new(),
+    }
+}
+
+#[tauri::command]
+fn managed_policy_files() -> Vec<Value> {
+    MANAGED_POLICY_FIXES.iter().map(|fix| json!({
+        "id": fix.id, "title": fix.title, "description": fix.description, "warning": fix.warning,
+        "fileName": fix.file_name, "keys": fix.keys, "content": managed_reg_content(fix), "bundled": false,
+    })).collect()
+}
+
+#[tauri::command]
+fn managed_policy_save(id: String) -> Result<Value, String> {
+    let fix = managed_policy(&id)?;
+    let documents = std::env::var("USERPROFILE").map(|home| PathBuf::from(home).join("Documents"))
+        .unwrap_or_else(|_| app_data_dir());
+    fs::create_dir_all(&documents).map_err(|error| error.to_string())?;
+    let target = documents.join(fix.file_name);
+    fs::write(&target, managed_reg_content(fix)).map_err(|error| format!("Dosya kaydedilemedi: {error}"))?;
+    Ok(json!({ "ok": true, "message": format!("Dosya kaydedildi: {}", target.display()), "path": target.display().to_string() }))
+}
+
+#[tauri::command]
+fn managed_policy_apply(id: String) -> Result<Value, String> {
+    let fix = managed_policy(&id)?;
+    let folder = PathBuf::from(registry_backup_path());
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let targets = managed_existing_keys(fix.keys);
+    if targets.is_empty() {
+        return Ok(json!({
+            "ok": true, "applied": false, "backupFolder": folder.display().to_string(), "backups": 0,
+            "message": "Bu dosyadaki ilke anahtarları zaten yok; değişiklik gerekmedi.",
+        }));
+    }
+    for target in &targets {
+        let key = target.get("key").and_then(Value::as_str).unwrap_or("");
+        let view = target.get("view").and_then(Value::as_str).unwrap_or("64");
+        let full = key.replacen("HKCU\\", "HKEY_CURRENT_USER\\", 1).replacen("HKLM\\", "HKEY_LOCAL_MACHINE\\", 1);
+        let safe: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-') { c } else { '_' }).take(90).collect();
+        let backup = folder.join(format!("managed_{id}_{view}_{safe}_{}.reg", now_seconds()));
+        let output = Command::new("reg.exe")
+            .args(["export", &full, &backup.display().to_string(), "/y"])
+            .arg(if view == "32" { "/reg:32" } else { "/reg:64" })
+            .output().map_err(|error| error.to_string())?;
+        if !output.status.success() || !backup.exists() || fs::metadata(&backup).map(|meta| meta.len() == 0).unwrap_or(true) {
+            return Ok(json!({
+                "ok": false, "applied": false, "backupFolder": folder.display().to_string(), "backups": 0,
+                "message": "Yedek alınamadı; hiçbir ilke anahtarı silinmedi. Yedek klasörünü kontrol edin.",
+            }));
+        }
+    }
+    let reg_file = std::env::temp_dir().join(format!("pars-managed-{id}-{}.reg", now_seconds()));
+    fs::write(&reg_file, managed_reg_content(fix)).map_err(|error| error.to_string())?;
+    let mut errors = Vec::new();
+    for view in ["64", "32"] {
+        let output = Command::new("reg.exe")
+            .args(["import", &reg_file.display().to_string()])
+            .arg(if view == "32" { "/reg:32" } else { "/reg:64" })
+            .output().map_err(|error| error.to_string())?;
+        if !output.status.success() {
+            let detail = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+            errors.push(format!("{view}-bit: {}", detail.trim()));
+        }
+    }
+    let _ = fs::remove_file(&reg_file);
+    let remaining = managed_existing_keys(fix.keys);
+    if !remaining.is_empty() {
+        return Ok(json!({
+            "ok": false, "applied": true, "backupFolder": folder.display().to_string(), "backups": targets.len(),
+            "message": format!("Bazı ilke anahtarları hâlâ mevcut ({}). {}", remaining.len(), errors.join(" ").chars().take(200).collect::<String>()),
+        }));
+    }
+    Ok(json!({
+        "ok": true, "applied": true, "backupFolder": folder.display().to_string(), "backups": targets.len(),
+        "message": format!("İlke anahtarları kaldırıldı. {} anahtarın yedeği alındı.", targets.len()),
+    }))
+}
+
+// ---------- Kurulum kuyrukları ve kaldırma ----------
+
+fn cancelled_requests() -> &'static Mutex<std::collections::HashSet<String>> {
+    static CANCELLED: std::sync::OnceLock<Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+    CANCELLED.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+fn is_cancelled(request_id: &Option<String>) -> bool {
+    request_id.as_ref()
+        .map(|id| cancelled_requests().lock().map(|set| set.contains(id)).unwrap_or(false))
+        .unwrap_or(false)
+}
+
+fn run_winget(args: &[&str]) -> Result<i32, String> {
+    let output = Command::new("winget").args(args).output()
+        .map_err(|error| format!("winget.exe bulunamadı: {error}"))?;
+    Ok(output.status.code().unwrap_or(1))
+}
+
+fn package_ident(pkg: &Value) -> Result<String, String> {
+    validate_package_ident(pkg.get("ident").and_then(Value::as_str).unwrap_or(""))
+}
+
+fn reboot_code(code: i32) -> bool {
+    matches!(code, 3010 | 1641) || matches!(code as u32, 0x8A15_0109 | 0x8A15_010B)
+}
+
+fn record_pending_restart(name: &str, ident: &str, source: &str, operation: &str, code: i32) {
+    if !reboot_code(code) { return; }
+    let path = app_data_dir().join("pending-restarts.json");
+    let boot = current_boot_ms();
+    let mut rules: Vec<Value> = fs::read_to_string(&path).ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|value| value.get("rules").and_then(Value::as_array).cloned())
+        .unwrap_or_default();
+    rules.retain(|rule| !(rule.get("ident").and_then(Value::as_str) == Some(ident)
+        && rule.get("source").and_then(Value::as_str) == Some(source)
+        && rule.get("operation").and_then(Value::as_str) == Some(operation)));
+    let stamp = run_powershell("Get-Date -Format o").unwrap_or_default();
+    rules.push(json!({
+        "name": name.chars().take(512).collect::<String>(),
+        "ident": ident.chars().take(256).collect::<String>(),
+        "source": source, "operation": operation, "code": code,
+        "recordedAt": stamp.trim(),
+    }));
+    let _ = fs::create_dir_all(app_data_dir());
+    let _ = fs::write(&path, json!({ "version": 1, "bootTime": boot, "rules": rules }).to_string());
+}
+
+#[tauri::command]
+fn winget_install(ident: String, silent: bool) -> Result<i32, String> {
+    let ident = validate_package_ident(&ident)?;
+    let mut args = vec!["install", "--id", &ident, "--exact", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity", "--nowarn"];
+    if silent { args.push("--silent"); }
+    run_winget(&args)
+}
+
+#[tauri::command]
+fn winget_upgrade(pkg: Value, silent: bool) -> Result<i32, String> {
+    let ident = package_ident(&pkg)?;
+    let mut args = vec!["upgrade", "--id", &ident, "--exact", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity", "--nowarn"];
+    if silent { args.push("--silent"); }
+    run_winget(&args)
+}
+
+#[tauri::command]
+fn winget_upgrade_all(silent: bool) -> Result<i32, String> {
+    let mut args = vec!["upgrade", "--all", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity", "--nowarn"];
+    if silent { args.push("--silent"); }
+    run_winget(&args)
+}
+
+#[tauri::command]
+fn winget_uninstall(pkg: Value, silent: bool) -> Result<i32, String> {
+    let ident = package_ident(&pkg)?;
+    let mut args = vec!["uninstall", "--id", &ident, "--exact", "--accept-source-agreements", "--disable-interactivity", "--nowarn"];
+    if silent { args.push("--silent"); }
+    run_winget(&args)
+}
+
+#[tauri::command]
+fn winget_download(ident: String) -> Result<Value, String> {
+    let ident = validate_package_ident(&ident)?;
+    let downloads = std::env::var("USERPROFILE").map(|home| PathBuf::from(home).join("Downloads"))
+        .unwrap_or_else(|_| std::env::temp_dir());
+    let code = run_winget(&["download", "--id", &ident, "--exact", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity", "--nowarn", "--download-directory", &downloads.display().to_string()])?;
+    Ok(if code == 0 {
+        json!({ "ok": true, "message": format!("İndirme tamamlandı: {}", downloads.display()), "path": downloads.display().to_string() })
+    } else {
+        json!({ "ok": false, "message": "winget download bu sürümde desteklenmiyor olabilir; kurulum sekmesinden yükleyin." })
+    })
+}
+
+/// Kurulu uygulamayı önce üreticinin kaldırıcısıyla, olmazsa winget ile kaldırır.
+#[tauri::command]
+fn uninstall_app(app: Value) -> Result<Value, String> {
+    let name = app.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let ident = app.get("ident").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let location = app.get("installLocation").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let installed = apps_installed().unwrap_or_else(|_| json!([]));
+    let entry = installed.as_array().and_then(|rows| rows.iter().find(|row| {
+        let row_ident = row.get("ident").and_then(Value::as_str).unwrap_or("");
+        let row_name = row.get("name").and_then(Value::as_str).unwrap_or("");
+        (!ident.is_empty() && row_ident.eq_ignore_ascii_case(&ident))
+            || (ident.is_empty() && !name.is_empty() && row_name.eq_ignore_ascii_case(&name))
+    })).cloned();
+    if let Some(entry) = entry {
+        let quiet = entry.get("quietUninstallString").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        let normal = entry.get("uninstallString").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        let (command, used_quiet) = if !quiet.is_empty() { (quiet, true) } else { (normal, false) };
+        if !command.is_empty() && command.len() <= 4000 && !command.contains(['\r', '\n']) {
+            let status = Command::new("cmd.exe").args(["/d", "/s", "/c", &command]).status()
+                .map_err(|error| error.to_string())?;
+            let code = status.code().unwrap_or(-1);
+            return Ok(json!({
+                "ok": status.success(), "code": code, "usedQuiet": used_quiet, "method": "uninstaller",
+                "message": if status.success() { "Kaldırıcı çalıştırıldı.".to_string() } else { format!("Kaldırıcı {code} koduyla sonlandı.") },
+            }));
+        }
+        if !location.is_empty() && !is_system_folder(&canonical_path(&location)) {
+            // Kaldırıcı komutu yoksa yalnızca raporla; dosya silme bu kanalın işi değil.
+        }
+    }
+    let Ok(ident) = validate_package_ident(&ident) else {
+        return Ok(json!({ "ok": false, "code": -1, "usedQuiet": false, "method": "none", "message": "Kaldırma yöntemi bulunamadı." }));
+    };
+    let code = run_winget(&["uninstall", "--id", &ident, "--exact", "--accept-source-agreements", "--disable-interactivity", "--nowarn", "--silent"])?;
+    Ok(json!({
+        "ok": code == 0, "code": code, "usedQuiet": true, "method": "winget",
+        "message": if code == 0 { "winget ile kaldırıldı.".to_string() } else { format!("winget {code} koduyla sonlandı.") },
+    }))
+}
+
+fn install_one(item: &Value, silent: bool, operation: &str) -> Value {
+    let name = item.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+    let ident = item.get("ident").and_then(Value::as_str).unwrap_or("").to_string();
+    let source = item.get("source").and_then(Value::as_str).unwrap_or("winget").to_string();
+    if source != "winget" {
+        return json!({ "name": name, "ident": ident, "source": source, "ok": false, "code": -1,
+            "message": "POC'ta yalnızca winget kurulum kuyruğu taşındı." });
+    }
+    let code = match validate_package_ident(&ident) {
+        Ok(valid) => {
+            let mut args = vec![operation, "--id", valid.as_str(), "--exact", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity", "--nowarn"];
+            if silent { args.push("--silent"); }
+            run_winget(&args).unwrap_or(-1)
+        }
+        Err(_) => -1,
+    };
+    record_pending_restart(&name, &ident, &source, if operation == "upgrade" { "update" } else { "install" }, code);
+    json!({
+        "name": name, "ident": ident, "source": source, "ok": code == 0, "code": code,
+        "message": if code == 0 { "Tamamlandı.".to_string() } else { format!("Kurulum {code} koduyla sonlandı.") },
+    })
+}
+
+#[tauri::command]
+fn install_queue(items: Vec<Value>, silent: bool, request_id: Option<String>) -> Vec<Value> {
+    items.iter().take_while(|_| !is_cancelled(&request_id)).map(|item| install_one(item, silent, "install")).collect()
+}
+
+#[tauri::command]
+fn update_queue(items: Vec<Value>, silent: bool, request_id: Option<String>) -> Vec<Value> {
+    let ignored: Vec<String> = ignored_updates_list().iter()
+        .map(|rule| rule.get("ident").and_then(Value::as_str).unwrap_or("").to_lowercase())
+        .filter(|ident| !ident.is_empty()).collect();
+    items.iter()
+        .take_while(|_| !is_cancelled(&request_id))
+        .filter(|item| {
+            let ident = item.get("ident").and_then(Value::as_str).unwrap_or("").to_lowercase();
+            !ignored.contains(&ident)
+        })
+        .map(|item| install_one(item, silent, "upgrade"))
+        .collect()
+}
+
+#[tauri::command]
+fn install_cancel(request_id: String) {
+    if let Ok(mut set) = cancelled_requests().lock() { set.insert(request_id); }
+}
+
+#[tauri::command]
+fn update_queue_cancel(request_id: String) {
+    install_cancel(request_id);
+}
+
+#[tauri::command]
+fn package_import(file_path: String, idents: Vec<String>) -> Result<Value, String> {
+    let file = canonical_path(&file_path);
+    let allowed = is_inside_path(&file, &PathBuf::from(package_backup_folder()));
+    if !allowed || !file.is_file() {
+        return Err("Yalnızca paket yedek klasöründeki dosyalar içe aktarılabilir.".into());
+    }
+    let entries = read_winget_export(&file)?;
+    let wanted: std::collections::HashSet<String> = idents.into_iter().map(|ident| ident.to_lowercase()).collect();
+    let mut lines = Vec::new();
+    let mut ok_count = 0usize;
+    let mut total = 0usize;
+    for entry in entries {
+        let ident = entry.get("PackageIdentifier").or_else(|| entry.get("Id")).and_then(Value::as_str).unwrap_or("");
+        if ident.is_empty() || (!wanted.is_empty() && !wanted.contains(&ident.to_lowercase())) { continue; }
+        total += 1;
+        let code = validate_package_ident(ident).and_then(|valid| {
+            run_winget(&["install", "--id", &valid, "--exact", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity", "--nowarn", "--silent"])
+        }).unwrap_or(-1);
+        if code == 0 { ok_count += 1; }
+        lines.push(format!("{ident}: {code}"));
+    }
+    Ok(json!({
+        "total": total,
+        "ok": total > 0 && ok_count == total,
+        "lines": lines,
+        "message": format!("{ok_count}/{total} paket kuruldu."),
+    }))
+}
+
+// ---------- Dosya seçiciler ----------
+
+static SESSION_FOLDERS: std::sync::OnceLock<Mutex<Vec<PathBuf>>> = std::sync::OnceLock::new();
+
+fn remember_session_folder(path: &Path) {
+    if let Ok(mut folders) = SESSION_FOLDERS.get_or_init(|| Mutex::new(Vec::new())).lock() {
+        let normalized = canonical_path(&path.display().to_string());
+        if !folders.iter().any(|folder| path_key(folder) == path_key(&normalized)) {
+            folders.push(normalized);
+        }
+    }
+}
+
+fn run_powershell_sta(script: &str) -> Result<String, String> {
+    let output = Command::new("powershell.exe")
+        .args(["-NoProfile", "-Sta", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .output().map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().chars().take(300).collect());
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+const FOLDER_PICKER: &str = r#"
+Add-Type -AssemblyName System.Windows.Forms
+$dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+$dialog.Description = 'Klasör seçin'
+$dialog.ShowNewFolderButton = $false
+if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $dialog.SelectedPath }
+"#;
+
+#[tauri::command]
+fn pick_folders() -> Result<Vec<String>, String> {
+    let selected = run_powershell_sta(FOLDER_PICKER)?;
+    if selected.is_empty() { return Ok(Vec::new()); }
+    remember_session_folder(Path::new(&selected));
+    Ok(vec![selected])
+}
+
+#[tauri::command]
+fn pick_scan_folders() -> Result<Vec<String>, String> {
+    pick_folders()
+}
+
+#[tauri::command]
+fn pick_package_list() -> Result<Vec<String>, String> {
+    let script = r#"
+Add-Type -AssemblyName System.Windows.Forms
+$dialog = New-Object System.Windows.Forms.OpenFileDialog
+$dialog.Filter = 'JSON (*.json)|*.json|Tüm dosyalar (*.*)|*.*'
+$dialog.Multiselect = $false
+if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $dialog.FileName }
+"#;
+    let selected = run_powershell_sta(script)?;
+    if selected.is_empty() { return Ok(Vec::new()); }
+    if let Some(parent) = Path::new(&selected).parent() { remember_session_folder(parent); }
+    Ok(vec![selected])
+}
+
+// ---------- Uygulama güncellemesi indirme/kurulum ----------
+
+#[tauri::command]
+fn app_update_download(info: Value) -> Result<Value, String> {
+    let url = info.get("url").or_else(|| info.get("downloadUrl")).and_then(Value::as_str).unwrap_or("").trim();
+    if !open_external_allowed(url) {
+        return Err("Güncelleme adresi izin verilen HTTPS kaynaklarından değil.".into());
+    }
+    let file_name = info.get("fileName").and_then(Value::as_str).unwrap_or("").trim();
+    let file_name = if file_name.is_empty() {
+        url.rsplit('/').next().unwrap_or("update.exe").to_string()
+    } else { file_name.replace(['\\', '/', ':'], "_") };
+    let folder = PathBuf::from(app_update_folder());
+    let target = folder.join(file_name.chars().take(180).collect::<String>());
+    let script = format!(
+        "$ErrorActionPreference='Stop'\nInvoke-WebRequest -Uri {url} -OutFile {target} -UseBasicParsing\n(Get-Item -LiteralPath {target}).Length",
+        url = ps_literal(url), target = ps_literal(&target.display().to_string()),
+    );
+    match run_powershell(&script) {
+        Ok(_) => Ok(json!({ "ok": true, "message": format!("Güncelleme indirildi: {}", target.display()), "path": target.display().to_string() })),
+        Err(error) => Ok(json!({ "ok": false, "message": format!("İndirme başarısız: {error}") })),
+    }
+}
+
+#[tauri::command]
+fn app_update_install(file_path: String) -> Result<Value, String> {
+    let file = canonical_path(&file_path);
+    if !is_inside_path(&file, &PathBuf::from(app_update_folder())) || !file.is_file() {
+        return Err("Yalnızca güncelleme klasöründeki kurulum dosyaları çalıştırılabilir.".into());
+    }
+    let extension = file.extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if extension != "exe" && extension != "msi" {
+        return Err("Yalnızca exe/msi güncelleme dosyaları kurulabilir.".into());
+    }
+    Command::new("cmd").args(["/C", "start", "", &file.display().to_string()]).spawn().map_err(|error| error.to_string())?;
+    Ok(json!({ "ok": true, "restarting": false, "message": "Kurulum başlatıldı; uygulama kapanabilir." }))
 }
 
 // ---------- Disk temizleme hedefleri ----------
@@ -879,6 +2034,83 @@ fn disk_scan(drives: Option<Vec<String>>) -> Vec<Value> {
         }));
     }
     items
+}
+
+/// Seçilen temizlik hedeflerini yürütür: klasör içeriklerini siler, özel eylemleri çalıştırır.
+/// Sonuç her hedef için `CleanResult` biçimindedir; kısmi hatalar hedef bazında raporlanır.
+#[tauri::command]
+fn disk_clean(keys: Vec<String>, recycle_drives: Option<Vec<String>>) -> Result<Vec<Value>, String> {
+    let selected: std::collections::HashSet<String> = keys.into_iter().collect();
+    let mut results = Vec::new();
+    for rule in cleanup_rules().into_iter().filter(|rule| selected.contains(rule.key)) {
+        let mut freed = 0u64;
+        let mut errors = 0u64;
+        match rule.action {
+            "flushdns" => {
+                let output = Command::new("ipconfig").arg("/flushdns").output();
+                if output.map(|out| !out.status.success()).unwrap_or(true) { errors += 1; }
+            }
+            "recycle" => {
+                let mut script = String::from("Clear-RecycleBin -Force -ErrorAction SilentlyContinue\n");
+                for drive in recycle_drives.clone().unwrap_or_default() {
+                    let letter = drive.trim_end_matches(['\\', '/']).trim_end_matches(':').to_uppercase();
+                    if letter.len() == 1 && letter.chars().all(|c| c.is_ascii_alphabetic()) {
+                        script.push_str(&format!("Clear-RecycleBin -DriveLetter {letter} -Force -ErrorAction SilentlyContinue\n"));
+                    }
+                }
+                let _ = run_powershell(&script);
+            }
+            _ => {
+                for dir in &rule.dirs {
+                    if !dir.exists() || dir.is_symlink() { continue; }
+                    let Ok(entries) = fs::read_dir(dir) else { errors += 1; continue };
+                    for entry in entries.flatten() {
+                        let path = entry.path();
+                        let Ok(file_type) = entry.file_type() else { continue };
+                        let mut budget = 200_000u64;
+                        let size = if file_type.is_dir() && !file_type.is_symlink() {
+                            dir_stats(&path, &mut budget).0
+                        } else {
+                            entry.metadata().map(|meta| meta.len()).unwrap_or(0)
+                        };
+                        let outcome = if file_type.is_symlink() {
+                            fs::remove_file(&path)
+                        } else if file_type.is_dir() {
+                            fs::remove_dir_all(&path)
+                        } else {
+                            fs::remove_file(&path)
+                        };
+                        match outcome {
+                            Ok(()) => freed += size,
+                            Err(_) => errors += 1,
+                        }
+                    }
+                }
+                for pattern in &rule.files {
+                    for file in glob_files(&pattern.to_string_lossy()) {
+                        if file.is_symlink() { continue; }
+                        let size = file.metadata().map(|meta| meta.len()).unwrap_or(0);
+                        match fs::remove_file(&file) {
+                            Ok(()) => freed += size,
+                            Err(_) => errors += 1,
+                        }
+                    }
+                }
+            }
+        }
+        results.push(json!({
+            "key": rule.key,
+            "name": rule.name,
+            "ok": errors == 0,
+            "freed": freed,
+            "message": if errors == 0 {
+                format!("{}: {:.1} MB temizlendi.", rule.name, freed as f64 / 1_048_576.0)
+            } else {
+                format!("{}: {} öğe silinemedi (yönetici izni gerekebilir).", rule.name, errors)
+            },
+        }));
+    }
+    Ok(results)
 }
 
 // ---------- Disk analizi ----------
@@ -1085,6 +2317,67 @@ fn files_scan(roots: Vec<String>, min_size: Option<u64>, max_results: Option<u64
         "durationMs": started.elapsed().as_millis() as u64,
         "errors": errors,
     }))
+}
+
+/// Tarama seçimlerini geri dönüşüm kutusuna veya kalıcı olarak siler.
+/// Referans kökleri korunur; sistem klasörleri, hariç tutulanlar ve sembolik bağlantılar atlanır.
+#[tauri::command]
+fn file_delete(paths: Vec<String>, reference_roots: Vec<String>, mode: String) -> Result<Vec<Value>, String> {
+    let references: Vec<PathBuf> = reference_roots.iter().map(|root| canonical_path(root)).collect();
+    let recycle = mode != "permanent";
+    let mut results = Vec::new();
+    for item in paths {
+        let target = plain_path(&canonical_path(&item));
+        if references.iter().any(|root| is_inside_path(&target, root)) {
+            results.push(json!({ "path": item, "ok": false, "message": "Referans klasör; atlandı." }));
+            continue;
+        }
+        if target.parent().is_none() || is_system_folder(&target) || excluded_path(&target.to_string_lossy()) {
+            results.push(json!({ "path": item, "ok": false, "message": "Korumalı veya hariç tutulan yol; atlandı." }));
+            continue;
+        }
+        let meta = match fs::symlink_metadata(&target) {
+            Ok(meta) => meta,
+            Err(error) => {
+                results.push(json!({ "path": item, "ok": false, "message": format!("Bulunamadı: {error}") }));
+                continue;
+            }
+        };
+        if meta.file_type().is_symlink() {
+            results.push(json!({ "path": item, "ok": false, "message": "Sembolik bağlantı; atlandı." }));
+            continue;
+        }
+        let outcome: Result<u64, String> = if recycle {
+            let delete_call = if meta.is_dir() {
+                format!("[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory({path}, 'OnlyErrorDialogs', 'SendToRecycleBin')", path = ps_literal(&target.display().to_string()))
+            } else {
+                format!("[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile({path}, 'OnlyErrorDialogs', 'SendToRecycleBin')", path = ps_literal(&target.display().to_string()))
+            };
+            let script = format!(
+                "$ErrorActionPreference='Stop'\ntry {{\n  Add-Type -AssemblyName Microsoft.VisualBasic\n  {delete_call}\n  @{{ ok = $true }} | ConvertTo-Json -Compress\n}} catch {{\n  @{{ ok = $false; message = $_.Exception.Message }} | ConvertTo-Json -Compress\n}}",
+            );
+            match run_powershell(&script) {
+                Ok(text) => match serde_json::from_str::<Value>(&text) {
+                    Ok(value) if value.get("ok").and_then(Value::as_bool) == Some(true) => Ok(meta.len()),
+                    Ok(value) => Err(value.get("message").and_then(Value::as_str).unwrap_or("Geri dönüşüm kutusuna taşınamadı.").to_string()),
+                    Err(_) => Err("Geri dönüşüm kutusuna taşınamadı.".into()),
+                },
+                Err(error) => Err(error),
+            }
+        } else if meta.is_dir() {
+            fs::remove_dir_all(&target).map(|()| 0).map_err(|error| error.to_string())
+        } else {
+            fs::remove_file(&target).map(|()| meta.len()).map_err(|error| error.to_string())
+        };
+        match outcome {
+            Ok(freed) => results.push(json!({
+                "path": item, "ok": true,
+                "message": if recycle { "Geri dönüşüm kutusuna taşındı.".to_string() } else if freed >= 1024 { format!("{:.1} KB kalıcı silindi.", freed as f64 / 1024.0) } else { format!("{freed} bayt kalıcı silindi.") },
+            })),
+            Err(message) => results.push(json!({ "path": item, "ok": false, "message": message })),
+        }
+    }
+    Ok(results)
 }
 
 // ---------- Sistem onarımı (tanılama) ----------
@@ -1938,14 +3231,17 @@ pub(crate) fn open_path_allowed(path: &Path) -> bool {
     ];
     if path.parent().is_none() { return false; }
     if denied.iter().any(|root| is_inside_path(path, root)) { return false; }
-    allowed.iter().any(|root| is_inside_path(path, root))
+    if allowed.iter().any(|root| is_inside_path(path, root)) { return true; }
+    SESSION_FOLDERS.get()
+        .map(|folders| folders.lock().map(|folders| folders.iter().any(|root| is_inside_path(path, root))).unwrap_or(false))
+        .unwrap_or(false)
 }
 
 #[tauri::command]
 fn open_path(path: String) -> Result<(), String> {
     let trimmed = path.trim();
     if trimmed.is_empty() || trimmed.len() > 4096 { return Err("Yol geçersiz.".into()); }
-    let target = canonical_path(trimmed);
+    let target = plain_path(&canonical_path(trimmed));
     if !open_path_allowed(&target) {
         return Err("Bu yol açma izni verilen klasörlerde değil.".into());
     }
@@ -2359,6 +3655,13 @@ fn package_backup_folder() -> String {
     app_data_dir().join("package_backups").display().to_string()
 }
 
+#[tauri::command]
+fn tweaks_backup_folder() -> String {
+    let dir = app_data_dir().join("tweak_backups");
+    let _ = fs::create_dir_all(&dir);
+    dir.display().to_string()
+}
+
 /// Dil sözlüğü: Türkçe kaynak metin olduğu için boş; diğer diller translations/<kod>.json.
 #[tauri::command]
 fn locale_dictionary(language: String) -> Value {
@@ -2405,6 +3708,38 @@ fn schedule_list() -> Vec<Value> {
     let Ok(text) = fs::read_to_string(app_data_dir().join("schedules.json")) else { return Vec::new() };
     let Ok(value) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
     value.as_array().cloned().unwrap_or_default()
+}
+
+/// Geçerli önyükleme zamanı (ms); kayıtlı yeniden başlatma kuralları buna göre tazelenir.
+fn current_boot_ms() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64).unwrap_or(0);
+    let ticks = run_powershell("[Environment]::TickCount64").ok()
+        .and_then(|text| text.trim().parse::<u64>().ok())
+        .unwrap_or(0);
+    now.saturating_sub(ticks)
+}
+
+/// Yeniden başlatma bekleyen kurulum/güncelleme kayıtları (aynı önyüklemeye ait olanlar).
+#[tauri::command]
+fn pending_restarts() -> Vec<Value> {
+    const TOLERANCE_MS: u64 = 3 * 60 * 1000;
+    let path = app_data_dir().join("pending-restarts.json");
+    let Ok(text) = fs::read_to_string(&path) else { return Vec::new() };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    let stored_boot = value.get("bootTime").and_then(Value::as_u64).unwrap_or(0);
+    let current = current_boot_ms();
+    if stored_boot == 0 || current.abs_diff(stored_boot) > TOLERANCE_MS {
+        return Vec::new();
+    }
+    value.get("rules").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().filter(|rule| {
+        rule.get("name").and_then(Value::as_str).is_some()
+            && rule.get("ident").and_then(Value::as_str).is_some()
+            && rule.get("source").and_then(Value::as_str).is_some()
+            && matches!(rule.get("operation").and_then(Value::as_str), Some("install" | "update" | "uninstall"))
+            && rule.get("code").and_then(Value::as_i64).is_some()
+            && rule.get("recordedAt").and_then(Value::as_str).is_some()
+    }).collect()
 }
 
 /// Yok sayılan güncelleme kuralları (aynı veri klasöründeki ignored-updates.json).
@@ -2504,15 +3839,39 @@ pub(crate) fn main() {
             updates_list,
             package_manager_status,
             package_search,
+            package_details,
+            winget_source_update,
+            winget_install,
+            winget_upgrade,
+            winget_upgrade_all,
+            winget_uninstall,
+            winget_download,
+            uninstall_app,
+            install_queue,
+            update_queue,
+            install_cancel,
+            update_queue_cancel,
+            package_import,
+            pick_folders,
+            pick_scan_folders,
+            pick_package_list,
+            app_update_download,
+            app_update_install,
+            network_speed,
+            pending_restarts,
             apps_installed,
             startup_list,
             startup_set,
             disk_targets,
             disk_scan,
+            disk_clean,
             analysis_scan,
             files_scan,
+            file_delete,
             repair_run,
             schedule_list,
+            schedule_save,
+            schedule_run,
             ignored_updates_list,
             updates_ignore,
             updates_unignore,
@@ -2530,6 +3889,7 @@ pub(crate) fn main() {
             locale_list,
             locale_dictionary,
             package_backup_folder,
+            tweaks_backup_folder,
             cleanup_log_path,
             open_external,
             open_path,
@@ -2537,6 +3897,12 @@ pub(crate) fn main() {
             window_is_maximized,
             window_action,
             context_menu_status,
+            context_menu_set,
+            shell_extension_set,
+            managed_policy_files,
+            managed_policy_save,
+            managed_policy_apply,
+            autorun_set,
             winget_version,
             update_check,
             api_server_start,
@@ -2545,16 +3911,20 @@ pub(crate) fn main() {
             privacy_list,
             privacy_set,
             firewall_scan,
+            firewall_set,
+            firewall_delete,
             system_drive_labels,
             window_monitor,
             registry_scan,
             registry_export,
+            registry_delete,
             drivers_scan,
             shell_ext_list,
             malware_scan,
             tweaks_list,
             tweaks_set,
             profile_list,
+            profile_apply,
             startup_timings,
             apps_leftovers,
             winget_pin_list,
@@ -2643,5 +4013,57 @@ mod tests {
         assert_eq!(state.extensions.get(".txt").copied(), Some((2048, 1)));
         assert_eq!(state.extensions.get(".log").copied(), Some((1024, 1)));
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn harici_baglanti_allowlisti() {
+        assert!(open_external_allowed("https://github.com/pars-sistem-yonetici"));
+        assert!(open_external_allowed("https://pars-sistem-yonetici.github.io/x?y=1"));
+        assert!(!open_external_allowed("http://github.com/pars-sistem-yonetici"));
+        assert!(!open_external_allowed("https://evil.example.com/"));
+        assert!(!open_external_allowed("https://github.com.evil.example.com/"));
+        assert!(!open_external_allowed("file:///C:/Windows/System32/calc.exe"));
+    }
+
+    #[test]
+    fn winget_show_ayristirilir() {
+        let text = concat!(
+            "Found 7-Zip [7zip.7zip]\r\n",
+            "Version: 26.06\r\n",
+            "Publisher: Igor Pavlov\r\n",
+            "Description: 7-Zip is a file archiver.\r\n",
+            "Homepage: https://www.7-zip.org\r\n",
+            "Installer Url: https://example.com/7zip.msi\r\n",
+            "Installer Type: msi\r\n",
+            "Download Size: 1.52 MB\r\n",
+        );
+        let details = parse_winget_show(text);
+        assert_eq!(details["publisher"], "Igor Pavlov");
+        assert_eq!(details["available"], "26.06");
+        assert_eq!(details["downloadUrl"], "https://example.com/7zip.msi");
+        assert_eq!(parse_download_size(&details["sizeText"].as_str().unwrap().to_string()), Some(1593835));
+    }
+
+    #[test]
+    fn indirme_boyutu_birimleri() {
+        assert_eq!(parse_download_size("512 B"), Some(512));
+        assert_eq!(parse_download_size("2 MB"), Some(2 * 1024 * 1024));
+        assert_eq!(parse_download_size("1,5 GB"), Some((1.5 * 1024f64 * 1024f64 * 1024f64) as u64));
+        assert_eq!(parse_download_size("bilinmiyor"), None);
+    }
+
+    #[test]
+    fn acilabilir_yollar_sinirlanir() {
+        let data = app_data_dir();
+        assert!(open_path_allowed(&data.join("registry_backups")));
+        let windows = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into()));
+        assert!(!open_path_allowed(&windows));
+        assert!(!open_path_allowed(&PathBuf::from("C:\\")));
+    }
+
+    #[test]
+    fn ps_literal_kacis_yapar() {
+        assert_eq!(ps_literal("a'b"), "'a''b'");
+        assert_eq!(ps_literal("C:\\Temp"), "'C:\\Temp'");
     }
 }
