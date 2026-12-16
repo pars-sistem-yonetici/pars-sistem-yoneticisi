@@ -1,13 +1,13 @@
 {
-  "version": "2.0.1",
-  "notes": "2.0.1: Disk temizleme kategorileri sabit ve aninda gorunur; Tara sadece boyutlari gunceller. Koyu Mod ve Sistem temasi kaldirildi; Acik Mod ve Fluent Amber kalir.",
-  "fileName": "Pars Sistem Yoneticisi Setup 2.0.1.exe",
-  "sha512": "ecba573e9285f3e34c9133cb0dc5f19599909124b76f75aee141a0390067bc79cdadde009c4bf4268f1c437fbd3f5aeac49020702c59bf55978450847893e288",
-  "sha256": "7930093c793e061ca463aad89b398bce3e5ec8638806e5c8ea0321f38dafd394",
-  "size": 85511086,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.1/Pars.Sistem.Yoneticisi.Setup.2.0.1.exe",
+  "version": "3.2.1",
+  "notes": "Güvenlik ve performans: Electron 45, sandbox'lı arayüz, async dosya taramaları ve yerel sistem ölçümü.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.1.exe",
+  "sha512": "332fe2f437573ca5354d4f47190dc5cf008664e1567020c6bebf07c8b7a423e583b902c41d57b616d11d12e9639078def9437eaac731c4e30e75dcece2f7beff",
+  "sha256": "816c9b4ce2b63c0a2a33045542ea5b317b6f140a3a63341dd43ef06ba1078e02",
+  "size": 124552657,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.1/Pars.Sistem.Yoneticisi.Setup.3.2.1.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "c5a4abf5075cb3bf6463b8dc112742b2554db4ccd7707301495f5ef6d19a5d4b",
-  "portableSize": 85296952,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/2.0.1/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "16dffdbde75e79c9794ee12af4659492ec08a031b6d9725cbdd2ddf945dba282",
+  "portableSize": 112541036,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.1/ParsSistemYoneticisi-Portable.exe"
 }
