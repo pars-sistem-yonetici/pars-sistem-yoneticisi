@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { CleanResult, CleanTarget } from '../../shared/types';
-import { LogFn, directorySize, humanSize, isProtectedPath, isRuntimePath, isSafeEntry, removeTree, runCommand, runPowerShell } from '../util';
+import { LogFn, directorySizeAsync, humanSize, isProtectedPath, isRuntimePath, isSafeEntry, removeTree, runCommand, runPowerShell } from '../util';
 import { appendCleanupLog, type CleanupLogEntry } from './cleanupLog';
 import { CLEANUP_RULES, cleanupContext } from './cleanup-rules';
 import { exclusionReason, isExcludedPath } from './exclusions';
@@ -69,13 +69,14 @@ function matchGlob(pattern: string): string[] {
 
 interface Entry { filePath: string; isDir: boolean }
 
-function entries(target: CleanTarget): Entry[] {
+async function entries(target: CleanTarget): Promise<Entry[]> {
   const seen = new Set<string>();
   const result: Entry[] = [];
   for (const root of target.dirs) {
-    if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) continue;
+    const stat = await fs.promises.stat(root).catch(() => null);
+    if (!stat?.isDirectory()) continue;
     let children: fs.Dirent[];
-    try { children = fs.readdirSync(root, { withFileTypes: true }); } catch { continue; }
+    try { children = await fs.promises.readdir(root, { withFileTypes: true }); } catch { continue; }
     for (const child of children) {
       const full = path.join(root, child.name);
       if (seen.has(full.toLowerCase()) || !isSafeEntry(full, root) || isExcludedPath(full)) continue;
@@ -93,7 +94,7 @@ function entries(target: CleanTarget): Entry[] {
   return result;
 }
 
-export function scan(items: CleanTarget[], onLine?: LogFn): CleanTarget[] {
+export async function scan(items: CleanTarget[], onLine?: LogFn): Promise<CleanTarget[]> {
   for (const target of items) {
     if (target.action) {
       target.size = 0;
@@ -103,8 +104,8 @@ export function scan(items: CleanTarget[], onLine?: LogFn): CleanTarget[] {
     }
     let total = 0;
     let count = 0;
-    for (const entry of entries(target)) {
-      total += entry.isDir ? directorySize(entry.filePath, 100_000, isExcludedPath) : safeFileSize(entry.filePath);
+    for (const entry of await entries(target)) {
+      total += entry.isDir ? await directorySizeAsync(entry.filePath, 100_000, isExcludedPath) : await safeFileSize(entry.filePath);
       count += 1;
     }
     target.size = total;
@@ -115,8 +116,8 @@ export function scan(items: CleanTarget[], onLine?: LogFn): CleanTarget[] {
   return items;
 }
 
-function safeFileSize(filePath: string): number {
-  try { return fs.statSync(filePath).size; } catch { return 0; }
+async function safeFileSize(filePath: string): Promise<number> {
+  try { return (await fs.promises.stat(filePath)).size; } catch { return 0; }
 }
 
 export async function clean(items: CleanTarget[], onLine?: LogFn, recycleDrives: string[] = []): Promise<CleanResult[]> {
@@ -148,7 +149,7 @@ if ($hepsiBasarili) { 'OK' } else { 'HATA' }
       ok = /OK/.test(result.text);
       message = ok ? mf('{drives}: Geri Dönüşüm Kutusu boşaltıldı', '{drives}: Recycle Bin emptied', { drives: list.join(', ') }) : m('Geri Dönüşüm Kutusu boşaltılamadı', 'Could not empty the Recycle Bin');
     } else {
-      for (const entry of entries(target)) {
+      for (const entry of await entries(target)) {
         try {
           if (isExcludedPath(entry.filePath)) {
             onLine?.(mf('ATLANDI: {path} — {reason}', 'SKIPPED: {path} — {reason}', { path: entry.filePath, reason: exclusionReason(entry.filePath) }));
@@ -158,7 +159,7 @@ if ($hepsiBasarili) { 'OK' } else { 'HATA' }
           if (entry.isDir) {
             freed += removeTree(entry.filePath, isExcludedPath, onLine);
           } else {
-            const size = safeFileSize(entry.filePath);
+            const size = await safeFileSize(entry.filePath);
             fs.rmSync(entry.filePath, { force: true });
             freed += size;
           }

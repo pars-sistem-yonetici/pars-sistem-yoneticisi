@@ -181,7 +181,7 @@ export async function deleteLeftovers(items: Leftover[], mode: 'recycle' | 'perm
       results[index] = { path: item.path, ok: false, message: m('Korumalı yol; atlandı.', 'Protected path; skipped.') };
       continue;
     }
-    if (item.kind === 'folder' && hasExcludedDescendant(item.path)) {
+    if (item.kind === 'folder' && await hasExcludedDescendant(item.path)) {
       results[index] = { path: item.path, ok: false, message: m('İçinde hariç tutulan öğe var; klasör atlandı.', 'Contains an excluded item; folder skipped.') };
       continue;
     }

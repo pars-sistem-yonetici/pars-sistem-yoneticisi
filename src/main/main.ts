@@ -250,7 +250,7 @@ function createMonitorWindow(): void {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
   const devUrl = process.env.VITE_DEV_SERVER_URL;
@@ -293,7 +293,7 @@ function createWindow(): void {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
   hardenWindow(mainWindow);

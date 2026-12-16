@@ -39,6 +39,8 @@ const winget = load('main/services/winget.js');
 const ipcGuard = load('main/ipc-guard.js');
 const cleanup = load('main/services/cleanup-rules.js');
 const diskAnalysis = load('main/services/diskAnalysis.js');
+const fileScan = load('main/services/fileScan.js');
+const disk = load('main/services/disk.js');
 
 test('katalog seçim anahtarları benzersiz', () => {
   const keys = catalog.CATALOG.map(catalog.recKey);
@@ -132,4 +134,35 @@ test('disk analizi asenkron çalışır ve boyutları toplar', async () => {
   assert.equal(result.files, 2);
   assert.ok(result.extensions.some((row) => row.extension === '.txt' && row.size === 100));
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('dosya taraması asenkron çalışır ve yinelenenleri bulur', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pars-files-'));
+  fs.writeFileSync(path.join(root, 'a.txt'), 'x'.repeat(2048));
+  fs.writeFileSync(path.join(root, 'b.txt'), 'x'.repeat(2048));
+  fs.writeFileSync(path.join(root, 'empty.log'), '');
+  const result = await fileScan.scanFiles({ roots: [root], minSize: 1024, maxResults: 1000 });
+  assert.equal(result.scanned, 3);
+  assert.equal(result.duplicates.length, 1);
+  assert.equal(result.duplicates[0].size, 2048);
+  assert.equal(result.duplicates[0].files.length, 2);
+  assert.ok(result.empty.some((item) => item.path.endsWith('empty.log')));
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('disk hedef taraması async boyut hesaplar', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pars-clean-'));
+  fs.writeFileSync(path.join(root, 'a.bin'), 'z'.repeat(512));
+  const targets = [{ key: 'test', name: 'Test', description: '', dirs: [root], files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false }];
+  const result = await disk.scan(targets, () => undefined);
+  assert.equal(result[0].size, 512);
+  assert.equal(result[0].count, 1);
+  assert.equal(result[0].available, true);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('preload sandbox için tek dosyaya paketlenir', () => {
+  const text = fs.readFileSync(path.join(root, 'dist-electron', 'main', 'preload.js'), 'utf8');
+  assert.ok(!/require\(["']\.\.?\//.test(text), 'preload yerel modül yüklememeli');
+  assert.ok(/require\(["']electron["']\)/.test(text), 'electron harici kalmalı');
 });

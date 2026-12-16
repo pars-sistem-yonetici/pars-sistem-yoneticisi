@@ -2139,6 +2139,8 @@ export default function App() {
       try {
         const loaded = await refreshSettings();
         await refreshSnapshot();
+        // İlk çizim ve ilk etkileşim tamamlanmadan ağır taramalar başlamasın.
+        await new Promise((resolve) => setTimeout(resolve, 3000));
         if (loaded.autoUpdateScan) void run(t('Güncellemeler taranıyor'), refreshUpdates).catch(() => undefined);
         void run(t('Kurulu uygulamalar okunuyor'), refreshApps).catch(() => undefined);
       } catch (error) {

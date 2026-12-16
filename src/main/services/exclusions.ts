@@ -41,15 +41,15 @@ export function isExcludedPath(target: string): boolean {
 }
 
 /** Hariç tutma nedenini log mesajı için döndürür. */
-/** Klasörün kendisinde veya altında hariç tutulan bir öğe var mı? */
-export function hasExcludedDescendant(target: string): boolean {
+/** Klasörün kendisinde veya altında hariç tutulan bir öğe var mı? (olay döngüsünü bloklamaz) */
+export async function hasExcludedDescendant(target: string): Promise<boolean> {
   if (isExcludedPath(target)) return true;
   const stack = [target];
   while (stack.length) {
     const current = stack.pop();
     if (!current) continue;
     let entries: fs.Dirent[];
-    try { entries = fs.readdirSync(current, { withFileTypes: true }); } catch { continue; }
+    try { entries = await fs.promises.readdir(current, { withFileTypes: true }); } catch { continue; }
     for (const entry of entries) {
       const full = path.join(current, entry.name);
       if (isExcludedPath(full)) return true;

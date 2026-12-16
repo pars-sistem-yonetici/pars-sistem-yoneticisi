@@ -26,18 +26,18 @@ function underRoots(target: string, roots: string[]): boolean {
   });
 }
 
-function hashFile(file: string): string {
+async function hashFile(file: string): Promise<string> {
   const hash = crypto.createHash('sha256');
-  const handle = fs.openSync(file, 'r');
+  const handle = await fs.promises.open(file, 'r');
   const buffer = Buffer.allocUnsafe(1024 * 1024);
   try {
     let read = 0;
     // eslint-disable-next-line no-cond-assign
-    while ((read = fs.readSync(handle, buffer, 0, buffer.length, null)) > 0) {
+    while ((read = (await handle.read(buffer, 0, buffer.length, null)).bytesRead) > 0) {
       hash.update(buffer.subarray(0, read));
     }
   } finally {
-    fs.closeSync(handle);
+    await handle.close();
   }
   return hash.digest('hex');
 }
@@ -45,13 +45,16 @@ function hashFile(file: string): string {
 /**
  * Seçilen köklerde yinelenen, büyük ve boş dosyaları tarar.
  * Sembolik bağlantılar, korumalı sistem yolları ve hariç tutulanlar asla izlenmez.
+ * Dosya sistemi işlemleri async'tir; tarama ana süreci bloklamaz.
  */
-export function scanFiles(options: FileScanOptions): FileScanResult {
+export async function scanFiles(options: FileScanOptions): Promise<FileScanResult> {
   const started = Date.now();
-  const roots = options.roots.map(normalizedRoot).filter((root) => {
-    if (!root) return false;
-    try { return fs.statSync(root).isDirectory(); } catch { return false; }
-  });
+  const roots: string[] = [];
+  for (const root of options.roots.map(normalizedRoot)) {
+    if (!root) continue;
+    const stat = await fs.promises.stat(root).catch(() => null);
+    if (stat?.isDirectory()) roots.push(root);
+  }
   const minSize = Math.max(1024, Math.min(1024 * 1024 * 1024, options.minSize || 1024 * 1024));
   const maxResults = Math.max(1000, Math.min(500_000, options.maxResults || 200_000));
   const bySize = new Map<number, Candidate[]>();
@@ -68,7 +71,7 @@ export function scanFiles(options: FileScanOptions): FileScanResult {
       if (!dir) continue;
       let entries: fs.Dirent[];
       try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
+        entries = await fs.promises.readdir(dir, { withFileTypes: true });
       } catch (error) {
         if (errors.length < 50) errors.push(`${dir}: ${(error as Error).message}`);
         continue;
@@ -87,7 +90,7 @@ export function scanFiles(options: FileScanOptions): FileScanResult {
             continue;
           }
           if (!entry.isFile()) continue;
-          const stat = fs.statSync(full);
+          const stat = await fs.promises.stat(full);
           scanned += 1;
           if (stat.size === 0) {
             if (empty.length < 500) empty.push({ path: full, kind: 'file', size: 0 });
@@ -119,7 +122,7 @@ export function scanFiles(options: FileScanOptions): FileScanResult {
     for (const candidate of candidates) {
       if (hashed >= 20_000) break;
       try {
-        const hash = hashFile(candidate.path);
+        const hash = await hashFile(candidate.path);
         hashed += 1;
         const list = byHash.get(hash) || [];
         list.push(candidate.path);
@@ -160,16 +163,17 @@ export async function deleteScannedFiles(paths: string[], referenceRoots: string
     if (underRoots(normalizedRoot(item), references)) blocked.add(item);
     else allowed.push(item);
   }
-  const items = allowed.map((item) => {
+  const items = [];
+  for (const item of allowed) {
     let size = 0;
     let kind: 'file' | 'folder' = 'file';
     try {
-      const stat = fs.statSync(item);
+      const stat = await fs.promises.stat(item);
       size = stat.isDirectory() ? 0 : stat.size;
       kind = stat.isDirectory() ? 'folder' : 'file';
     } catch { /* zaten silinmiş olabilir */ }
-    return { path: item, kind, size, reason: m('Dosya tarayıcı seçimi', 'File scanner selection') };
-  });
+    items.push({ path: item, kind, size, reason: m('Dosya tarayıcı seçimi', 'File scanner selection') });
+  }
   const processed = await deleteLeftovers(items, mode);
   const byPath = new Map(processed.map((result) => [result.path, result]));
   return paths.map((item) => blocked.has(item)
