@@ -1,19 +1,23 @@
-# Pars Sistem Yöneticisi 3.2.0
+# Pars Sistem Yöneticisi 3.2.1
 
-Bu sürüm arayüzü baştan sona yeniler: yeni kabuk, ortak bileşen kütüphanesi, komut paleti, tema modu ve aksan rengi.
+Bu sürüm güvenlik sertleştirmesi ve performans iyileştirmeleri içerir.
 
-## Arayüz
+## Güvenlik
 
-- **Yeni kabuk:** Fluent Graphite tasarım dili - sade kenar çubuğu, aktif sekme göstergesi, ince pencere çubuğu; renk, boşluk, yarıçap ve hareket için semantik token katmanı.
-- **Komut paleti:** `Ctrl+K` ile sekmeler arasında arama; ok tuşları, Enter ve Escape ile klavye kullanımı.
-- **Ortak bileşenler:** buton, girdi, kart, tablo (yapışkan başlık), rozet, çip, modal, bildirim ve iskelet yükleme için tek stil.
-- **Sayfalar:** Anasayfa yeniden düzenlendi (sağlık hero kartı, iki sütunlu alt bölüm); Güncellemeler sayfasında başlık deseni ve içerik sırası; Ayarlar'a başlık deseni.
-- **Tema ve aksan:** Açık / Koyu / Sistem teması ve 5 aksan rengi (Amber, Mavi, Yeşil, Mor, Gül). "Sistem" işletim sisteminin tercihini canlı izler.
-- **Erişilebilirlik:** içeriğe atla bağlantısı, sıralanabilir tablo başlıklarında `aria-sort`, komut paleti kapanınca odağın geri verilmesi, görünür odak halkaları ve hareket azaltma desteği.
+- **Electron 45 ve electron-builder 26:** Bilinen bağımlılık açıkları kapatıldı (kritik açık kalmadı).
+- **Sandbox:** Arayüz süreci `sandbox: true` ile çalışır; preload tek dosyaya paketlendi.
+- **Pencere koruması:** Dış bağlantılar yalnızca izinli HTTPS adresleri için ve varsayılan tarayıcıda açılır; uygulama içi gezinme engellenir.
+
+## Performans
+
+- **Sistem anlık görüntüsü** yerel Node API'lerine taşındı: her 15 saniyede bir çalışan 3-4 saniyelik PowerShell çağrısı yerine ~200 ms'lik yerel ölçüm.
+- **Disk analizi, dosya taraması ve temizlik hedefi taramaları** async dosya sistemiyle çalışır; uzun taramalar sırasında ana süreç artık kilitlenmiyor.
+- **Zamanlayıcılar** üst üste binmiyor, pencere gizliyken duruyor ve ölçüm aralıkları büyütüldü.
+- **Arayüz:** İşlem satırları ve avatarlar memoize edildi, uzun tablolar için boyama izolasyonu eklendi.
+- **Açılış:** Ağır güncelleme ve uygulama taramaları ilk çizimden sonra başlıyor.
 
 ## Doğrulama
 
-- `npm test`: 9/9 geçti.
-- 27 sekmeli arayüz duman testi: 0 hatalı sekme, 0 konsol hatası.
-- Komut paleti ve tema/aksan testleri geçti.
+- `npm test`: 14/14 geçti.
+- 25 salt-okunur API kanalı, 27 sekme ve izleyici penceresi: 0 hata, 0 konsol hatası.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.

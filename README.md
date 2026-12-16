@@ -106,12 +106,12 @@ Uygulama, yapılandırılmış güncelleme kaynağındaki `latest.json` dosyası
 
 ```json
 {
-  "version": "3.2.0",
+  "version": "3.2.1",
   "notes": "Yeni özellikler ve düzeltmeler",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.2.0.exe",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.1.exe",
   "sha512": "<exe dosyasının SHA-512 özeti>",
   "size": 83631421,
-  "url": "Pars Sistem Yoneticisi Setup 3.2.0.exe"
+  "url": "Pars Sistem Yoneticisi Setup 3.2.1.exe"
 }
 ```
 
