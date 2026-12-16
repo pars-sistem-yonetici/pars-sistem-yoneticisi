@@ -89,7 +89,9 @@
     // Henüz taşınmadı: arayüz doğrudan .length/.map/.some kullanıyor, null çökertiyor.
     bloatwareScan: () => Promise.resolve([]),
     driversScan: () => invoke('drivers_scan'),
-    prereqScan: () => Promise.resolve([]),
+    prereqScan: () => invoke('prereq_scan'),
+    prereqInstall: (id) => invoke('prereq_install', { id }),
+    prereqAutoInstall: () => invoke('prereq_auto_install'),
     scanLeftovers: (name, ident) => invoke('apps_leftovers', { name, ident }),
     scanLeftoversBatch: (targets, requestId) => invoke('scan_leftovers_batch', { targets, requestId: requestId ?? null }),
     cancelLeftovers: (requestId) => invoke('cancel_leftovers', { requestId }),

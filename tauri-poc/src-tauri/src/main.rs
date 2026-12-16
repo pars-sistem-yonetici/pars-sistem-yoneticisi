@@ -1904,6 +1904,63 @@ fn app_update_install(file_path: String) -> Result<Value, String> {
     Ok(json!({ "ok": true, "restarting": false, "message": "Kurulum başlatıldı; uygulama kapanabilir." }))
 }
 
+// ---------- Ön koşullar ----------
+
+/// Paket yöneticileri, PowerShell ve VC++ çalışma zamanını mevcut sistemden okur.
+#[tauri::command]
+fn prereq_scan() -> Vec<Value> {
+    let managers = package_manager_status();
+    let manager = |source: &str| managers.iter().find(|row| row.get("source").and_then(Value::as_str) == Some(source)).cloned();
+    let row = |id: &str, name: &str, installed: bool, version: String, required: bool, installable: bool| json!({
+        "id": id,
+        "name": name,
+        "description": format!("{name} paket yöneticisi."),
+        "required": required,
+        "installed": installed,
+        "version": version,
+        "installable": installable,
+        "bundled": false,
+        "message": if installed { "Kurulu.".to_string() } else { "Kurulu değil.".to_string() },
+    });
+    let mut items = Vec::new();
+    for (id, name, required) in [("winget", "winget", true), ("choco", "Chocolatey", false), ("npm", "npm", false), ("scoop", "Scoop", false)] {
+        let entry = manager(id);
+        let installed = entry.as_ref().map(|row| row.get("available").and_then(Value::as_bool).unwrap_or(false)).unwrap_or(false);
+        let version = entry.and_then(|row| row.get("version").and_then(Value::as_str).map(String::from)).unwrap_or_default();
+        items.push(row(id, name, installed, version, required, false));
+    }
+    let ps_version = run_powershell("$PSVersionTable.PSVersion.ToString()").unwrap_or_default();
+    items.push(row("powershell", "PowerShell", true, ps_version.trim().to_string(), true, false));
+    let vc_installed = read_reg_value("HKLM", "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64", "Installed") == "1";
+    let vc_version = read_reg_value("HKLM", "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64", "Version");
+    items.push(row("vcredist", "Visual C++ Çalışma Zamanı", vc_installed, vc_version, false, false));
+    items
+}
+
+/// POC'ta gömülü kurulum paketi yok; kurulu olmayan ön koşul için güvenli sonuç döner.
+#[tauri::command]
+fn prereq_install(id: String) -> Value {
+    let installed = prereq_scan().into_iter()
+        .find(|item| item.get("id").and_then(Value::as_str) == Some(id.as_str()))
+        .map(|item| item.get("installed").and_then(Value::as_bool).unwrap_or(false))
+        .unwrap_or(false);
+    if installed {
+        return json!({ "id": id, "ok": true, "message": "Ön koşul zaten kurulu." });
+    }
+    json!({ "id": id, "ok": false, "message": "Bu ön koşulun kurulum paketi Tauri POC'ta bulunmuyor; kurulum için resmi kaynağı kullanın." })
+}
+
+#[tauri::command]
+fn prereq_auto_install() -> Vec<Value> {
+    prereq_scan().into_iter()
+        .filter(|item| item.get("installed").and_then(Value::as_bool) == Some(false))
+        .map(|item| {
+            let id = item.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            prereq_install(id)
+        })
+        .collect()
+}
+
 // ---------- Malware karantinası ----------
 //
 // Yalnızca kullanıcıya yazılabilir konumlardaki tek dosyalar taşınır;
@@ -4185,6 +4242,9 @@ pub(crate) fn main() {
             locale_list,
             locale_dictionary,
             package_backup_folder,
+            prereq_scan,
+            prereq_install,
+            prereq_auto_install,
             tweaks_backup_folder,
             cleanup_log_path,
             open_external,
