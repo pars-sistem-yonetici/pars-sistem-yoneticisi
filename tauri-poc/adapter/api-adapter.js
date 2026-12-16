@@ -103,6 +103,8 @@
     bloatwareRemove: (items) => invoke('bloatware_remove', { items }),
     driversScan: () => invoke('drivers_scan'),
     driversBackup: () => invoke('drivers_backup'),
+    driversDownload: (ids) => invoke('drivers_download', { ids }),
+    driversInstall: (ids, backup) => invoke('drivers_install', { ids, backup }),
     prereqScan: () => invoke('prereq_scan'),
     prereqInstall: (id) => invoke('prereq_install', { id }),
     prereqAutoInstall: () => invoke('prereq_auto_install'),

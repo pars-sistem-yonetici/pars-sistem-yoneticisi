@@ -2139,6 +2139,133 @@ fn drivers_backup() -> Value {
     }
 }
 
+// ---------- Sürücü indirme/kurulum ----------
+
+/// Windows Update sürücü güncellemelerini indirir; kurulum modunda önce zorunlu
+/// DISM sürücü yedeği alınır ve yönetici izni yoksa hiçbir şey kurulmaz.
+const DRIVER_ACTION_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$mode = __MODE__
+$destination = __DEST__
+$ids = @(Get-Content -Raw -LiteralPath __IDS__ | ConvertFrom-Json)
+$results = @()
+if ($ids.Count -eq 0) {
+  [pscustomobject]@{ results = @() } | ConvertTo-Json -Depth 4 -Compress
+  exit
+}
+if ($mode -eq 'install' -and -not $isAdmin) {
+  foreach ($id in $ids) {
+    $results += [pscustomobject]@{ id = [string]$id; title = [string]$id; ok = $false; message = 'Yönetici izni gerekiyor. Uygulamayı yönetici olarak başlatın.'; rebootRequired = $false }
+  }
+  [pscustomobject]@{ results = @($results) } | ConvertTo-Json -Depth 4 -Compress
+  exit
+}
+if ($mode -eq 'install') {
+  try {
+    New-Item -ItemType Directory -Force -Path $destination | Out-Null
+    & dism /online /export-driver /destination:$destination | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'DISM yedekleme başarısız.' }
+  } catch {
+    foreach ($id in $ids) {
+      $results += [pscustomobject]@{ id = [string]$id; title = [string]$id; ok = $false; message = 'Zorunlu sürücü yedeği alınamadı; kurulum yapılmadı.'; rebootRequired = $false }
+    }
+    [pscustomobject]@{ results = @($results) } | ConvertTo-Json -Depth 4 -Compress
+    exit
+  }
+}
+try {
+  $session = New-Object -ComObject Microsoft.Update.Session
+  $searcher = $session.CreateUpdateSearcher()
+  $searcher.Online = $true
+  $found = $searcher.Search("IsInstalled=0 and Type='Driver'")
+  $wanted = @($found.Updates | Where-Object { $ids -contains [string]$_.Identity.UpdateID })
+  foreach ($id in $ids) {
+    if (-not ($wanted | Where-Object { [string]$_.Identity.UpdateID -eq $id })) {
+      $results += [pscustomobject]@{ id = [string]$id; title = [string]$id; ok = $false; message = 'Güncelleme artık listede yok.'; rebootRequired = $false }
+    }
+  }
+  if ($wanted.Count -gt 0) {
+    $needDownload = @($wanted | Where-Object { -not $_.IsDownloaded })
+    if ($needDownload.Count -gt 0) {
+      $downloader = $session.CreateUpdateDownloader()
+      $downloader.Updates = $needDownload
+      $downloader.Download() | Out-Null
+    }
+    if ($mode -eq 'install') {
+      $ready = @($wanted | Where-Object { $_.IsDownloaded })
+      if ($ready.Count -gt 0) {
+        $installer = $session.CreateUpdateInstaller()
+        $installer.Updates = $ready
+        $installResult = $installer.Install()
+        $reboot = [bool]$installResult.RebootRequired
+        $code = [int]$installResult.ResultCode
+        foreach ($update in $ready) {
+          $results += [pscustomobject]@{
+            id = [string]$update.Identity.UpdateID
+            title = [string]$update.Title
+            ok = ($code -eq 0 -or $code -eq 2)
+            message = if ($code -eq 0) { 'Kuruldu.' } elseif ($code -eq 2) { 'Uyarılarla kuruldu.' } else { ('Hata kodu: ' + $code) }
+            rebootRequired = $reboot
+          }
+        }
+      } else {
+        foreach ($update in $wanted) {
+          $results += [pscustomobject]@{ id = [string]$update.Identity.UpdateID; title = [string]$update.Title; ok = $false; message = 'İndirme tamamlanamadı.'; rebootRequired = $false }
+        }
+      }
+    } else {
+      foreach ($update in $wanted) {
+        $results += [pscustomobject]@{
+          id = [string]$update.Identity.UpdateID
+          title = [string]$update.Title
+          ok = [bool]$update.IsDownloaded
+          message = if ($update.IsDownloaded) { 'İndirildi.' } else { 'İndirilemedi.' }
+          rebootRequired = $false
+        }
+      }
+    }
+  }
+} catch {
+  $results += [pscustomobject]@{ id = ''; title = 'Windows Update'; ok = $false; message = $_.Exception.Message; rebootRequired = $false }
+}
+[pscustomobject]@{ results = @($results) } | ConvertTo-Json -Depth 4 -Compress
+"#;
+
+fn run_driver_action(mode: &str, ids: Vec<String>) -> Result<Vec<Value>, String> {
+    if ids.is_empty() { return Ok(Vec::new()); }
+    if mode != "download" && mode != "install" { return Err("Geçersiz sürücü işlemi.".into()); }
+    let stamp = now_seconds();
+    let id_file = std::env::temp_dir().join(format!("pars-drivers-{}-{stamp}.json", std::process::id()));
+    fs::write(&id_file, serde_json::to_string(&ids).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?;
+    let destination = local_app_data().join("ParsSistemYoneticisi").join("driver_backups").join(stamp.to_string());
+    let script = DRIVER_ACTION_SCRIPT
+        .replace("__MODE__", &ps_literal(mode))
+        .replace("__DEST__", &ps_literal(&destination.display().to_string()))
+        .replace("__IDS__", &ps_literal(&id_file.display().to_string()));
+    let result = run_powershell(&script);
+    let _ = fs::remove_file(&id_file);
+    let text = result?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    Ok(match value.get("results") {
+        Some(Value::Array(rows)) => rows.clone(),
+        Some(row @ Value::Object(_)) => vec![row.clone()],
+        _ => Vec::new(),
+    })
+}
+
+#[tauri::command]
+fn drivers_download(ids: Vec<String>) -> Result<Vec<Value>, String> {
+    run_driver_action("download", ids)
+}
+
+#[tauri::command]
+fn drivers_install(ids: Vec<String>, _backup: Option<bool>) -> Result<Vec<Value>, String> {
+    // Kurulum modunda yedek zorunludur; arayüz parametresi bilinçli olarak yok sayılır.
+    run_driver_action("install", ids)
+}
+
 // ---------- Ön koşullar ----------
 
 /// Paket yöneticileri, PowerShell ve VC++ çalışma zamanını mevcut sistemden okur.
@@ -4536,6 +4663,8 @@ pub(crate) fn main() {
             registry_delete,
             drivers_scan,
             drivers_backup,
+            drivers_download,
+            drivers_install,
             bloatware_scan,
             bloatware_remove,
             shell_ext_list,
