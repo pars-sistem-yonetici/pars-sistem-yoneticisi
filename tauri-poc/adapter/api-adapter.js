@@ -91,6 +91,8 @@
     driversScan: () => invoke('drivers_scan'),
     prereqScan: () => Promise.resolve([]),
     scanLeftovers: (name, ident) => invoke('apps_leftovers', { name, ident }),
+    scanLeftoversBatch: (targets, requestId) => invoke('scan_leftovers_batch', { targets, requestId: requestId ?? null }),
+    cancelLeftovers: (requestId) => invoke('cancel_leftovers', { requestId }),
     packageManagerStatus: () => invoke('package_manager_status'),
     packageSearch: (query) => invoke('package_search', { query, source: 'all' }),
     wingetVersion: () => invoke('winget_version'),
@@ -133,6 +135,12 @@
     firewallSet: (id, enabled) => invoke('firewall_set', { id, enabled }),
     firewallDelete: (id) => invoke('firewall_delete', { id }),
     malwareScan: (engines) => invoke('malware_scan', { engines: Array.isArray(engines) ? engines : [] }),
+    malwareQuarantine: (targets) => invoke('malware_quarantine', { targets }),
+    malwareQuarantineList: () => invoke('malware_quarantine_list'),
+    malwareQuarantineRestore: (ids) => invoke('malware_quarantine_restore', { ids }),
+    malwareQuarantineDelete: (ids) => invoke('malware_quarantine_delete', { ids }),
+    malwareDeleteFiles: (targets) => invoke('malware_delete_files', { targets }),
+    malwareExportReport: (content, format) => invoke('malware_export_report', { content, format }),
     diskTargets: () => invoke('disk_targets'),
     diskScan: async () => {
       const settings = await handlers.getSettings();

@@ -1751,6 +1751,27 @@ fn install_cancel(request_id: String) {
     if let Ok(mut set) = cancelled_requests().lock() { set.insert(request_id); }
 }
 
+/// Birden çok uygulamanın artıklarını sırayla tarar; iptal isteği araya girerse durur.
+#[tauri::command]
+fn scan_leftovers_batch(targets: Vec<Value>, request_id: Option<String>) -> Vec<Value> {
+    let mut results = Vec::new();
+    for target in targets {
+        if is_cancelled(&request_id) { break; }
+        let name = target.get("name").and_then(Value::as_str).unwrap_or("");
+        let ident = target.get("ident").and_then(Value::as_str).unwrap_or("");
+        match apps_leftovers(name.to_string(), ident.to_string()) {
+            Ok(mut rows) => results.append(&mut rows),
+            Err(error) => results.push(json!({ "name": name, "ident": ident, "error": error })),
+        }
+    }
+    results
+}
+
+#[tauri::command]
+fn cancel_leftovers(request_id: String) {
+    install_cancel(request_id);
+}
+
 #[tauri::command]
 fn update_queue_cancel(request_id: String) {
     install_cancel(request_id);
@@ -1881,6 +1902,279 @@ fn app_update_install(file_path: String) -> Result<Value, String> {
     }
     Command::new("cmd").args(["/C", "start", "", &file.display().to_string()]).spawn().map_err(|error| error.to_string())?;
     Ok(json!({ "ok": true, "restarting": false, "message": "Kurulum başlatıldı; uygulama kapanabilir." }))
+}
+
+// ---------- Malware karantinası ----------
+//
+// Yalnızca kullanıcıya yazılabilir konumlardaki tek dosyalar taşınır;
+// sistem klasörleri, sembolik bağlantılar ve hariç tutulanlar korunur.
+
+fn quarantine_folder() -> PathBuf { app_data_dir().join("quarantine") }
+fn quarantine_manifest() -> PathBuf { quarantine_folder().join("index.json") }
+
+fn iso_timestamp(seconds: u64) -> String {
+    let days = (seconds / 86400) as i64;
+    let rem = seconds % 86400;
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if month <= 2 { y + 1 } else { y };
+    format!("{year:04}-{month:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, (rem % 3600) / 60, rem % 60)
+}
+
+fn unique_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos()).unwrap_or(0);
+    format!("{nanos:x}-{:x}", COUNTER.fetch_add(1, Ordering::Relaxed))
+}
+
+fn user_roots() -> Vec<PathBuf> {
+    let home = std::env::var("USERPROFILE").map(PathBuf::from).unwrap_or_default();
+    let local = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|_| home.join("AppData").join("Local"));
+    let roaming = std::env::var("APPDATA").map(PathBuf::from).unwrap_or_else(|_| home.join("AppData").join("Roaming"));
+    vec![
+        std::env::temp_dir(), local.join("Temp"), roaming,
+        home.join("Downloads"), home.join("Desktop"), home,
+    ]
+}
+
+fn in_user_roots(target: &Path) -> bool {
+    user_roots().iter().any(|root| {
+        let root = absolute_normalized(root.clone());
+        is_inside_path(target, &root) && path_key(target) != path_key(&root)
+    })
+}
+
+fn stored_quarantine_file(stored: &str) -> Option<PathBuf> {
+    let resolved = plain_path(&canonical_path(stored));
+    if path_key(resolved.parent()?) != path_key(&plain_path(&canonical_path(&quarantine_folder().display().to_string()))) {
+        return None;
+    }
+    let name = resolved.file_name()?.to_string_lossy().to_lowercase();
+    if name == "index.json" || name.ends_with(".tmp") { return None; }
+    let meta = fs::symlink_metadata(&resolved).ok()?;
+    if meta.file_type().is_symlink() || !meta.is_file() { return None; }
+    Some(resolved)
+}
+
+fn safe_quarantine_target(target: &str) -> Option<PathBuf> {
+    let resolved = plain_path(&canonical_path(target));
+    let meta = fs::symlink_metadata(&resolved).ok()?;
+    if meta.file_type().is_symlink() || !meta.is_file() { return None; }
+    if !in_user_roots(&resolved) || is_system_folder(&resolved) || excluded_path(&resolved.to_string_lossy()) {
+        return None;
+    }
+    let folder = plain_path(&canonical_path(&quarantine_folder().display().to_string()));
+    if is_inside_path(&resolved, &folder) { return None; }
+    Some(resolved)
+}
+
+fn quarantine_required_str(item: &Value, name: &str) -> bool {
+    item.get(name).and_then(Value::as_str).map(|value| !value.is_empty()).unwrap_or(false)
+}
+
+fn read_quarantine() -> Vec<Value> {
+    let Ok(text) = fs::read_to_string(quarantine_manifest()) else { return Vec::new() };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else { return Vec::new() };
+    if value.get("version").and_then(Value::as_u64) != Some(1) { return Vec::new(); }
+    value.get("items").and_then(Value::as_array).map(|rows| rows.iter().filter(|item| {
+        ["id", "path", "storedPath", "name", "findingId", "engine", "quarantinedAt"].iter().all(|field| quarantine_required_str(item, field))
+            && item.get("size").and_then(Value::as_u64).is_some()
+            && stored_quarantine_file(item.get("storedPath").and_then(Value::as_str).unwrap_or("")).is_some()
+    }).take(200).cloned().collect()).unwrap_or_default()
+}
+
+fn write_quarantine(items: &[Value]) -> Result<(), String> {
+    let folder = quarantine_folder();
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let target = quarantine_manifest();
+    let temp = target.with_extension("json.tmp");
+    let body = json!({ "version": 1, "items": items.iter().take(200).collect::<Vec<_>>() }).to_string();
+    fs::write(&temp, body).map_err(|error| error.to_string())?;
+    fs::rename(&temp, &target).map_err(|error| error.to_string())
+}
+
+/// Farklı sürücüler arasında da çalışan, boyut doğrulamalı taşıma.
+fn move_verified(source: &Path, destination: &Path) -> Result<(), String> {
+    if fs::rename(source, destination).is_ok() { return Ok(()); }
+    let size = fs::metadata(source).map_err(|error| error.to_string())?.len();
+    fs::copy(source, destination).map_err(|error| error.to_string())?;
+    if fs::metadata(destination).map(|meta| meta.len()).unwrap_or(0) != size {
+        let _ = fs::remove_file(destination);
+        return Err("Dosya kopyalanırken boyut doğrulanamadı.".into());
+    }
+    fs::remove_file(source).map_err(|error| error.to_string())
+}
+
+fn safe_file_name(name: &str) -> String {
+    let base = Path::new(name).file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
+    let cleaned: String = base.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' }).collect();
+    let tail: String = cleaned.chars().rev().take(120).collect::<String>().chars().rev().collect();
+    if tail.is_empty() { "dosya".into() } else { tail }
+}
+
+#[tauri::command]
+fn malware_quarantine(targets: Vec<Value>) -> Vec<Value> {
+    let mut manifest = read_quarantine();
+    let mut results = Vec::new();
+    for target in targets {
+        let path = target.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+        let Some(original) = safe_quarantine_target(&path) else {
+            results.push(json!({ "path": path, "ok": false, "message": "Dosya bulunamadı, korumalı veya hariç tutuldu; atlandı." }));
+            continue;
+        };
+        let original_text = original.display().to_string();
+        if manifest.len() >= 200 || manifest.iter().any(|item| {
+            item.get("path").and_then(Value::as_str).map(|existing| existing.eq_ignore_ascii_case(&original_text)).unwrap_or(false)
+        }) {
+            results.push(json!({ "path": original_text, "ok": false, "message": "Dosya zaten karantinada veya karantina dolu." }));
+            continue;
+        }
+        let id = unique_id();
+        let name = original.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
+        let stored = quarantine_folder().join(format!("{id}-{}", safe_file_name(&name)));
+        if let Err(error) = fs::create_dir_all(quarantine_folder()) {
+            results.push(json!({ "path": original_text, "ok": false, "message": error.to_string() }));
+            continue;
+        }
+        let size = fs::metadata(&original).map(|meta| meta.len()).unwrap_or(0);
+        match move_verified(&original, &stored) {
+            Ok(()) => {
+                let item = json!({
+                    "id": id,
+                    "findingId": target.get("id").and_then(Value::as_str).unwrap_or(""),
+                    "path": original_text,
+                    "storedPath": stored.display().to_string(),
+                    "name": name,
+                    "engine": target.get("engine").and_then(Value::as_str).unwrap_or("signatures"),
+                    "title": target.get("title").and_then(Value::as_str).unwrap_or(""),
+                    "quarantinedAt": iso_timestamp(now_seconds()),
+                    "size": size,
+                });
+                manifest.insert(0, item);
+                match write_quarantine(&manifest) {
+                    Ok(()) => results.push(json!({
+                        "path": original_text, "ok": true, "storedPath": stored.display().to_string(),
+                        "message": "Karantinaya alındı; özgün konumuna geri yüklenebilir.",
+                    })),
+                    Err(error) => {
+                        manifest.remove(0);
+                        let _ = move_verified(&stored, &original);
+                        results.push(json!({ "path": original_text, "ok": false, "message": error.chars().take(160).collect::<String>() }));
+                    }
+                }
+            }
+            Err(error) => results.push(json!({ "path": original_text, "ok": false, "message": error.chars().take(160).collect::<String>() })),
+        }
+    }
+    results
+}
+
+#[tauri::command]
+fn malware_quarantine_list() -> Vec<Value> {
+    let mut items = read_quarantine();
+    items.sort_by(|a, b| {
+        b.get("quarantinedAt").and_then(Value::as_str).unwrap_or("")
+            .cmp(a.get("quarantinedAt").and_then(Value::as_str).unwrap_or(""))
+    });
+    items
+}
+
+#[tauri::command]
+fn malware_quarantine_restore(ids: Vec<String>) -> Vec<Value> {
+    let manifest = read_quarantine();
+    let mut results = Vec::new();
+    let mut remaining = Vec::new();
+    for item in manifest {
+        let id = item.get("id").and_then(Value::as_str).unwrap_or("");
+        if !ids.iter().any(|wanted| wanted == id) { remaining.push(item); continue; }
+        let stored = item.get("storedPath").and_then(Value::as_str).and_then(stored_quarantine_file);
+        let original = PathBuf::from(item.get("path").and_then(Value::as_str).unwrap_or(""));
+        let mut ok = false;
+        let message = match stored {
+            None => "Karantina kaydı bulunamadı.".to_string(),
+            Some(_) if original.exists() => "Özgün konumda aynı adlı dosya var; geri yükleme atlandı.".to_string(),
+            Some(_) if !original.parent().map(|parent| parent.exists()).unwrap_or(false) => "Özgün klasör artık yok; geri yükleme atlandı.".to_string(),
+            Some(source) => match move_verified(&source, &original) {
+                Ok(()) => { ok = true; "Özgün konumuna geri yüklendi.".to_string() }
+                Err(error) => error.chars().take(160).collect(),
+            },
+        };
+        if !ok { remaining.push(item); }
+        results.push(json!({ "path": original.display().to_string(), "ok": ok, "message": message }));
+    }
+    if results.iter().any(|result| result.get("ok").and_then(Value::as_bool) == Some(true)) {
+        let _ = write_quarantine(&remaining);
+    }
+    results
+}
+
+#[tauri::command]
+fn malware_quarantine_delete(ids: Vec<String>) -> Vec<Value> {
+    let manifest = read_quarantine();
+    let mut results = Vec::new();
+    let mut remaining = Vec::new();
+    for item in manifest {
+        let id = item.get("id").and_then(Value::as_str).unwrap_or("");
+        if !ids.iter().any(|wanted| wanted == id) { remaining.push(item); continue; }
+        let stored = item.get("storedPath").and_then(Value::as_str).and_then(stored_quarantine_file);
+        let path = item.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+        let mut ok = false;
+        let message = match stored {
+            None => "Karantina kaydı bulunamadı.".to_string(),
+            Some(source) => match fs::remove_file(&source) {
+                Ok(()) => { ok = true; "Karantinadan kalıcı olarak silindi.".to_string() }
+                Err(error) => error.to_string().chars().take(160).collect(),
+            },
+        };
+        if !ok { remaining.push(item); }
+        results.push(json!({ "path": path, "ok": ok, "message": message }));
+    }
+    if results.iter().any(|result| result.get("ok").and_then(Value::as_bool) == Some(true)) {
+        let _ = write_quarantine(&remaining);
+    }
+    results
+}
+
+#[tauri::command]
+fn malware_delete_files(targets: Vec<Value>) -> Vec<Value> {
+    targets.into_iter().map(|target| {
+        let path = target.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+        match safe_quarantine_target(&path) {
+            None => json!({ "path": path, "ok": false, "message": "Dosya bulunamadı, korumalı veya hariç tutuldu; atlandı." }),
+            Some(original) => match fs::remove_file(&original) {
+                Ok(()) => json!({ "path": original.display().to_string(), "ok": true, "message": "Kalıcı olarak silindi." }),
+                Err(error) => json!({ "path": original.display().to_string(), "ok": false, "message": error.to_string().chars().take(160).collect::<String>() }),
+            },
+        }
+    }).collect()
+}
+
+#[tauri::command]
+fn malware_export_report(content: String, format: String) -> Value {
+    if content.len() > 10 * 1024 * 1024 {
+        return json!({ "ok": false, "message": "Rapor çok büyük.", "path": "" });
+    }
+    let extension = match format.to_lowercase().as_str() {
+        "csv" => "csv", "md" | "markdown" => "md", "txt" | "text" => "txt", _ => "json",
+    };
+    let documents = std::env::var("USERPROFILE").map(|home| PathBuf::from(home).join("Documents")).unwrap_or_else(|_| app_data_dir());
+    if fs::create_dir_all(&documents).is_err() {
+        return json!({ "ok": false, "message": "Belgeler klasörü oluşturulamadı.", "path": "" });
+    }
+    let target = documents.join(format!("kotu-amacli-yazilim-raporu-{}.{extension}", now_seconds()));
+    match fs::write(&target, content) {
+        Ok(()) => json!({ "ok": true, "message": format!("Rapor kaydedildi: {}", target.display()), "path": target.display().to_string() }),
+        Err(error) => json!({ "ok": false, "message": format!("Rapor kaydedilemedi: {error}"), "path": "" }),
+    }
 }
 
 // ---------- Disk temizleme hedefleri ----------
@@ -3851,6 +4145,8 @@ pub(crate) fn main() {
             update_queue,
             install_cancel,
             update_queue_cancel,
+            scan_leftovers_batch,
+            cancel_leftovers,
             package_import,
             pick_folders,
             pick_scan_folders,
@@ -3921,6 +4217,12 @@ pub(crate) fn main() {
             drivers_scan,
             shell_ext_list,
             malware_scan,
+            malware_quarantine,
+            malware_quarantine_list,
+            malware_quarantine_restore,
+            malware_quarantine_delete,
+            malware_delete_files,
+            malware_export_report,
             tweaks_list,
             tweaks_set,
             profile_list,

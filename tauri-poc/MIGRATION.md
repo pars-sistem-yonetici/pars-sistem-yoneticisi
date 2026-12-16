@@ -88,3 +88,20 @@
 5. Tweak/DNS/gizlilik profilleri.
 6. Kuyruklar, güncelleyici, tepsi, API sunucusu.
 7. Paketleme (Tauri NSIS) ve Electron'un kaldırılması.
+
+## Yazma kanalları (son tur)
+
+- ✅ `startupList` (tam StartupItem sözleşmesi), `startupSet` (gerçek Run değeriyle true→false→true doğrulandı), `autorunSet`
+- ✅ `dnsSwitch`, `dnsReset` (zorunlu `.reg` yedeği; DHCP sıfırlama)
+- ✅ `registryDelete` (izinli kökler + bulgu başına zorunlu yedek; gerçek test anahtarı silindi), `registryExportReport`
+- ✅ `firewallSet`, `firewallDelete` (yedek zorunlu)
+- ✅ `scheduleSave`, `scheduleRun` (update-check gerçek veriyle çalıştı)
+- ✅ `profileApply`, `tweaksBackupFolder`
+- ✅ `diskClean`, `fileDelete` (referans kök koruması; geri dönüşüm kutusu doğrulandı)
+- ✅ `contextMenuSet`, `shellExtensionSet`, `managedPolicyFiles/Save/Apply`
+- ✅ `wingetInstall/Upgrade/UpgradeAll/Uninstall/Download`, `installQueue`, `updateQueue` (+iptal), `uninstallApp`, `packageImport`, `pickFolders/ScanFolders/PackageList`
+- ✅ `appUpdateDownload`, `appUpdateInstall` (yalnızca güncelleme klasörü)
+- ✅ `malwareQuarantine/List/Restore/Delete`, `malwareDeleteFiles`, `malwareExportReport` (al→listele→geri yükle→sil doğrulandı)
+- ✅ `scanLeftoversBatch`, `cancelLeftovers`
+- ✅ `networkSpeed`, `packageDetails`, `pendingRestarts`, `wingetSourceUpdate`
+- ⏳ Hâlâ eksik: `bloatwareScan/Remove`, `prereqScan/Install/AutoInstall`, `driversDownload/Install/Backup`, canlı olay akışları (`onLog`, ilerleme abonelikleri)
