@@ -1904,6 +1904,36 @@ fn app_update_install(file_path: String) -> Result<Value, String> {
     Ok(json!({ "ok": true, "restarting": false, "message": "Kurulum başlatıldı; uygulama kapanabilir." }))
 }
 
+// ---------- Sürücü yedeği ----------
+
+/// Yüklü üçüncü taraf sürücüleri DISM ile uygulama veri klasörüne aktarır.
+/// DISM yönetici izni ister; başarısızlık sahte başarıya çevrilmez.
+#[tauri::command]
+fn drivers_backup() -> Value {
+    let folder = app_data_dir().join("driver_backups").join(now_seconds().to_string());
+    if let Err(error) = fs::create_dir_all(&folder) {
+        return json!({ "ok": false, "message": format!("Yedek klasörü oluşturulamadı: {error}") });
+    }
+    let destination = format!("/destination:{}", folder.display());
+    let output = Command::new("dism.exe")
+        .args(["/online", "/export-driver", &destination])
+        .output();
+    match output {
+        Ok(output) => {
+            let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+            if !output.status.success() {
+                return json!({
+                    "ok": false,
+                    "message": format!("Sürücü yedeği alınamadı (yönetici izni gerekebilir): {}", text.trim().chars().take(300).collect::<String>()),
+                });
+            }
+            let count = fs::read_dir(&folder).map(|entries| entries.flatten().count()).unwrap_or(0);
+            json!({ "ok": true, "message": format!("{count} sürücü klasörü yedeklendi."), "path": folder.display().to_string() })
+        }
+        Err(error) => json!({ "ok": false, "message": format!("DISM çalıştırılamadı: {error}") }),
+    }
+}
+
 // ---------- Ön koşullar ----------
 
 /// Paket yöneticileri, PowerShell ve VC++ çalışma zamanını mevcut sistemden okur.
@@ -4275,6 +4305,7 @@ pub(crate) fn main() {
             registry_export,
             registry_delete,
             drivers_scan,
+            drivers_backup,
             shell_ext_list,
             malware_scan,
             malware_quarantine,
