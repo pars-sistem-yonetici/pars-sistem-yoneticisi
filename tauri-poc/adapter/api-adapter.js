@@ -99,7 +99,8 @@
 
     installedApps: () => invoke('apps_installed'),
     // Henüz taşınmadı: arayüz doğrudan .length/.map/.some kullanıyor, null çökertiyor.
-    bloatwareScan: () => Promise.resolve([]),
+    bloatwareScan: () => invoke('bloatware_scan'),
+    bloatwareRemove: (items) => invoke('bloatware_remove', { items }),
     driversScan: () => invoke('drivers_scan'),
     driversBackup: () => invoke('drivers_backup'),
     prereqScan: () => invoke('prereq_scan'),

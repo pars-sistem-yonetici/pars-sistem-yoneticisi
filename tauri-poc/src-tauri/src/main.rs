@@ -1904,6 +1904,211 @@ fn app_update_install(file_path: String) -> Result<Value, String> {
     Ok(json!({ "ok": true, "restarting": false, "message": "Kurulum başlatıldı; uygulama kapanabilir." }))
 }
 
+// ---------- Gereksiz yazılım ----------
+//
+// Yalnızca katalogdaki Windows/OEM uygulamaları kaldırılabilir; kritik kabuk,
+// başlat menüsü, arama ve mağaza paketleri hiçbir zaman listeye alınmaz.
+
+const WINDOWS_APPS: &[&str] = &[
+    "Microsoft.BingNews", "Microsoft.BingWeather", "Microsoft.BingSearch",
+    "Microsoft.BingSports", "Microsoft.BingFinance", "Microsoft.BingTravel",
+    "Microsoft.BingFoodAndDrink", "Microsoft.BingHealthAndFitness",
+    "Microsoft.Copilot", "Microsoft.GetHelp", "Microsoft.Getstarted",
+    "Microsoft.Microsoft3DViewer", "Microsoft.MicrosoftOfficeHub",
+    "Microsoft.MicrosoftSolitaireCollection", "Microsoft.MicrosoftStickyNotes",
+    "Microsoft.MixedReality.Portal", "Microsoft.People", "Microsoft.PowerAutomateDesktop",
+    "Microsoft.SkypeApp", "Microsoft.Todos", "Microsoft.WindowsAlarms",
+    "Microsoft.WindowsCamera", "Microsoft.WindowsCommunicationsApps",
+    "Microsoft.WindowsFeedbackHub", "Microsoft.WindowsMaps",
+    "Microsoft.WindowsSoundRecorder", "Microsoft.Xbox.TCUI", "Microsoft.XboxApp",
+    "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay",
+    "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay",
+    "Microsoft.YourPhone", "Microsoft.ZuneMusic", "Microsoft.ZuneVideo",
+    "Clipchamp.Clipchamp",
+];
+
+const CRITICAL_APPS: &[&str] = &[
+    "Microsoft.Windows.ShellExperienceHost", "Microsoft.Windows.StartMenuExperienceHost",
+    "Microsoft.Windows.Search", "Microsoft.Windows.DesktopAppInstaller",
+    "Microsoft.WindowsStore", "Microsoft.StorePurchaseApp", "Microsoft.AAD.BrokerPlugin",
+];
+
+const OEM_PUBLISHERS: &[&str] = &[
+    "hewlett-packard", "hp inc", "dell inc", "dell technologies", "lenovo",
+    "asus", "acer", "toshiba", "samsung electronics", "micro-star", "msi",
+    "mcafee", "symantec", "nortonlifelock", "avast", "avg technologies",
+    "wildtangent", "cyberlink", "cybersoft", "olivegarden", "packard bell",
+    "gateway", "benq", "lg electronics", "panasonic", "razer",
+];
+
+const OEM_NAMES: &[&str] = &[
+    "support assistant", "supportassist", "vantage", "live update",
+    "mcafee", "norton", "symantec", "avast", "avg ", "wildtangent",
+    "candy crush", "farmville", "bejeweled", "ebay", "olive garden",
+];
+
+const BLOATWARE_SCAN_SCRIPT: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+$items = New-Object System.Collections.Generic.List[object]
+$prov = @{}
+try { foreach ($p in (Get-AppxProvisionedPackage -Online)) { $prov[[string]$p.PackageName] = $true } } catch {}
+try {
+  $appx = Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage }
+  foreach ($p in $appx) {
+    $pn = [string]$p.Name
+    $items.Add([pscustomobject]@{
+      kind = 'windows-app'; id = [string]$p.PackageFullName; name = [string]$p.Name
+      publisher = [string]$p.Publisher; version = [string]$p.Version
+      packageName = $pn; packageFullName = [string]$p.PackageFullName
+      provisioned = $prov.ContainsKey($pn); detail = ''
+    })
+  }
+} catch {}
+$path = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+$seen = New-Object System.Collections.Generic.HashSet[string]
+function Add-Oem($hive, $viewName, $prefix) {
+  $view = if ($viewName -eq '32') { [Microsoft.Win32.RegistryView]::Registry32 } else { [Microsoft.Win32.RegistryView]::Registry64 }
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+    $key = $base.OpenSubKey($path)
+    if (-not $key) { return }
+    foreach ($subName in $key.GetSubKeyNames()) {
+      $sub = $key.OpenSubKey($subName)
+      if (-not $sub) { continue }
+      $name = [string]$sub.GetValue('DisplayName')
+      if ([string]::IsNullOrWhiteSpace($name)) { continue }
+      if ($sub.GetValue('SystemComponent') -eq 1) { continue }
+      if (-not $seen.Add($name.ToLowerInvariant())) { continue }
+      $items.Add([pscustomobject]@{
+        kind = 'oem-app'; id = ($prefix + ':' + $subName); name = $name
+        publisher = [string]$sub.GetValue('Publisher'); version = [string]$sub.GetValue('DisplayVersion')
+        packageName = ''; packageFullName = ''; provisioned = $false
+        detail = [string]$sub.GetValue('InstallLocation')
+      })
+    }
+    $key.Close(); $base.Close()
+  } catch {}
+}
+Add-Oem ([Microsoft.Win32.RegistryHive]::LocalMachine) '64' 'LM64'
+Add-Oem ([Microsoft.Win32.RegistryHive]::LocalMachine) '32' 'LM32'
+Add-Oem ([Microsoft.Win32.RegistryHive]::CurrentUser) '64' 'CU64'
+$items | ConvertTo-Json -Depth 3 -Compress
+"#;
+
+fn bloatware_windows_allowed(package: &str) -> bool {
+    if package.is_empty() || CRITICAL_APPS.contains(&package) { return false; }
+    WINDOWS_APPS.iter().any(|prefix| package == *prefix || package.starts_with(&format!("{prefix}.")))
+}
+
+fn bloatware_oem_allowed(name: &str, publisher: &str) -> bool {
+    let app = name.to_lowercase();
+    let vendor = publisher.to_lowercase();
+    OEM_PUBLISHERS.iter().any(|part| vendor.contains(part)) || OEM_NAMES.iter().any(|part| app.contains(part))
+}
+
+fn bloatware_field<'a>(row: &'a Value, name: &str) -> &'a str {
+    row.get(name).and_then(Value::as_str).unwrap_or("")
+}
+
+fn bloatware_removable(row: &Value) -> bool {
+    match bloatware_field(row, "kind") {
+        "windows-app" => bloatware_windows_allowed(bloatware_field(row, "packageName")) && !bloatware_field(row, "packageFullName").is_empty(),
+        "oem-app" => bloatware_oem_allowed(bloatware_field(row, "name"), bloatware_field(row, "publisher")),
+        _ => false,
+    }
+}
+
+#[tauri::command]
+fn bloatware_scan() -> Result<Vec<Value>, String> {
+    let text = run_powershell(BLOATWARE_SCAN_SCRIPT)?;
+    if text.trim().is_empty() { return Ok(Vec::new()); }
+    let value: Value = serde_json::from_str(&text).map_err(|error| format!("JSON ayrıştırılamadı: {error}"))?;
+    let rows = match value { Value::Array(rows) => rows, other => vec![other] };
+    let mut by_name: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for pkg in winget_list() {
+        let name = pkg.get("name").and_then(Value::as_str).unwrap_or("").trim().to_lowercase();
+        let ident = pkg.get("ident").and_then(Value::as_str).unwrap_or("");
+        if !name.is_empty() && !ident.is_empty() && !by_name.contains_key(&name) {
+            by_name.insert(name, ident.to_string());
+        }
+    }
+    let mut items: Vec<Value> = rows.into_iter().filter(bloatware_removable).map(|row| {
+        let windows = bloatware_field(&row, "kind") == "windows-app";
+        let name = bloatware_field(&row, "name");
+        let provisioned = row.get("provisioned").and_then(Value::as_bool).unwrap_or(false);
+        json!({
+            "id": bloatware_field(&row, "id"),
+            "name": name,
+            "publisher": bloatware_field(&row, "publisher"),
+            "version": bloatware_field(&row, "version"),
+            "kind": bloatware_field(&row, "kind"),
+            "ident": by_name.get(&name.trim().to_lowercase()).cloned().unwrap_or_default(),
+            "packageName": bloatware_field(&row, "packageName"),
+            "packageFullName": bloatware_field(&row, "packageFullName"),
+            "provisioned": provisioned,
+            "detail": bloatware_field(&row, "detail"),
+            "reason": if windows {
+                if provisioned { "Windows ile gelir; yeni kullanıcılar için de kaldırılır." } else { "Windows ile birlikte yüklenmiştir." }
+            } else { "Üretici veya ön yüklü üçüncü taraf yazılımı." },
+        })
+    }).collect();
+    items.sort_by(|a, b| {
+        let kind_a = a.get("kind").and_then(Value::as_str).unwrap_or("");
+        let kind_b = b.get("kind").and_then(Value::as_str).unwrap_or("");
+        if kind_a != kind_b { return if kind_a == "windows-app" { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater }; }
+        a.get("name").and_then(Value::as_str).unwrap_or("").to_lowercase()
+            .cmp(&b.get("name").and_then(Value::as_str).unwrap_or("").to_lowercase())
+    });
+    Ok(items)
+}
+
+#[tauri::command]
+fn bloatware_remove(items: Vec<Value>) -> Vec<Value> {
+    items.into_iter().map(|item| {
+        let id = bloatware_field(&item, "id").to_string();
+        if !bloatware_removable(&item) {
+            return json!({ "id": id, "ok": false, "message": "Güvenli liste dışında; kaldırılmadı." });
+        }
+        if bloatware_field(&item, "kind") == "windows-app" {
+            let package = bloatware_field(&item, "packageFullName");
+            let name = bloatware_field(&item, "packageName");
+            let valid = |text: &str| text.len() >= 3 && text.len() <= 300
+                && text.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+            if !valid(package) || !valid(name) {
+                return json!({ "id": id, "ok": false, "message": "Geçersiz paket kimliği." });
+            }
+            let provisioned = item.get("provisioned").and_then(Value::as_bool).unwrap_or(false);
+            let script = format!(
+                "$ErrorActionPreference='Stop'\ntry {{\n  Remove-AppxPackage -Package {package} -ErrorAction Stop\n  {provision}\n  @{{ ok = $true; message = 'Kaldırıldı.' }} | ConvertTo-Json -Compress\n}} catch {{\n  @{{ ok = $false; message = $_.Exception.Message }} | ConvertTo-Json -Compress\n}}",
+                package = ps_literal(package),
+                provision = if provisioned {
+                    format!("Remove-AppxProvisionedPackage -Online -PackageName {} -ErrorAction SilentlyContinue | Out-Null", ps_literal(name))
+                } else { String::new() },
+            );
+            return match run_powershell(&script).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()) {
+                Some(value) => json!({ "id": id, "ok": value.get("ok").and_then(Value::as_bool).unwrap_or(false), "message": value.get("message").and_then(Value::as_str).unwrap_or("PowerShell sonucu alınamadı.").chars().take(200).collect::<String>() }),
+                None => json!({ "id": id, "ok": false, "message": "PowerShell sonucu alınamadı." }),
+            };
+        }
+        let ident = bloatware_field(&item, "ident");
+        let name = bloatware_field(&item, "name");
+        let mut args: Vec<&str> = vec!["uninstall"];
+        if validate_package_ident(ident).is_ok() {
+            args.extend(["--id", ident, "--exact"]);
+        } else if !name.is_empty() && name.len() <= 512 && !name.contains(['\r', '\n']) {
+            args.extend(["--name", name, "--exact"]);
+        } else {
+            return json!({ "id": id, "ok": false, "message": "Geçersiz uygulama adı." });
+        }
+        args.extend(["--accept-source-agreements", "--disable-interactivity", "--nowarn", "--silent"]);
+        match run_winget(&args) {
+            Ok(0) => json!({ "id": id, "ok": true, "message": "Kaldırıldı." }),
+            Ok(code) => json!({ "id": id, "ok": false, "message": format!("winget çıkış kodu {code}") }),
+            Err(error) => json!({ "id": id, "ok": false, "message": error }),
+        }
+    }).collect()
+}
+
 // ---------- Sürücü yedeği ----------
 
 /// Yüklü üçüncü taraf sürücüleri DISM ile uygulama veri klasörüne aktarır.
@@ -4331,6 +4536,8 @@ pub(crate) fn main() {
             registry_delete,
             drivers_scan,
             drivers_backup,
+            bloatware_scan,
+            bloatware_remove,
             shell_ext_list,
             malware_scan,
             malware_quarantine,
