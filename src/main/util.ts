@@ -288,6 +288,39 @@ export function isSafeEntry(entryPath: string, root: string): boolean {
   }
 }
 
+/** `directorySize`ın olay döngüsünü bloklamayan sürümü: aynı sınır ve atlama kuralları, async fs ile. */
+export async function directorySizeAsync(target: string, limit = 100_000, shouldSkip?: (target: string) => boolean): Promise<number> {
+  let total = 0;
+  let counted = 0;
+  const stack = [target];
+  while (stack.length) {
+    const current = stack.pop();
+    if (!current || shouldSkip?.(current)) continue;
+    let entries: fs.Dirent[];
+    try {
+      entries = await fs.promises.readdir(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      try {
+        if (entry.isDirectory() && !entry.isSymbolicLink()) {
+          stack.push(full);
+        } else if (entry.isFile()) {
+          if (shouldSkip?.(full)) continue;
+          total += (await fs.promises.stat(full)).size;
+          counted += 1;
+          if (counted >= limit) return total;
+        }
+      } catch {
+        // Kilitli dosyalar atlanır.
+      }
+    }
+  }
+  return total;
+}
+
 export function directorySize(target: string, limit = 100_000, shouldSkip?: (target: string) => boolean): number {
   let total = 0;
   let counted = 0;

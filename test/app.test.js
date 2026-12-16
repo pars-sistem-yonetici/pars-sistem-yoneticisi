@@ -38,6 +38,7 @@ const updates = load('main/services/updates.js');
 const winget = load('main/services/winget.js');
 const ipcGuard = load('main/ipc-guard.js');
 const cleanup = load('main/services/cleanup-rules.js');
+const diskAnalysis = load('main/services/diskAnalysis.js');
 
 test('katalog seçim anahtarları benzersiz', () => {
   const keys = catalog.CATALOG.map(catalog.recKey);
@@ -119,4 +120,16 @@ test('IPC doğrulayıcıları tip ve sınırları uygular', () => {
   assert.throws(() => ipcGuard.bool('true', 'alan'));
   assert.equal(ipcGuard.oneOf(['a', 'b'])('a', 'alan'), 'a');
   assert.throws(() => ipcGuard.oneOf(['a', 'b'])('c', 'alan'));
+});
+
+test('disk analizi asenkron çalışır ve boyutları toplar', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pars-disk-'));
+  fs.mkdirSync(path.join(root, 'alt'));
+  fs.writeFileSync(path.join(root, 'a.txt'), 'x'.repeat(100));
+  fs.writeFileSync(path.join(root, 'alt', 'b.log'), 'y'.repeat(50));
+  const result = await diskAnalysis.analyzeDisk(root);
+  assert.equal(result.total, 150);
+  assert.equal(result.files, 2);
+  assert.ok(result.extensions.some((row) => row.extension === '.txt' && row.size === 100));
+  fs.rmSync(root, { recursive: true, force: true });
 });

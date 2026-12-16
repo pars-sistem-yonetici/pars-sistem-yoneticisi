@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import type { DiskAnalysisResult, DiskExtension, DiskSpaceChange, DiskTreeNode, LargeFile } from '../../shared/types';
-import { directorySize, isProtectedPath, isRuntimePath } from '../util';
+import { directorySizeAsync, isProtectedPath, isRuntimePath } from '../util';
 import { m } from '../i18n-main';
 import { isExcludedPath } from './exclusions';
 
@@ -88,8 +88,8 @@ function trackChanges(root: string, total: number, tree: DiskTreeNode[]): Pick<D
   return { changes, previousAt: previous?.at };
 }
 
-/** Bir sürücü/klasörün alan dağılımını tek geçişte çıkarır (salt okunur). */
-export function analyzeDisk(rootInput: string): DiskAnalysisResult {
+/** Bir sürücü/klasörün alan dağılımını tek geçişte çıkarır (salt okunur, olay döngüsünü bloklamaz). */
+export async function analyzeDisk(rootInput: string): Promise<DiskAnalysisResult> {
   const started = Date.now();
   const noExtension = m('(uzantısız)', '(no extension)');
   let root = '';
@@ -100,20 +100,21 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
     durationMs: Date.now() - started,
     errors: [m('Taranacak geçerli bir klasör seçilmedi.', 'No valid folder to scan was selected.')],
   };
-  if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) return empty;
+  const rootStat = root ? await fs.promises.stat(root).catch(() => null) : null;
+  if (!root || !rootStat?.isDirectory()) return empty;
 
   const large: LargeFile[] = [];
   const extensions = new Map<string, { size: number; files: number }>();
   let nodes = 0;
   let folders = 0;
 
-  const walk = (dir: string, depth: number): WalkResult => {
+  const walk = async (dir: string, depth: number): Promise<WalkResult> => {
     nodes += 1;
     let size = 0;
     let files = 0;
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
     } catch (error) {
       if (errors.length < 50) errors.push(`${dir}: ${(error as Error).message}`);
       return { size: 0, files: 0 };
@@ -123,7 +124,7 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
       if (entry.isSymbolicLink() || isExcludedPath(full) || isProtectedPath(full) || isRuntimePath(full)) continue;
       try {
         if (entry.isFile()) {
-          const stat = fs.statSync(full);
+          const stat = await fs.promises.stat(full);
           size += stat.size;
           files += 1;
           const ext = path.extname(full).toLowerCase() || noExtension;
@@ -137,8 +138,8 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
         } else if (entry.isDirectory() && nodes < MAX_NODES) {
           folders += 1;
           const child = depth < MAX_DEPTH
-            ? walk(full, depth + 1)
-            : { size: directorySize(full, 100_000, (target) => isExcludedPath(target) || isProtectedPath(target) || isRuntimePath(target)), files: 0 };
+            ? await walk(full, depth + 1)
+            : { size: await directorySizeAsync(full, 100_000, (target) => isExcludedPath(target) || isProtectedPath(target) || isRuntimePath(target)), files: 0 };
           size += child.size;
           files += child.files;
         }
@@ -154,7 +155,7 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
   let rootFiles = 0;
   let entries: fs.Dirent[] = [];
   try {
-    entries = fs.readdirSync(root, { withFileTypes: true });
+    entries = await fs.promises.readdir(root, { withFileTypes: true });
   } catch (error) {
     errors.push(`${root}: ${(error as Error).message}`);
   }
@@ -165,7 +166,7 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
     if (entry.isSymbolicLink() || isExcludedPath(full) || isProtectedPath(full) || isRuntimePath(full)) continue;
     try {
       if (entry.isFile()) {
-        const stat = fs.statSync(full);
+        const stat = await fs.promises.stat(full);
         rootSize += stat.size;
         rootFiles += 1;
         const ext = path.extname(full).toLowerCase() || noExtension;
@@ -176,7 +177,7 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
         if (stat.size >= 20 * 1024 * 1024) large.push({ path: full, size: stat.size, modified: stat.mtime.toISOString() });
       } else if (entry.isDirectory()) {
         folders += 1;
-        const result = walk(full, 1);
+        const result = await walk(full, 1);
         rootSize += result.size;
         rootFiles += result.files;
         tree.push({
@@ -196,13 +197,13 @@ export function analyzeDisk(rootInput: string): DiskAnalysisResult {
   for (const node of tree) {
     if (nodes >= MAX_NODES) break;
     let children: fs.Dirent[];
-    try { children = fs.readdirSync(node.path, { withFileTypes: true }); } catch { continue; }
+    try { children = await fs.promises.readdir(node.path, { withFileTypes: true }); } catch { continue; }
     for (const entry of children) {
       if (node.children.length >= 40 || nodes >= MAX_NODES) break;
       const full = path.join(node.path, entry.name);
       if (!entry.isDirectory() || entry.isSymbolicLink() || isExcludedPath(full) || isProtectedPath(full) || isRuntimePath(full)) continue;
       nodes += 1;
-      const size = directorySize(full, 100_000, (target) => isExcludedPath(target) || isProtectedPath(target) || isRuntimePath(target));
+      const size = await directorySizeAsync(full, 100_000, (target) => isExcludedPath(target) || isProtectedPath(target) || isRuntimePath(target));
       node.children.push({ name: entry.name, path: full, size, files: 0, children: [] });
     }
   }
