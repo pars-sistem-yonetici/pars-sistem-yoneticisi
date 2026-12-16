@@ -261,12 +261,25 @@ function createMonitorWindow(): void {
   }
   monitorWindow.once('ready-to-show', () => monitorWindow?.show());
   monitorWindow.on('closed', () => { monitorWindow = null; });
+  hardenWindow(monitorWindow);
+}
+
+/** Pencere içeriğinin dışa yönlendirilmesini engeller; izinli HTTPS adresleri tarayıcıda açar. */
+function hardenWindow(win: BrowserWindow): void {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    try { void shell.openExternal(externalUrl(url, 'url') as string); } catch { /* izin verilmeyen adres açılmaz */ }
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    try { void shell.openExternal(externalUrl(url, 'url') as string); } catch { /* uygulama içi gezinme dışa taşınmaz */ }
+  });
 }
 
 function createWindow(): void {
   const minimized = startInTray();
   mainWindow = new BrowserWindow({
-    show: !minimized,
+    show: false,
     width: 1280,
     height: 820,
     minWidth: 1020,
@@ -282,6 +295,10 @@ function createWindow(): void {
       nodeIntegration: false,
       sandbox: false,
     },
+  });
+  hardenWindow(mainWindow);
+  mainWindow.once('ready-to-show', () => {
+    if (!minimized) mainWindow?.show();
   });
 
   const devUrl = process.env.VITE_DEV_SERVER_URL;
@@ -1071,8 +1088,6 @@ if (!singleInstance) {
   process.on('uncaughtException', (error) => {
     console.error('[uncaughtException]', error);
   });
-
-  app.on('second-instance', () => showMainWindow());
 
   app.whenReady().then(() => {
     if (cliMode) {

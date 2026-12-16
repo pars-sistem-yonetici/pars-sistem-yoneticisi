@@ -1,4 +1,3 @@
-import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
@@ -288,10 +287,10 @@ function prepareBackup(): string {
 }
 
 /** Değişiklikten önce zorunlu .reg yedeği; başarısızsa caller değişikliği yapmaz. */
-function exportRegistry(key: string, name: string, folder: string): string {
+async function exportRegistry(key: string, name: string, folder: string): Promise<string> {
   const target = path.join(folder, `${name}_${stamp()}.reg`);
-  const result = spawnSync('reg.exe', ['export', key, target, '/y'], { windowsHide: true });
-  if (result.status !== 0 || !fs.existsSync(target) || fs.statSync(target).size < 20) {
+  const result = await runCommand('reg.exe', ['export', key, target, '/y'], undefined, 30_000);
+  if (result.code !== 0 || !fs.existsSync(target) || fs.statSync(target).size < 20) {
     throw new Error(mf('Zorunlu kayıt defteri yedeği alınamadı ({key}); değişiklik yapılmadı.', 'Required registry backup could not be created ({key}); no changes were made.', { key }));
   }
   return target;
@@ -394,7 +393,7 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     }
     case 'update-reset': {
       const folder = prepareBackup();
-      const regBackup = exportRegistry('HKLM\\SYSTEM\\CurrentControlSet\\Services\\wuauserv', 'update-reset', folder);
+      const regBackup = await exportRegistry('HKLM\\SYSTEM\\CurrentControlSet\\Services\\wuauserv', 'update-reset', folder);
       const script = UPDATE_RESET_SCRIPT.replace('__STAMP__', psLiteral(stamp()));
       const power = await runPowerShell(script, onLine, MEDIUM);
       const ok = power.code === 0 && power.text.includes('UPDATE_RESET_OK');
@@ -407,7 +406,7 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     }
     case 'network-reset': {
       const folder = prepareBackup();
-      const regBackup = exportRegistry('HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters', 'network-reset', folder);
+      const regBackup = await exportRegistry('HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters', 'network-reset', folder);
       const commands: Array<[string, string[]]> = [
         ['netsh.exe', ['winsock', 'reset']],
         ['netsh.exe', ['int', 'ip', 'reset']],
@@ -432,7 +431,7 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     }
     case 'component-cleanup': {
       const folder = prepareBackup();
-      const regBackup = exportRegistry('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing', 'component-cleanup', folder);
+      const regBackup = await exportRegistry('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing', 'component-cleanup', folder);
       const result = await runCommand('DISM.exe', ['/Online', '/Cleanup-Image', '/StartComponentCleanup'], onLine, LONG);
       return commandOutcome(result.code === 0, result.code === 0 ? m('Bileşen deposu temizlendi (/ResetBase kullanılmadı).', 'Component store cleaned (/ResetBase was not used).') : m('Bileşen deposu temizlenemedi.', 'The component store could not be cleaned.'), result, { backupPath: regBackup });
     }
@@ -442,14 +441,14 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     }
     case 'search-index': {
       const folder = prepareBackup();
-      const regBackup = exportRegistry('HKLM\\SOFTWARE\\Microsoft\\Windows Search', 'search-index', folder);
+      const regBackup = await exportRegistry('HKLM\\SOFTWARE\\Microsoft\\Windows Search', 'search-index', folder);
       const power = await runPowerShell(SEARCH_INDEX_SCRIPT, onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('ARAMA_DIZINI_SIFIRLANDI');
       return commandOutcome(ok, ok ? m('Arama dizini sıfırlandı; yeniden indeksleme birkaç dakika sürebilir.', 'Search index reset; reindexing may take a few minutes.') : m('Arama dizini sıfırlanamadı; kayıt defteri yedeği korundu.', 'The search index could not be reset; the registry backup was kept.'), power, { backupPath: regBackup });
     }
     case 'print-spooler': {
       const folder = prepareBackup();
-      const regBackup = exportRegistry('HKLM\\SYSTEM\\CurrentControlSet\\Services\\Spooler', 'print-spooler', folder);
+      const regBackup = await exportRegistry('HKLM\\SYSTEM\\CurrentControlSet\\Services\\Spooler', 'print-spooler', folder);
       const script = SPOOLER_SCRIPT.replace('__BACKUP__', psLiteral(path.join(folder, `spool_${stamp()}`)));
       const power = await runPowerShell(script, onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('SPOOLER_OK');
@@ -509,7 +508,7 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     }
     case 'nic-latency': {
       const folder = prepareBackup();
-      const regBackup = exportRegistry('SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}', 'nic-latency', folder);
+      const regBackup = await exportRegistry('SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}', 'nic-latency', folder);
       const meta = path.join(folder, `nic_latency_${stamp()}.json`);
       const power = await runPowerShell(NIC_LATENCY_SCRIPT.replace('__META__', psLiteral(meta)), onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('NIC_LATENCY_OK');
@@ -540,7 +539,7 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     }
     case 'counters-wmi': {
       const folder = prepareBackup();
-      const regBackup = exportRegistry('SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Perflib', 'counters-wmi', folder);
+      const regBackup = await exportRegistry('SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Perflib', 'counters-wmi', folder);
       const power = await runPowerShell(COUNTERS_SCRIPT.replace('__BACKUP__', psLiteral(path.join(folder, `counters_${stamp()}`))), onLine, MEDIUM);
       const ok = power.code === 0 && power.text.includes('COUNTERS_OK');
       return commandOutcome(ok, ok ? m('Performans sayaçları yeniden kaydedildi ve WMI deposu yedeklendi.', 'Performance counters were reregistered and the WMI repository was backed up.') : m('Sayaç/WMI onarımı tamamlanamadı; yedek korundu.', 'Counter/WMI repair could not be completed; the backup was kept.'), power, { backupPath: regBackup });
@@ -553,7 +552,7 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     }
     case 'time-sync': {
       const folder = prepareBackup();
-      const regBackup = exportRegistry('SYSTEM\\CurrentControlSet\\Services\\W32Time\\Parameters', 'time-sync', folder);
+      const regBackup = await exportRegistry('SYSTEM\\CurrentControlSet\\Services\\W32Time\\Parameters', 'time-sync', folder);
       const power = await runPowerShell(TIME_SYNC_SCRIPT, onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('TIME_SYNC_OK');
       return commandOutcome(ok, ok ? m('Saat NTP ile senkronize edildi; W32Time yapılandırması yedeklendi.', 'The clock was synchronized with NTP; the W32Time configuration was backed up.') : m('Zaman senkronizasyonu başarısız oldu; yapılandırma değiştirilmedi.', 'Time synchronization failed; the configuration was not changed.'), power, { backupPath: regBackup });

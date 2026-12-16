@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { categoryIcon, Glyph, UiIcon } from './uiIcons';
 import { CATALOG, CATEGORIES, KITS, favicon, kitItems, recKey, type RecommendedSoftware } from '../shared/catalog';
 import { catalogText } from '../shared/catalogI18n';
@@ -515,7 +515,7 @@ function localeName(code: string, lang: string): string {
   }
 }
 
-function Avatar({ name, src, color = '#2c2c31' }: { name: string; src?: string; color?: string }) {
+const Avatar = memo(function Avatar({ name, src, color = '#2c2c31' }: { name: string; src?: string; color?: string }) {
   const [failed, setFailed] = useState(false);
   if (src && !failed) {
     return <img className="avatar" src={src} alt="" onError={() => setFailed(true)} />;
@@ -525,7 +525,21 @@ function Avatar({ name, src, color = '#2c2c31' }: { name: string; src?: string; 
       {name.trim().charAt(0).toLocaleUpperCase('tr-TR')}
     </div>
   );
-}
+});
+
+/** İşlem satırı: liste değişmediğinde ilgisiz durum güncellemelerinde yeniden çizilmez. */
+const ProcessRow = memo(function ProcessRow({ proc }: { proc: ProcessInfo }) {
+  return (
+    <tr>
+      <td className="mono">{proc.pid}</td>
+      <td>{proc.name}</td>
+      <td className="mono">{proc.cpu.toFixed(1)}%</td>
+      <td className="mono">{sizeText(proc.memory)}</td>
+      <td className="mono small" title={proc.commandLine}>{proc.commandLine.length > 60 ? proc.commandLine.slice(0, 60) + '…' : proc.commandLine}</td>
+      <td className="mono small">{proc.userName}</td>
+    </tr>
+  );
+});
 
 /** Paket yöneticisi ve kategori filtreleri için yatay dock seçici. */
 function SourceDock({ value, onChange, statuses, t, title, titleIcon, sources = ALLOWED_SOURCES, compact = false }: {
@@ -1438,13 +1452,16 @@ export default function App() {
   useEffect(() => {
     if (!updatingQueue && !installing) return;
     let alive = true;
+    let busy = false;
     const sample = () => {
+      if (busy) return;
+      busy = true;
       void api.networkSpeed().then((value) => {
         if (alive) setNetworkBytesPerSecond(value);
-      }).catch(() => undefined);
+      }).catch(() => undefined).finally(() => { busy = false; });
     };
     sample();
-    const timer = window.setInterval(sample, 4000);
+    const timer = window.setInterval(sample, 10_000);
     return () => { alive = false; window.clearInterval(timer); };
   }, [updatingQueue, installing]);
 
@@ -2131,7 +2148,12 @@ export default function App() {
   }, [notify, refreshApps, refreshSettings, refreshSnapshot, run, t, tf]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => void refreshSnapshot(), 15_000);
+    let busy = false;
+    const timer = window.setInterval(() => {
+      if (busy || document.hidden) return;
+      busy = true;
+      void refreshSnapshot().finally(() => { busy = false; });
+    }, 30_000);
     return () => window.clearInterval(timer);
   }, [refreshSnapshot]);
 
@@ -4470,14 +4492,7 @@ export default function App() {
                   </thead>
                   <tbody>
                     {visibleProcesses.map((proc) => (
-                      <tr key={proc.pid}>
-                        <td className="mono">{proc.pid}</td>
-                        <td>{proc.name}</td>
-                        <td className="mono">{proc.cpu.toFixed(1)}%</td>
-                        <td className="mono">{sizeText(proc.memory)}</td>
-                        <td className="mono small" title={proc.commandLine}>{proc.commandLine.length > 60 ? proc.commandLine.slice(0, 60) + '…' : proc.commandLine}</td>
-                        <td className="mono small">{proc.userName}</td>
-                      </tr>
+                      <ProcessRow key={proc.pid} proc={proc} />
                     ))}
                     {!visibleProcesses.length && !processesLoading && (
                       <tr><td colSpan={6} className="empty">{t(processes.length ? 'Filtreye uyan işlem yok.' : 'İşlem bulunamadı.')}</td></tr>

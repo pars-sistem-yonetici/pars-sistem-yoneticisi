@@ -1,4 +1,3 @@
-import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
@@ -6,7 +5,7 @@ import type {
   DnsBenchmarkResult, DnsCurrentResult, DnsProvider, DnsProviderId, DnsSwitchResult,
 } from '../../shared/types';
 import { m, mf } from '../i18n-main';
-import { LogFn, powershellJson, psLiteral, runPowerShell } from '../util';
+import { LogFn, powershellJson, psLiteral, runCommand, runPowerShell } from '../util';
 
 export const DNS_PROVIDERS: DnsProvider[] = [
   { id: 'cloudflare', name: 'Cloudflare', primary: '1.1.1.1', secondary: '1.0.0.1' },
@@ -80,17 +79,15 @@ export async function dnsBenchmark(onLine?: LogFn): Promise<DnsBenchmarkResult> 
     let ok = false;
     let detail = '';
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const result = spawnSync('nslookup.exe', ['-timeout=2', '-retry=0', SAMPLE_HOST, provider.primary], {
-        encoding: 'utf8', windowsHide: true, timeout: 6000,
-      });
-      const text = `${result.stdout || ''}\n${result.stderr || ''}`;
+      const result = await runCommand('nslookup.exe', ['-timeout=2', '-retry=0', SAMPLE_HOST, provider.primary], undefined, 6000);
+      const text = `${result.text}\n${result.stderr}`;
       const match = text.match(/(?:time|süre)\s*[:=]\s*(\d+)\s*ms|(\d+)\s*ms/i);
       const latency = Number(match?.[1] ?? match?.[2] ?? 0);
       if (latency > 0) {
         samples.push(latency);
         ok = true;
       }
-      detail = result.status === 0 || latency > 0
+      detail = result.code === 0 || latency > 0
         ? `nslookup ${SAMPLE_HOST} → ${provider.primary}`
         : (text.split(/\r?\n/).filter(Boolean).slice(-1)[0] || m('Yanıt alınamadı.', 'No response received.')).slice(0, 160);
     }
@@ -107,12 +104,12 @@ export async function dnsBenchmark(onLine?: LogFn): Promise<DnsBenchmarkResult> 
   };
 }
 
-function mandatoryBackup(stamp: string): string {
+async function mandatoryBackup(stamp: string): Promise<string> {
   const folder = dnsBackupFolder();
   fs.mkdirSync(folder, { recursive: true });
   const regFile = path.join(folder, `interfaces_${stamp}.reg`);
-  const result = spawnSync('reg.exe', ['export', BACKUP_KEY, regFile, '/y'], { windowsHide: true });
-  if (result.status !== 0 || !fs.existsSync(regFile) || fs.statSync(regFile).size < 20) {
+  const result = await runCommand('reg.exe', ['export', BACKUP_KEY, regFile, '/y'], undefined, 30_000);
+  if (result.code !== 0 || !fs.existsSync(regFile) || fs.statSync(regFile).size < 20) {
     throw new Error(m('DNS arabirim kayıt defteri yedeği alınamadı; değişiklik yapılmadı.', 'Could not back up the DNS interface registry; no changes were made.'));
   }
   return regFile;
@@ -126,7 +123,7 @@ async function changeDns(
   let backupPath = '';
   try {
     const current = await dnsCurrent();
-    backupPath = mandatoryBackup(stamp);
+    backupPath = await mandatoryBackup(stamp);
     const meta = path.join(dnsBackupFolder(), `${label}_${stamp}.json`);
     fs.writeFileSync(meta, JSON.stringify({
       at: new Date().toISOString(),

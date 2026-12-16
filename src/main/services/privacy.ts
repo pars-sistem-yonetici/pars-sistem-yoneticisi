@@ -1,9 +1,8 @@
-import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import type { PrivacyActionResult, PrivacyTweak } from '../../shared/types';
-import { LogFn, powershellJson, psLiteral, runPowerShell } from '../util';
+import { LogFn, powershellJson, psLiteral, runCommand, runPowerShell } from '../util';
 import { m } from '../i18n-main';
 
 interface TweakDefinition {
@@ -154,13 +153,13 @@ ${readRows()}
   }
 }
 
-function backupRegistry(def: TweakDefinition, stamp: string): string {
+async function backupRegistry(def: TweakDefinition, stamp: string): Promise<string> {
   const folder = backupFolder();
   fs.mkdirSync(folder, { recursive: true });
   const target = `${def.hive}\\${def.location}`;
   const regFile = path.join(folder, `${def.id}_${stamp}.reg`);
-  const exportResult = spawnSync('reg.exe', ['export', target, regFile, '/y'], { windowsHide: true });
-  if (exportResult.status !== 0 || !fs.existsSync(regFile)) throw new Error(m('Kayıt defteri yedeği alınamadı; değişiklik yapılmadı.', 'Registry backup failed; no changes were made.'));
+  const exportResult = await runCommand('reg.exe', ['export', target, regFile, '/y'], undefined, 30_000);
+  if (exportResult.code !== 0 || !fs.existsSync(regFile)) throw new Error(m('Kayıt defteri yedeği alınamadı; değişiklik yapılmadı.', 'Registry backup failed; no changes were made.'));
   return regFile;
 }
 
@@ -173,7 +172,7 @@ export async function setPrivacy(tweak: PrivacyTweak, apply: boolean, onLine?: L
   const metaFile = path.join(folder, `${def.id}_${stamp}.json`);
   let backupPath = '';
   try {
-    backupPath = backupRegistry(def, stamp);
+    backupPath = await backupRegistry(def, stamp);
     let targetValue = def.value;
     if (!apply) {
       // Son uygulama öncesindeki değeri geri getirir; hiç yoksa değeri siler.

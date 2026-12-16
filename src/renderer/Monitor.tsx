@@ -4,7 +4,7 @@ import type { Language, SystemSnapshot } from '../shared/types';
 
 const api = window.api;
 const HISTORY = 48;
-const SAMPLE_MS = 3000;
+const SAMPLE_MS = 5000;
 
 function Bars({ values, tone }: { values: number[]; tone: string }) {
   return (
@@ -31,7 +31,10 @@ export default function Monitor() {
 
   useEffect(() => {
     let alive = true;
+    let busy = false;
     const sample = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
       try {
         const next = await api.systemSnapshot();
         if (!alive) return;
@@ -41,6 +44,8 @@ export default function Monitor() {
         setDisk((prev) => [...prev, next.diskPercent].slice(-HISTORY));
       } catch {
         // Ölçüm alınamazsa son değerler korunur.
+      } finally {
+        busy = false;
       }
     };
     void sample();

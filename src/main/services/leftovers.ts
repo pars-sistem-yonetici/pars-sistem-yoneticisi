@@ -1,9 +1,8 @@
-import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { AppLeftovers, DeleteResult, Leftover, LeftoverScanTarget } from '../../shared/types';
-import { directorySize, expandVars, isProtectedPath, isRuntimePath, powershellJson, psLiteral, removeTree } from '../util';
+import { directorySize, expandVars, isProtectedPath, isRuntimePath, powershellJson, psLiteral, removeTree, runCommand } from '../util';
 import { m, mf } from '../i18n-main';
 import { exclusionReason, hasExcludedDescendant, isExcludedPath } from './exclusions';
 
@@ -297,14 +296,14 @@ async function deleteRegistryBatch(pending: Array<{ index: number; item: Leftove
     }
     const leaf = (item.path.split('\\').pop() || 'key').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
     const backup = path.join(folder, `leftover_${leaf}_${stamp}.reg`);
-    const exported = spawnSync('reg.exe', ['export', item.path, backup, '/y'], { windowsHide: true });
-    if (exported.status !== 0 || !fs.existsSync(backup)) {
+    const exported = await runCommand('reg.exe', ['export', item.path, backup, '/y'], undefined, 30_000);
+    if (exported.code !== 0 || !fs.existsSync(backup)) {
       results[index] = { path: item.path, ok: false, message: m('Kayıt yedeği alınamadı; silinmedi.', 'Could not create a registry backup; not deleted.') };
       continue;
     }
-    const removed = spawnSync('reg.exe', ['delete', item.path, '/f'], { windowsHide: true });
-    results[index] = removed.status === 0
+    const removed = await runCommand('reg.exe', ['delete', item.path, '/f'], undefined, 30_000);
+    results[index] = removed.code === 0
       ? { path: item.path, ok: true, message: mf('Kayıt girdisi silindi. Yedek: {backup}', 'Registry entry deleted. Backup: {backup}', { backup: path.basename(backup) }) }
-      : { path: item.path, ok: false, message: String(removed.stderr?.toString() || m('Silinemedi.', 'Could not be deleted.')).slice(0, 160) };
+      : { path: item.path, ok: false, message: String(removed.stderr || m('Silinemedi.', 'Could not be deleted.')).slice(0, 160) };
   }
 }

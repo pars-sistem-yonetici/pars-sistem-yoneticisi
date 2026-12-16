@@ -1,11 +1,10 @@
-import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import type {
   OptimizationProfile, ProfileApplyResult, ProfileId, SystemTweak, TweakActionResult, TweakCategory,
 } from '../../shared/types';
-import { LogFn, powershellJson, psLiteral, runPowerShell } from '../util';
+import { LogFn, powershellJson, psLiteral, runCommand, runPowerShell } from '../util';
 import { m, mf } from '../i18n-main';
 
 /**
@@ -319,14 +318,14 @@ export async function listTweaks(): Promise<SystemTweak[]> {
   });
 }
 
-function backupRegistry(def: Definition, stamp: string): string {
+async function backupRegistry(def: Definition, stamp: string): Promise<string> {
   if (!def.backupKey) return '';
   const target = path.join(tweakBackupFolder(), `${def.id}_${stamp}.reg`);
-  const result = spawnSync('reg.exe', ['export', def.backupKey, target, '/y'], { windowsHide: true });
-  if (result.status === 0 && fs.existsSync(target) && fs.statSync(target).size >= 20) return target;
+  const result = await runCommand('reg.exe', ['export', def.backupKey, target, '/y'], undefined, 30_000);
+  if (result.code === 0 && fs.existsSync(target) && fs.statSync(target).size >= 20) return target;
   // Anahtar hiç yoksa "yok" durumu da geçerli bir yedektir; geri alma değeri siler.
-  const query = spawnSync('reg.exe', ['query', def.backupKey], { windowsHide: true, encoding: 'utf8' });
-  if (query.status !== 0 && /ERROR|not found|bulunamad/i.test(String(query.stderr || '') + String(query.stdout || ''))) {
+  const query = await runCommand('reg.exe', ['query', def.backupKey], undefined, 30_000);
+  if (query.code !== 0 && /ERROR|not found|bulunamad/i.test(`${query.stderr}${query.text}`)) {
     fs.writeFileSync(target, `; ${def.backupKey} anahtarı değişiklik öncesinde yoktu.\r\n`, 'utf8');
     return target;
   }
@@ -355,7 +354,7 @@ export async function setTweak(id: string, apply: boolean, onLine?: LogFn): Prom
     fs.mkdirSync(tweakBackupFolder(), { recursive: true });
     const values = await readValues();
     current = values.get(id) ?? '';
-    backupPath = backupRegistry(def, stamp);
+    backupPath = await backupRegistry(def, stamp);
 
     let original = current;
     if (!apply) {

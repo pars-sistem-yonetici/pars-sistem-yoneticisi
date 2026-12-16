@@ -753,6 +753,7 @@ button:focus-visible {
 .table-wrap {
   border: 1px solid var(--line); border-radius: 13px; overflow: auto;
   background: linear-gradient(180deg, var(--table-top), var(--table-bottom));
+  contain: content;
 }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 thead th {
@@ -1467,6 +1468,7 @@ textarea { height: auto; padding: 8px 10px; }
 .table-wrap {
   border: 1px solid var(--stroke-1); border-radius: var(--radius-lg);
   overflow: auto; background: var(--surface-card);
+  contain: content;
 }
 thead th {
   position: sticky; top: 0; z-index: 2;

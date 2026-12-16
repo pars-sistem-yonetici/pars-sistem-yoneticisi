@@ -1,37 +1,58 @@
+import fs from 'fs';
+import os from 'os';
 import type { SystemSnapshot } from '../../shared/types';
-import { powershellJson, psLiteral } from '../util';
+import { powershellJson } from '../util';
+
+/** İki os.cpus() örneği arasındaki farktan toplam CPU kullanımını hesaplar (olay döngüsünü bloklamaz). */
+async function cpuPercent(): Promise<number> {
+  const read = () => {
+    let idle = 0;
+    let total = 0;
+    for (const cpu of os.cpus()) {
+      const times = cpu.times;
+      idle += times.idle;
+      total += times.user + times.nice + times.sys + times.idle + times.irq;
+    }
+    return { idle, total };
+  };
+  const before = read();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const after = read();
+  const idle = after.idle - before.idle;
+  const total = after.total - before.total;
+  if (total <= 0) return 0;
+  return Math.round(Math.max(0, Math.min(100, (1 - idle / total) * 100)) * 10) / 10;
+}
 
 export async function snapshot(requestedDrive?: string): Promise<SystemSnapshot> {
-  const safeDrive = requestedDrive && /^[A-Za-z]:\\?$/.test(requestedDrive.trim())
-    ? `${requestedDrive.trim()[0].toUpperCase()}:`
-    : '';
-  const script = `
-$ErrorActionPreference = 'Stop'
-$cpu = 0.0
-try {
-  $cpu = [double]((Get-Counter '\\Processor(_Total)\\% Processor Time' -SampleInterval 1 -MaxSamples 1 -ErrorAction Stop).CounterSamples | Select-Object -First 1).CookedValue
-} catch {
-  try { $cpu = [double]((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average) } catch { $cpu = 0.0 }
-}
-$os = Get-CimInstance Win32_OperatingSystem
-$selectedDrive = ${psLiteral(safeDrive)}
-$driveName = $(if ($selectedDrive) { $selectedDrive.TrimEnd(':') } else { $env:SystemDrive.TrimEnd(':') })
-$drive = Get-PSDrive -Name $driveName -PSProvider FileSystem -ErrorAction Stop
-$totalMem = [double]$os.TotalVisibleMemorySize * 1024
-$freeMem = [double]$os.FreePhysicalMemory * 1024
-$totalDisk = [double]$drive.Used + [double]$drive.Free
-[pscustomobject]@{
-  cpuPercent = [math]::Round($cpu, 1)
-  memoryTotal = [int64]$totalMem
-  memoryAvailable = [int64]$freeMem
-  memoryPercent = [math]::Round(($totalMem - $freeMem) * 100 / $totalMem, 1)
-  diskTotal = [int64]$totalDisk
-  diskFree = [int64]$drive.Free
-  diskPercent = [math]::Round(($totalDisk - [double]$drive.Free) * 100 / $totalDisk, 1)
-  diskPath = ($driveName + ':\\')
-} | ConvertTo-Json -Compress
-`;
-  return powershellJson<SystemSnapshot>(script, undefined, 30_000);
+  const systemDrive = (process.env.SystemDrive || 'C:').replace(/\\$/, '').replace(/:$/, '');
+  const drive = requestedDrive && /^[A-Za-z]:\\?$/.test(requestedDrive.trim())
+    ? requestedDrive.trim()[0].toUpperCase()
+    : (systemDrive[0] || 'C').toUpperCase();
+  const diskPath = `${drive}:\\`;
+  let diskTotal = 0;
+  let diskFree = 0;
+  try {
+    const stats = fs.statfsSync(diskPath);
+    diskTotal = stats.bsize * stats.blocks;
+    diskFree = stats.bsize * stats.bavail;
+  } catch {
+    // Sürücü okunamazsa alan bilgisi 0 kalır.
+  }
+  const memoryTotal = os.totalmem();
+  const memoryAvailable = os.freemem();
+  const memoryPercent = memoryTotal > 0 ? Math.round(((memoryTotal - memoryAvailable) * 1000) / memoryTotal) / 10 : 0;
+  const diskPercent = diskTotal > 0 ? Math.round(((diskTotal - diskFree) * 1000) / diskTotal) / 10 : 0;
+  return {
+    cpuPercent: await cpuPercent(),
+    memoryTotal,
+    memoryAvailable,
+    memoryPercent,
+    diskTotal,
+    diskFree,
+    diskPercent,
+    diskPath,
+  };
 }
 
 export async function drives(): Promise<string[]> {
