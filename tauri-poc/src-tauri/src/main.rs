@@ -3992,6 +3992,30 @@ fn crash_reports_delete_all() -> Value {
     json!({ "ok": true, "message": format!("{deleted} rapor silindi.") })
 }
 
+/// Kimliği verilen tek çökme raporunu siler.
+#[tauri::command]
+fn crash_reports_delete(id: String) -> Value {
+    let folder = app_data_dir().join("crash-reports");
+    let Ok(entries) = fs::read_dir(&folder) else {
+        return json!({ "ok": false, "message": "Çökme raporu klasörü bulunamadı." });
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.extension().map(|ext| ext.eq_ignore_ascii_case("json")).unwrap_or(false) { continue; }
+        let matches = fs::read_to_string(&path).ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|value| value.get("id").and_then(Value::as_str).map(|value| value == id))
+            .unwrap_or(false);
+        if matches {
+            return match fs::remove_file(&path) {
+                Ok(()) => json!({ "ok": true, "message": "Rapor silindi." }),
+                Err(error) => json!({ "ok": false, "message": error.to_string() }),
+            };
+        }
+    }
+    json!({ "ok": false, "message": "Çökme raporu bulunamadı." })
+}
+
 /// Aynı veri klasöründeki çökme raporlarını (JSON) en yeniden eskiye döner.
 #[tauri::command]
 fn crash_reports_list() -> Vec<Value> {
@@ -4268,6 +4292,7 @@ pub(crate) fn main() {
             dns_switch,
             dns_reset,
             crash_reports_list,
+            crash_reports_delete,
             crash_reports_delete_all,
             locale_list,
             locale_dictionary,

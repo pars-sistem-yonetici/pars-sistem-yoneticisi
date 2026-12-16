@@ -197,6 +197,7 @@
     appUpdateInstall: (filePath) => invoke('app_update_install', { filePath }),
     appUpdateFolder: () => invoke('app_update_folder'),
     crashReportsList: () => invoke('crash_reports_list'),
+    crashReportsDelete: (id) => invoke('crash_reports_delete', { id }),
     crashReportsDeleteAll: () => invoke('crash_reports_delete_all'),
     packageBackupList: () => invoke('package_backup_list'),
     packageBackupFolder: () => invoke('package_backup_folder'),
