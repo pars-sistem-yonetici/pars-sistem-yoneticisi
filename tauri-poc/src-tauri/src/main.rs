@@ -2149,6 +2149,53 @@ fn bloatware_remove(items: Vec<Value>) -> Vec<Value> {
     }).collect()
 }
 
+// ---------- Artık silme ----------
+
+/// Kaldırma artıklarını siler: kayıt girdileri için zorunlu `.reg` yedeği,
+/// dosya/klasörler için geri dönüşüm kutusu veya kalıcı silme.
+#[tauri::command]
+fn delete_leftovers(items: Vec<Value>, mode: String) -> Vec<Value> {
+    let mut results = Vec::new();
+    for item in items {
+        let path = item.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+        let kind = item.get("kind").and_then(Value::as_str).unwrap_or("file");
+        if kind != "registry" {
+            match file_delete(vec![path.clone()], Vec::new(), mode.clone()) {
+                Ok(mut rows) if !rows.is_empty() => results.push(rows.remove(0)),
+                _ => results.push(json!({ "path": path, "ok": false, "message": "Silme işlemi uygulanamadı." })),
+            }
+            continue;
+        }
+        let lower = path.to_lowercase();
+        let allowed = (lower.starts_with("hklm\\") || lower.starts_with("hkcu\\"))
+            && lower.contains("\\microsoft\\windows\\currentversion\\uninstall\\")
+            && !path.contains("..") && !path.contains(['"', '\r', '\n']);
+        if !allowed {
+            results.push(json!({ "path": path, "ok": false, "message": "İzin verilmeyen kayıt anahtarı; silinmedi." }));
+            continue;
+        }
+        let folder = PathBuf::from(registry_backup_path());
+        let _ = fs::create_dir_all(&folder);
+        let safe: String = path.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-') { c } else { '_' }).take(100).collect();
+        let backup = folder.join(format!("leftover_{safe}_{}.reg", now_seconds()));
+        let exported = Command::new("reg.exe")
+            .args(["export", &path, &backup.display().to_string(), "/y"])
+            .output().map(|output| output.status.success()).unwrap_or(false);
+        if !exported || !backup.exists() {
+            results.push(json!({ "path": path, "ok": false, "message": "Yedek alınamadı; silinmedi." }));
+            continue;
+        }
+        let deleted = Command::new("reg.exe").args(["delete", &path, "/f"]).output()
+            .map(|output| output.status.success()).unwrap_or(false);
+        results.push(json!({
+            "path": path,
+            "ok": deleted,
+            "message": if deleted { "Kayıt anahtarı silindi; yedek alındı." } else { "Kayıt anahtarı silinemedi." },
+        }));
+    }
+    results
+}
+
 // ---------- Sürücü yedeği ----------
 
 /// Yüklü üçüncü taraf sürücüleri DISM ile uygulama veri klasörüne aktarır.
@@ -3625,9 +3672,29 @@ pub(crate) fn run_engine_script(engine: &str, script: &str, timeout: Duration) -
     result.map(|_| text)
 }
 
+fn malware_cancelled() -> &'static Mutex<std::collections::HashSet<String>> {
+    static CANCELLED: std::sync::OnceLock<Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+    CANCELLED.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+/// Çalışan taramayı motorlar arasında durdurur; o an çalışan motor kendi zaman aşımıyla biter.
+#[tauri::command]
+fn cancel_malware_scan(request_id: String) {
+    if let Ok(mut set) = malware_cancelled().lock() { set.insert(request_id); }
+}
+
+fn malware_is_cancelled(request_id: &Option<String>) -> bool {
+    request_id.as_ref()
+        .map(|id| malware_cancelled().lock().map(|set| set.contains(id)).unwrap_or(false))
+        .unwrap_or(false)
+}
+
 /// Seçilen motorlarla salt-okunur kötü amaçlı yazılım denetimi yapar.
 #[tauri::command]
-fn malware_scan(engines: Vec<String>) -> Result<Value, String> {
+fn malware_scan(engines: Vec<String>, request_id: Option<String>) -> Result<Value, String> {
+    if let Some(id) = &request_id {
+        if let Ok(mut set) = malware_cancelled().lock() { set.remove(id); }
+    }
     let selected: Vec<&(&str, &str)> = MALWARE_ENGINES.iter()
         .filter(|(id, _)| engines.is_empty() || engines.iter().any(|engine| engine == id))
         .collect();
@@ -3635,6 +3702,7 @@ fn malware_scan(engines: Vec<String>) -> Result<Value, String> {
     let mut findings: Vec<Value> = Vec::new();
     let mut scanned = serde_json::Map::new();
     for (id, script) in selected {
+        if malware_is_cancelled(&request_id) { break; }
         let mut count = 0u64;
         match run_engine_script(id, script, Duration::from_secs(30)).and_then(|text| extract_json(&text)) {
             Ok(value) => {
@@ -4715,6 +4783,8 @@ pub(crate) fn main() {
             bloatware_remove,
             shell_ext_list,
             malware_scan,
+            cancel_malware_scan,
+            delete_leftovers,
             malware_quarantine,
             malware_quarantine_list,
             malware_quarantine_restore,
