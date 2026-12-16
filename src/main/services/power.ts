@@ -1,7 +1,19 @@
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import type { PowerPlan } from '../../shared/types';
 
 const POWER_GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** powercfg'i asenkron çalıştırır; ana süreç bekleme sırasında bloklanmaz. */
+function powercfg(args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile('powercfg.exe', args, {
+      encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15_000, windowsHide: true,
+    }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve(String(stdout ?? ''));
+    });
+  });
+}
 
 /**
  * `powercfg /list` çıktısını ayrıştırır. Başlık ve plan adı yerelleştirilebilir,
@@ -21,22 +33,17 @@ export function parsePowerPlans(output: string): PowerPlan[] {
   return plans;
 }
 
-export function listPowerPlans(): PowerPlan[] {
+export async function listPowerPlans(): Promise<PowerPlan[]> {
   try {
-    const output = execFileSync('powercfg.exe', ['/list'], {
-      encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15_000, windowsHide: true,
-    });
-    return parsePowerPlans(output);
+    return parsePowerPlans(await powercfg(['/list']));
   } catch {
     return [];
   }
 }
 
-export function setPowerPlan(guid: string): { ok: boolean; message: string } {
+export async function setPowerPlan(guid: string): Promise<{ ok: boolean; message: string }> {
   try {
-    execFileSync('powercfg.exe', ['/setactive', guid], {
-      encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15_000, windowsHide: true,
-    });
+    await powercfg(['/setactive', guid]);
     return { ok: true, message: 'Güç planı değiştirildi' };
   } catch (error) {
     return { ok: false, message: (error as Error).message };
