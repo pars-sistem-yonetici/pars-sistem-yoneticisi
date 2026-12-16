@@ -47,19 +47,31 @@
 
   const noopUnsubscribe = () => () => undefined;
 
+  /** Tauri olay aboneliği; olay altyapısı yoksa sessizce noop döner. */
+  const listen = (event, callback) => {
+    const events = window.__TAURI__ && window.__TAURI__.event;
+    if (!events || typeof events.listen !== 'function') return noopUnsubscribe();
+    let unlisten = null;
+    let closed = false;
+    events.listen(event, (message) => callback(message.payload)).then((fn) => {
+      if (closed) fn(); else unlisten = fn;
+    }).catch(() => undefined);
+    return () => { closed = true; if (unlisten) unlisten(); };
+  };
+
   const handlers = {
     capabilities: () => CAPABILITIES,
     platform: () => 'windows',
 
-    onLog: noopUnsubscribe,
-    onMaximizedChange: noopUnsubscribe,
-    onCloseRequest: noopUnsubscribe,
-    onNavigateTab: noopUnsubscribe,
-    onMalwareProgress: noopUnsubscribe,
-    onInstallProgress: noopUnsubscribe,
-    onUpdateQueueProgress: noopUnsubscribe,
-    onUpdateProgress: noopUnsubscribe,
-    onLeftoverProgress: noopUnsubscribe,
+    onLog: (callback) => listen('log', callback),
+    onMaximizedChange: (callback) => listen('window-maximized', callback),
+    onCloseRequest: (callback) => listen('window-close-request', callback),
+    onNavigateTab: (callback) => listen('navigation-tab', callback),
+    onMalwareProgress: (callback) => listen('malware-progress', callback),
+    onInstallProgress: (callback) => listen('install-progress', callback),
+    onUpdateQueueProgress: (callback) => listen('update-queue-progress', callback),
+    onUpdateProgress: (callback) => listen('update-progress', callback),
+    onLeftoverProgress: (callback) => listen('leftover-progress', callback),
 
     getSettings: async () => ({ ...DEFAULT_SETTINGS, ...(await invoke('settings_get')) }),
     setSettings: async (patch) => {
