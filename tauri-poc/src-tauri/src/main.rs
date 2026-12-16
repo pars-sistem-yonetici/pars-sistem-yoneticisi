@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -72,6 +72,15 @@ pub(crate) fn current_settings() -> Settings {
 /// PowerShell değişkenlerini güvenli tek tırnaklı literal olarak gömer.
 pub(crate) fn ps_literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
+}
+
+/// Arayüzün `LogEntry` sözleşmesiyle eşleşen günlük olayı yayar.
+fn emit_log(app: &tauri::AppHandle, scope: &str, line: &str) {
+    let _ = app.emit("log", json!({
+        "time": iso_timestamp(now_seconds()),
+        "scope": scope,
+        "line": line,
+    }));
 }
 
 pub(crate) fn sha256_hex(input: &str) -> String {
@@ -821,7 +830,7 @@ fn startup_list() -> Result<Value, String> {
 
 /// Başlangıç öğesini etkinleştirir/devre dışı bırakır. Özgün değer yedek anahtara yazılır.
 #[tauri::command]
-fn startup_set(item: Value, enabled: bool) -> Result<String, String> {
+fn startup_set(app: tauri::AppHandle, item: Value, enabled: bool) -> Result<String, String> {
     fn field<'a>(item: &'a Value, name: &str) -> Result<&'a str, String> {
         item.get(name).and_then(Value::as_str).filter(|value| !value.is_empty())
             .ok_or_else(|| format!("Başlangıç öğesi alanı eksik: {name}"))
@@ -930,6 +939,7 @@ Remove-ItemProperty -LiteralPath $path -Name $name
     if result.get("ok").and_then(Value::as_bool) != Some(true) {
         return Err("Başlangıç öğesi değiştirilemedi.".into());
     }
+    emit_log(&app, "başlangıç", &format!("{}: {message}", item.get("name").and_then(Value::as_str).unwrap_or("")));
     Ok(message.into())
 }
 
@@ -1086,7 +1096,7 @@ fn schedule_save(tasks: Vec<Value>) -> Result<Vec<Value>, String> {
 }
 
 #[tauri::command]
-fn schedule_run(task: Value) -> Result<Value, String> {
+fn schedule_run(app: tauri::AppHandle, task: Value) -> Result<Value, String> {
     let id = task.get("id").and_then(Value::as_str).unwrap_or("").to_string();
     let kind = task.get("kind").and_then(Value::as_str).unwrap_or("custom").to_string();
     let name = task.get("name").and_then(Value::as_str).unwrap_or(&id).to_string();
@@ -1105,7 +1115,7 @@ fn schedule_run(task: Value) -> Result<Value, String> {
                 "monthly-deep" => &["user_temp", "windows_temp", "thumbnails", "windows_update", "error_reports", "internet_cache", "dns", "winget_cache"],
                 _ => &["user_temp", "windows_temp", "thumbnails", "error_reports", "internet_cache", "dns"],
             };
-            disk_clean(keys.iter().map(|key| key.to_string()).collect(), None)
+            disk_clean(app.clone(), keys.iter().map(|key| key.to_string()).collect(), None)
                 .map(|results| format!("{name} tamamlandı: {} temizlik hedefi işlendi.", results.len()))
         }
     };
@@ -1726,24 +1736,54 @@ fn install_one(item: &Value, silent: bool, operation: &str) -> Value {
     })
 }
 
-#[tauri::command]
-fn install_queue(items: Vec<Value>, silent: bool, request_id: Option<String>) -> Vec<Value> {
-    items.iter().take_while(|_| !is_cancelled(&request_id)).map(|item| install_one(item, silent, "install")).collect()
+fn queue_with_progress(
+    app: &tauri::AppHandle,
+    items: Vec<Value>,
+    silent: bool,
+    request_id: Option<String>,
+    operation: &str,
+    event: &str,
+) -> Vec<Value> {
+    let request = request_id.clone().unwrap_or_default();
+    let total = items.len();
+    let mut results = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        if is_cancelled(&request_id) { break; }
+        let name = item.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+        let source = item.get("source").and_then(Value::as_str).unwrap_or("winget").to_string();
+        emit_log(app, "kurulum", &format!("Başlatılıyor: {name}"));
+        let _ = app.emit(event, json!({
+            "requestId": request, "index": index, "total": total, "name": name, "source": source,
+            "percent": 0, "speed": "", "line": format!("Başlatılıyor: {name}"), "phase": "start",
+        }));
+        let result = install_one(item, silent, operation);
+        let ok = result.get("ok").and_then(Value::as_bool).unwrap_or(false);
+        let message = result.get("message").and_then(Value::as_str).unwrap_or("").to_string();
+        emit_log(app, "kurulum", &format!("{name}: {message}"));
+        let _ = app.emit(event, json!({
+            "requestId": request, "index": index, "total": total, "name": name, "source": source,
+            "percent": 100, "speed": "", "line": message, "phase": "done", "ok": ok,
+        }));
+        results.push(result);
+    }
+    results
 }
 
 #[tauri::command]
-fn update_queue(items: Vec<Value>, silent: bool, request_id: Option<String>) -> Vec<Value> {
+fn install_queue(app: tauri::AppHandle, items: Vec<Value>, silent: bool, request_id: Option<String>) -> Vec<Value> {
+    queue_with_progress(&app, items, silent, request_id, "install", "install-progress")
+}
+
+#[tauri::command]
+fn update_queue(app: tauri::AppHandle, items: Vec<Value>, silent: bool, request_id: Option<String>) -> Vec<Value> {
     let ignored: Vec<String> = ignored_updates_list().iter()
         .map(|rule| rule.get("ident").and_then(Value::as_str).unwrap_or("").to_lowercase())
         .filter(|ident| !ident.is_empty()).collect();
-    items.iter()
-        .take_while(|_| !is_cancelled(&request_id))
-        .filter(|item| {
-            let ident = item.get("ident").and_then(Value::as_str).unwrap_or("").to_lowercase();
-            !ignored.contains(&ident)
-        })
-        .map(|item| install_one(item, silent, "upgrade"))
-        .collect()
+    let filtered: Vec<Value> = items.into_iter().filter(|item| {
+        let ident = item.get("ident").and_then(Value::as_str).unwrap_or("").to_lowercase();
+        !ignored.contains(&ident)
+    }).collect();
+    queue_with_progress(&app, filtered, silent, request_id, "upgrade", "update-queue-progress")
 }
 
 #[tauri::command]
@@ -2752,7 +2792,7 @@ fn disk_scan(drives: Option<Vec<String>>) -> Vec<Value> {
 /// Seçilen temizlik hedeflerini yürütür: klasör içeriklerini siler, özel eylemleri çalıştırır.
 /// Sonuç her hedef için `CleanResult` biçimindedir; kısmi hatalar hedef bazında raporlanır.
 #[tauri::command]
-fn disk_clean(keys: Vec<String>, recycle_drives: Option<Vec<String>>) -> Result<Vec<Value>, String> {
+fn disk_clean(app: tauri::AppHandle, keys: Vec<String>, recycle_drives: Option<Vec<String>>) -> Result<Vec<Value>, String> {
     let selected: std::collections::HashSet<String> = keys.into_iter().collect();
     let mut results = Vec::new();
     for rule in cleanup_rules().into_iter().filter(|rule| selected.contains(rule.key)) {
@@ -2811,16 +2851,18 @@ fn disk_clean(keys: Vec<String>, recycle_drives: Option<Vec<String>>) -> Result<
                 }
             }
         }
+        let message = if errors == 0 {
+            format!("{}: {:.1} MB temizlendi.", rule.name, freed as f64 / 1_048_576.0)
+        } else {
+            format!("{}: {} öğe silinemedi (yönetici izni gerekebilir).", rule.name, errors)
+        };
+        emit_log(&app, "disk", &message);
         results.push(json!({
             "key": rule.key,
             "name": rule.name,
             "ok": errors == 0,
             "freed": freed,
-            "message": if errors == 0 {
-                format!("{}: {:.1} MB temizlendi.", rule.name, freed as f64 / 1_048_576.0)
-            } else {
-                format!("{}: {} öğe silinemedi (yönetici izni gerekebilir).", rule.name, errors)
-            },
+            "message": message,
         }));
     }
     Ok(results)
@@ -4297,15 +4339,19 @@ foreach ($idx in $indexes) {{
 }
 
 #[tauri::command]
-fn dns_switch(id: String) -> Result<Value, String> {
+fn dns_switch(app: tauri::AppHandle, id: String) -> Result<Value, String> {
     let provider = DNS_PROVIDER_DATA.iter().find(|(item, _, _, _)| *item == id)
         .copied().ok_or("Bilinmeyen DNS sağlayıcısı.")?;
-    dns_change(Some(provider), "switch")
+    let result = dns_change(Some(provider), "switch")?;
+    emit_log(&app, "dns", result.get("message").and_then(Value::as_str).unwrap_or("DNS değiştirildi."));
+    Ok(result)
 }
 
 #[tauri::command]
-fn dns_reset() -> Result<Value, String> {
-    dns_change(None, "reset")
+fn dns_reset(app: tauri::AppHandle) -> Result<Value, String> {
+    let result = dns_change(None, "reset")?;
+    emit_log(&app, "dns", result.get("message").and_then(Value::as_str).unwrap_or("DNS sıfırlandı."));
+    Ok(result)
 }
 
 /// Çökme raporu klasöründeki JSON dosyalarını siler.
