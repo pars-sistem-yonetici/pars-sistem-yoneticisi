@@ -1,7 +1,0 @@
-{
-  "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "default",
-  "description": "Arayüzün günlük ve ilerleme olaylarını dinleyebilmesi için temel izinler.",
-  "windows": ["*"],
-  "permissions": ["core:event:default"]
-}
