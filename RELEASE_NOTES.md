@@ -1,23 +1,17 @@
-# Pars Sistem Yöneticisi 3.2.1
+# Pars Sistem Yöneticisi 3.2.2
 
-Bu sürüm güvenlik sertleştirmesi ve performans iyileştirmeleri içerir.
+Bu sürüm arayüz ve pencere düzeltmeleri içerir.
 
-## Güvenlik
+## Arayüz
 
-- **Electron 45 ve electron-builder 26:** Bilinen bağımlılık açıkları kapatıldı (kritik açık kalmadı).
-- **Sandbox:** Arayüz süreci `sandbox: true` ile çalışır; preload tek dosyaya paketlendi.
-- **Pencere koruması:** Dış bağlantılar yalnızca izinli HTTPS adresleri için ve varsayılan tarayıcıda açılır; uygulama içi gezinme engellenir.
+- **Uygulama Kütüphanesi:** Bilgisayarda kurulu olan uygulamalar artık yeşil vurgulu kart ve “kurulu” rozetiyle gösterilir. Eşleşme winget kimliğine ek olarak uygulama adından da yapılır (“7-Zip 26.06 (x64)” ~ “7-Zip”).
 
-## Performans
+## Pencere
 
-- **Sistem anlık görüntüsü** yerel Node API'lerine taşındı: her 15 saniyede bir çalışan 3-4 saniyelik PowerShell çağrısı yerine ~200 ms'lik yerel ölçüm.
-- **Disk analizi, dosya taraması ve temizlik hedefi taramaları** async dosya sistemiyle çalışır; uzun taramalar sırasında ana süreç artık kilitlenmiyor.
-- **Zamanlayıcılar** üst üste binmiyor, pencere gizliyken duruyor ve ölçüm aralıkları büyütüldü.
-- **Arayüz:** İşlem satırları ve avatarlar memoize edildi, uzun tablolar için boyama izolasyonu eklendi.
-- **Açılış:** Ağır güncelleme ve uygulama taramaları ilk çizimden sonra başlıyor.
+- Çerçevesiz pencerede Windows vurgu rengiyle çizilen kenarlık kaldırıldı. Bu mod pencere gölgesini ve kenarlardan sürükleyerek boyutlandırmayı devre dışı bırakır; büyütme düğmesi çalışmaya devam eder.
 
 ## Doğrulama
 
 - `npm test`: 14/14 geçti.
-- 25 salt-okunur API kanalı, 27 sekme ve izleyici penceresi: 0 hata, 0 konsol hatası.
+- 27 sekmeli arayüz, 25 salt-okunur API kanalı ve izleyici penceresi taraması: 0 hata, 0 konsol hatası.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.

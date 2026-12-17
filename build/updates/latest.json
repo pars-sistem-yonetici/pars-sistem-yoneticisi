@@ -1,13 +1,13 @@
 {
-  "version": "3.2.1",
-  "notes": "Güvenlik ve performans: Electron 45, sandbox'lı arayüz, async dosya taramaları ve yerel sistem ölçümü.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.2.1.exe",
-  "sha512": "332fe2f437573ca5354d4f47190dc5cf008664e1567020c6bebf07c8b7a423e583b902c41d57b616d11d12e9639078def9437eaac731c4e30e75dcece2f7beff",
-  "sha256": "816c9b4ce2b63c0a2a33045542ea5b317b6f140a3a63341dd43ef06ba1078e02",
-  "size": 124552657,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.1/Pars.Sistem.Yoneticisi.Setup.3.2.1.exe",
+  "version": "3.2.2",
+  "notes": "Kütüphanede kurulu uygulamalar yeşil vurguyla gösterilir; pencere kenarlığı düzeltildi.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.2.exe",
+  "sha512": "6b6b6d73a1430a4b94d0b186805a8bba9e760c7562e51c9ba43f8cd48660c151b26eaf56304581181781517ebafd2dfee486c4eeee96ccaf2183ed088226be44",
+  "sha256": "42a81bb2001dd07a6bff981919ebdf615e43541bcd455b301a37f886b67f4621",
+  "size": 124552788,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.2/Pars.Sistem.Yoneticisi.Setup.3.2.2.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "16dffdbde75e79c9794ee12af4659492ec08a031b6d9725cbdd2ddf945dba282",
-  "portableSize": 112541036,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.1/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "e9d1e4c7506c0244d8cad3cb37f1b5269deaad8128872f1bc21270b9bdd7b66e",
+  "portableSize": 112540141,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.2/ParsSistemYoneticisi-Portable.exe"
 }
