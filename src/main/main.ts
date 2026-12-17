@@ -286,6 +286,7 @@ function createWindow(): void {
     minHeight: 640,
     title: m('Pars Sistem Yöneticisi', 'Pars System Manager'),
     frame: false,
+    thickFrame: false,
     backgroundColor: themeBackground(settingsService.getSettings().theme),
     autoHideMenuBar: true,
     icon: path.join(__dirname, '..', '..', 'dist', 'icon.ico'),
