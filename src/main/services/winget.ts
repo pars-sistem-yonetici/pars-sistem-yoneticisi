@@ -185,12 +185,13 @@ function silentFlag(silent: boolean): string[] {
 }
 
 export async function install(ident: string, silent: boolean, onLine?: LogFn): Promise<number> {
-  const result = await run(['install', '--id', requireIdent(ident, m('Kurulum', 'Installation')), '--exact', ...AGREEMENTS, ...QUIET, ...silentFlag(silent)], onLine);
+  // Kaynak açıkça winget: taze kurulumlarda msstore kaynağının bayat sertifikası hatayı tetiklemesin.
+  const result = await run(['install', '--id', requireIdent(ident, m('Kurulum', 'Installation')), '--exact', '--source', 'winget', ...AGREEMENTS, ...QUIET, ...silentFlag(silent)], onLine);
   return result.code;
 }
 
 export async function upgrade(pkg: Package, silent: boolean, onLine?: LogFn): Promise<number> {
-  const result = await run(['upgrade', ...targetArgs(pkg), ...AGREEMENTS, ...QUIET, ...silentFlag(silent)], onLine);
+  const result = await run(['upgrade', ...targetArgs(pkg), '--source', 'winget', ...AGREEMENTS, ...QUIET, ...silentFlag(silent)], onLine);
   return result.code;
 }
 

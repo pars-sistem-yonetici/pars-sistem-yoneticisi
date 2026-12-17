@@ -80,6 +80,21 @@ function phasePercent(line: string, current: number): number {
   return current;
 }
 
+/** Kurulum çıkış kodunu okunabilir nedene çevirir; bilinmeyen kodlar onaltılıkla gösterilir. */
+function installCodeMessage(code: number): string {
+  const unsigned = code >>> 0;
+  if (unsigned === 0x8A15005E) {
+    return m(
+      'winget kaynak sertifikası doğrulanamadı. winget/App Installer güncelleyin, sonra "winget source reset --force" ve "winget source update" çalıştırın.',
+      'winget source certificate could not be verified. Update App Installer, then run "winget source reset --force" and "winget source update".',
+    );
+  }
+  return mf('Çıkış kodu {code} (0x{hex})', 'Exit code {code} (0x{hex})', {
+    code,
+    hex: unsigned.toString(16).toUpperCase().padStart(8, '0'),
+  });
+}
+
 function commandFor(source: PackageSource, ident: string, silent: boolean): { command: string; args: string[] } {
   switch (source) {
     case 'winget':
@@ -255,7 +270,7 @@ async function runQueue(
         recordPendingRestart({ name: task.name, ident: task.ident, source: task.source, operation, code });
       }
       percent = 100;
-      const message = ok ? task.doneText : mf('Çıkış kodu {code}', 'Exit code {code}', { code });
+      const message = ok ? task.doneText : installCodeMessage(code);
       emit('done', message, ok);
       results.push({
         name: task.name, ident: task.ident, source: task.source,
