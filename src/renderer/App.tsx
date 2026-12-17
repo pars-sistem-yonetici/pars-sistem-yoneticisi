@@ -483,6 +483,11 @@ function installedIdSet(list: InstalledApp[]): Set<string> {
   return new Set(list.flatMap((app) => (app.ident ? [app.ident, `winget:${app.ident}`] : [])));
 }
 
+/** Katalog adıyla kurulu uygulama adını karşılaştırmak için sadeleştirir ("7-Zip (x64)" → "7 zip x64"). */
+function catalogMatchKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
 function pkgKey(pkg: Package): string {
   return `${pkg.source || 'winget'}:${pkg.ident || pkg.name}`;
 }
@@ -979,7 +984,20 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Package[]>([]);
   const [installedIds, setInstalledIds] = useState<Set<string>>(new Set());
-  const [recCategory, setRecCategory] = useState('Tümü');
+  // Katalog kartı kurulu mu: winget kimliği ya da ad eşleşmesi ("7-Zip 26.06 (x64)" ~ "7-Zip").
+  const installedCatalog = useMemo(() => {
+    const keys = new Set(installedIds);
+    const names = apps.map((app) => catalogMatchKey(app.name)).filter(Boolean);
+    const result = new Set<string>();
+    for (const item of CATALOG) {
+      const key = recKey(item);
+      const name = catalogMatchKey(item.name);
+      if (keys.has(key) || keys.has(item.ident) || (name && names.some((entry) => entry === name || entry.startsWith(`${name} `)))) {
+        result.add(key);
+      }
+    }
+    return result;
+  }, [apps, installedIds]);  const [recCategory, setRecCategory] = useState('Tümü');
   const [recQuery, setRecQuery] = useState('');
   const [selectedRec, setSelectedRec] = useState<Set<string>>(new Set());
   const [recSource, setRecSource] = useState<'all' | PackageSource>('all');
@@ -4051,7 +4069,7 @@ export default function App() {
                         {recSource !== 'all' && <span className="library-group-source">{sourceLabel(recSource)}</span>}
                       </div>
                       {items.map((item) => {
-                        const installed = installedIds.has(recKey(item));
+                        const installed = installedCatalog.has(recKey(item));
                         const key = recKey(item);
                         return (
                           <div

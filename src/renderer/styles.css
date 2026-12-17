@@ -873,7 +873,12 @@ tbody tr:last-child td { border-bottom: none; }
   background: linear-gradient(180deg, var(--panel-2), var(--panel)); transition: .16s ease;
 }
 .software-card:hover { border-color: rgba(var(--accent-rgb), .55); transform: translateY(-2px); }
-.software-card.installed { border-color: rgba(var(--green-rgb), .35); }
+.software-card.installed {
+  border-color: rgba(var(--green-rgb), .45);
+  background: linear-gradient(180deg, rgba(var(--green-rgb), .10), rgba(var(--green-rgb), .03)), linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+.software-card.installed .software-title b { color: var(--green); }
+.software-card.installed .software-head .avatar { box-shadow: 0 0 0 2px rgba(var(--green-rgb), .28); }
 .software-head { display: flex; align-items: center; gap: 10px; }
 .software-head .avatar { width: 32px; height: 32px; flex-basis: 32px; }
 .software-title { flex: 1; min-width: 0; }
