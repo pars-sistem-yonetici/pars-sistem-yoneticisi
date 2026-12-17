@@ -1,17 +1,13 @@
-# Pars Sistem Yöneticisi 3.2.2
+# Pars Sistem Yöneticisi 3.2.3
 
-Bu sürüm arayüz ve pencere düzeltmeleri içerir.
+Bu sürüm winget kurulum hatalarını giderir.
 
-## Arayüz
+## Düzeltmeler
 
-- **Uygulama Kütüphanesi:** Bilgisayarda kurulu olan uygulamalar artık yeşil vurgulu kart ve “kurulu” rozetiyle gösterilir. Eşleşme winget kimliğine ek olarak uygulama adından da yapılır (“7-Zip 26.06 (x64)” ~ “7-Zip”).
-
-## Pencere
-
-- Çerçevesiz pencerede Windows vurgu rengiyle çizilen kenarlık kaldırıldı. Bu mod pencere gölgesini ve kenarlardan sürükleyerek boyutlandırmayı devre dışı bırakır; büyütme düğmesi çalışmaya devam eder.
+- **winget kurulumu:** Kurulum ve güncelleme komutları artık açıkça `--source winget` kullanır; taze kurulumlarda msstore kaynağının bayat sertifikası kurulumu engelleyemez.
+- **Okunabilir hata:** Kurulum başarısız olduğunda yalnızca sayı yerine nedeni gösterilir. Örneğin `0x8A15005E` için “winget kaynak sertifikası doğrulanamadı” açıklaması ve `winget source reset --force` önerisi görünür; diğer kodlar `Çıkış kodu X (0xXXXXXXXX)` biçiminde onaltılık değerle raporlanır.
 
 ## Doğrulama
 
 - `npm test`: 14/14 geçti.
-- 27 sekmeli arayüz, 25 salt-okunur API kanalı ve izleyici penceresi taraması: 0 hata, 0 konsol hatası.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.

@@ -1,13 +1,13 @@
 {
-  "version": "3.2.2",
-  "notes": "Kütüphanede kurulu uygulamalar yeşil vurguyla gösterilir; pencere kenarlığı düzeltildi.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.2.2.exe",
-  "sha512": "6b6b6d73a1430a4b94d0b186805a8bba9e760c7562e51c9ba43f8cd48660c151b26eaf56304581181781517ebafd2dfee486c4eeee96ccaf2183ed088226be44",
-  "sha256": "42a81bb2001dd07a6bff981919ebdf615e43541bcd455b301a37f886b67f4621",
-  "size": 124552788,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.2/Pars.Sistem.Yoneticisi.Setup.3.2.2.exe",
+  "version": "3.2.3",
+  "notes": "winget kurulumları kaynak doğrulama hatasına takılmaz; hata kodları okunabilir açıklamayla gösterilir.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.3.exe",
+  "sha512": "236440ed067ba19d7f70427b3a3dae3a7ee8b8c381e41e12b4099198c791d5fece081041fbc6fa1317dff440b90a0e394cd7bfc7cb6a1c4f3701a0a9bb596d1e",
+  "sha256": "bebf9129eb03eca98c04b568fac3fb2902b97323ef6111734b8ff17962cd9b3c",
+  "size": 124553169,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.3/Pars.Sistem.Yoneticisi.Setup.3.2.3.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "e9d1e4c7506c0244d8cad3cb37f1b5269deaad8128872f1bc21270b9bdd7b66e",
-  "portableSize": 112540141,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.2/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "820027ab75983060216ec77abede2bdba22d38b8ccfaff4f1c9422d1e1a92eb8",
+  "portableSize": 112544742,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.3/ParsSistemYoneticisi-Portable.exe"
 }
