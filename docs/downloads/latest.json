@@ -1,13 +1,13 @@
 {
-  "version": "3.2.6",
-  "notes": "Disk bilgisi kartı tek bir alt çağrı başarısız olduğunda artık boşalmıyor; sistem sürücüsü yedeği gösterilir.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.2.6.exe",
-  "sha512": "8e335a9c3929039fa49ed314e00e08a53ef5fcf6439a71116ab87d9d8916d444839c49944c2a2f496c35b0e7e52c319cc89c52d67559f4425e2081f6ac36166f",
-  "sha256": "be2ab1b280094d089e481e55a75fdcb195839a3c8fdbde3c76277048b7e7137e",
-  "size": 124552536,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.6/Pars.Sistem.Yoneticisi.Setup.3.2.6.exe",
+  "version": "3.2.7",
+  "notes": "Yeni Ember Instrument arayüzü; kütüphane kurulu uygulamaları gizler; CPU yüzdesi düzeltildi.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.7.exe",
+  "sha512": "f11f1dfed230bdde830037511eb1f8a82d446c620692834bfcc722f9b09e3a5d5ec5cb94eb4a67bc3a2aa45221af04134a84926e088ece31c4a8e4fb0b36223e",
+  "sha256": "6ab08b2d695d0c35e03fb89959d7f27a9c52bebd4f3be98343cd50d4e390a067",
+  "size": 124553445,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.7/Pars.Sistem.Yoneticisi.Setup.3.2.7.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "6b9742bef5ba7271e43fbd346fc0f0eb589fd819df6dc25db3d34b3109dc21c9",
-  "portableSize": 112543670,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.6/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "df70898f45f4b07b4fe1e32f989d737d93c53f9324b8f647462503a5133b42f2",
+  "portableSize": 112542553,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.7/ParsSistemYoneticisi-Portable.exe"
 }

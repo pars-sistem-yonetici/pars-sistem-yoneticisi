@@ -5,7 +5,7 @@ export const EN: Record<string, string> = {
   // Ortak
   'Pars Sistem Yöneticisi': 'Pars System Manager',
   'Sistem Bakım Merkezi': 'System Maintenance Center',
-  'Sistem Bakım Merkezi · v3.2.6': 'System Maintenance Center · v3.2.6',
+  'Sistem Bakım Merkezi · v3.2.7': 'System Maintenance Center · v3.2.7',
   'Sistem bakım ve yazılım yönetimi paneli': 'System maintenance and software management panel',
   'Paket yöneticisi durumu': 'Package manager status',
   'Salt okunur': 'Read-only',
