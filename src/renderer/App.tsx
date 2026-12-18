@@ -2217,6 +2217,8 @@ export default function App() {
     const query = recQuery.toLocaleLowerCase(locale).trim();
     const categoryOrder = new Map(CATEGORIES.map((category, index) => [category, index]));
     return CATALOG.filter((item) =>
+      // Kurulu uygulamalar kütüphanede listelenmez; kurulum bitince listeden düşer.
+      !installedCatalog.has(recKey(item)) &&
       (recCategory === 'Tümü' || item.category === recCategory) &&
       (recSource === 'all' || (item.source ?? 'winget') === recSource) &&
       (!query || `${catalogText(item.name, lang)} ${item.ident} ${catalogText(item.description, lang)} ${catalogText(item.category, lang)}`.toLocaleLowerCase(locale).includes(query)))
@@ -2225,7 +2227,7 @@ export default function App() {
         const right = categoryOrder.get(b.category) ?? CATEGORIES.length;
         return left - right || catalogText(a.name, lang).localeCompare(catalogText(b.name, lang), locale);
       });
-  }, [lang, recCategory, recQuery, recSource]);
+  }, [installedCatalog, lang, recCategory, recQuery, recSource]);
 
   /** Sekmelerdeki kategori sırasıyla aynı sıralamada kart üstü başlıkları üretir. */
   const groupedRecommended = useMemo(() => {
@@ -2258,7 +2260,7 @@ export default function App() {
   }
 
   function addKitToSelection(kit: (typeof KITS)[number]) {
-    const keys = kitItems(kit).map(recKey);
+    const keys = kitItems(kit).map(recKey).filter((key) => !installedCatalog.has(key));
     setSelectedRec((prev) => {
       if (keys.every((key) => prev.has(key))) return prev;
       const next = new Set(prev);
@@ -4035,7 +4037,7 @@ export default function App() {
                 </div>
                 <div className="kit-grid">
                   {KITS.map((kit) => {
-                    const items = kitItems(kit);
+                    const items = kitItems(kit).filter((item) => !installedCatalog.has(recKey(item)));
                     const added = items.length > 0 && items.every((item) => selectedRec.has(recKey(item)));
                     return (
                       <button
@@ -4043,7 +4045,7 @@ export default function App() {
                         type="button"
                         className={`kit-card ${added ? 'added' : ''}`}
                         aria-pressed={added}
-                        disabled={added}
+                        disabled={added || !items.length}
                         aria-label={added ? t('Eklendi') : tf('{kit} kitini seçime ekle', { kit: t(kit.name) })}
                         onClick={() => addKitToSelection(kit)}
                       >
