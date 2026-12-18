@@ -3010,7 +3010,7 @@ export default function App() {
             aria-label={t(navCollapsed ? 'Sekmeleri genişlet' : 'Sekmeleri daralt')}
             aria-expanded={!navCollapsed}
             onClick={() => setNavCollapsed((value) => !value)}
-          ><UiIcon label={navCollapsed ? 'Sekmeleri genişlet' : 'Sekmeleri daralt'} /></button>
+          ><UiIcon icon="ChevronsRight" /></button>
         </div>
         <nav>
           <button

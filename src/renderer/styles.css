@@ -1587,6 +1587,8 @@ code, pre, .mono, kbd, .badge, .chip { font-family: var(--font-mono); }
   padding: 16px 10px 10px;
   background: var(--sidebar-top);
   border-right: 1px solid var(--stroke-1);
+  transition: width var(--motion-base) var(--ease-out), flex-basis var(--motion-base) var(--ease-out),
+    padding var(--motion-base) var(--ease-out);
 }
 .brand { gap: 11px; padding: 0 6px 18px; }
 .brand-mark {
@@ -1618,7 +1620,27 @@ code, pre, .mono, kbd, .badge, .chip { font-family: var(--font-mono); }
 .nav-icon { width: 20px; height: 20px; flex-basis: 20px; border-radius: 4px; background: transparent; font-size: 13px; }
 .nav-item.active .nav-icon { background: transparent; color: var(--accent); }
 .nav-item-home { margin-bottom: 4px; border-bottom: 1px solid var(--stroke-1); border-radius: var(--radius-sm); padding: 8px 9px 10px; }
-.nav-toggle { width: 26px; height: 26px; border-radius: var(--radius-sm); }
+/* Sekme daraltma düğmesi: yuvarlak enstrüman kontrolü, ok 180° döner */
+.nav-toggle {
+  margin-left: auto; width: 26px; height: 26px; flex: 0 0 26px;
+  display: grid; place-items: center;
+  border: 1px solid var(--stroke-2); border-radius: 50%;
+  background: transparent; color: var(--muted); cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out),
+    background var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+}
+.nav-toggle:hover { color: var(--accent); border-color: rgba(var(--accent-rgb), .55); background: var(--accent-soft); }
+.nav-toggle:active { transform: scale(.9); }
+.nav-toggle .ui-icon {
+  font-size: 14px; animation: none;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.sidebar.collapsed .nav-toggle .ui-icon { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .nav-toggle, .nav-toggle .ui-icon { transition: none; }
+  .sidebar.collapsed .nav-toggle .ui-icon { transform: none; }
+}
 .sidebar-bottom, .sidebar-foot { border-top: 1px solid var(--stroke-1); }
 .sidebar-foot { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .04em; color: var(--muted); }
 
