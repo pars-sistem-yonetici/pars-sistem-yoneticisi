@@ -1,18 +1,15 @@
-# Pars Sistem Yöneticisi 3.2.7
+# Pars Sistem Yöneticisi 3.2.8
 
-Bu sürüm yeni arayüz tasarımını ve kitaplık iyileştirmelerini içerir.
+Bu sürüm arayüz ince ayarlarını içerir.
 
 ## Arayüz
 
-- **Yeni tasarım sistemi (Ember Instrument):** Sıcak grafit/kağıt zeminler, tek sinyal turuncusu, Bahnschrift + Cascadia tipografisi, kare kontroller, ince çizgili paneller ve LED segmentli ölçüm çubukları. Açık ve koyu tema birlikte yenilendi.
-- **Uygulama Kütüphanesi:** Kurulu uygulamalar listede gösterilmez; kurulum tamamlanınca otomatik olarak listeden düşer. Hazır kitler kurulu uygulamaları atlar.
-
-## Düzeltmeler
-
-- **CPU yüzdesi:** Windows'ta kernel süresi boşta kalma süresini de kapsadığı için değer şişiyordu; hesap düzeltildi.
+- **Sekme daraltma düğmesi:** Yuvarlak enstrüman kontrolüne dönüştürüldü; kenar çubuğu yumuşak genişleyip daralıyor ve ok 180° dönüyor (hareket azaltma tercihine saygılı).
+- **Üst çubuk hizası:** Sağ üstteki güncelleme bilgisi, arama düğmesi ve sayaç aynı eksene hizalandı; indirme durumu bloğu üst çubuğu artık büyütmüyor.
+- **CPU yüzdesi:** Sistem ölçüm formülü doğrulandı ve tutarlı hâle getirildi.
 
 ## Doğrulama
 
 - `npm test`: 14/14 geçti.
-- Açık/koyu tema ekran görüntüleriyle görsel kontrol; kütüphanede kurulu kart sayısı 0 (302 kart) doğrulandı.
+- Üst çubuk hizası CDP ile ölçüldü (arama düğmesi ve sayaç aynı merkezde).
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.
