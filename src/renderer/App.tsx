@@ -1733,7 +1733,7 @@ export default function App() {
     const content = format === 'json'
       ? JSON.stringify({
         generatedAt: new Date().toISOString(),
-        version: '3.2.5',
+        version: '3.2.6',
         engines: malwareEngines.map(engineLabel),
         scanned: malwareResult?.scanned ?? {},
         totalFindings: malwareResult?.findings.length ?? 0,
@@ -1930,16 +1930,25 @@ export default function App() {
 
   const refreshSnapshot = useCallback(async () => {
     setDrivesLoading(true);
-    try { setSnapshot(await api.systemSnapshot(settings?.drive)); } catch { /* sessiz */ }
+    let main: SystemSnapshot | null = null;
+    try { main = await api.systemSnapshot(settings?.drive); setSnapshot(main); } catch { /* sessiz */ }
+    // Her alt çağrı bağımsız: etiket veya tek sürücü hatası disk kartını boşaltmaz.
     try {
-      const [list, labels] = await Promise.all([api.systemDrives(), api.systemDriveLabels()]);
+      const list = await api.systemDrives();
       if (list.length) setDrives(list);
-      setDriveLabels(labels);
+      try { setDriveLabels(await api.systemDriveLabels()); } catch { /* etiketler opsiyonel */ }
       const results = await Promise.all(list.slice(0, 12).map(async (drive) => {
         try { return await api.systemSnapshot(drive); } catch { return null; }
       }));
-      setDriveSnapshots(results.filter((item): item is SystemSnapshot => !!item));
-    } catch { /* sessiz */ } finally {
+      const valid = results.filter((item): item is SystemSnapshot => !!item);
+      setDriveSnapshots((prev) => {
+        if (valid.length) return valid;
+        if (prev.length) return prev;
+        return main ? [main] : [];
+      });
+    } catch {
+      setDriveSnapshots((prev) => (prev.length ? prev : main ? [main] : []));
+    } finally {
       setDrivesLoading(false);
     }
   }, [settings?.drive]);
@@ -3078,7 +3087,7 @@ export default function App() {
           </div>
           <div className="sidebar-foot">
             <span className="dot" style={{ background: 'var(--accent)' }} />
-            {t('Sistem Bakım Merkezi · v3.2.5')}
+            {t('Sistem Bakım Merkezi · v3.2.6')}
           </div>
         </div>
       </aside>
