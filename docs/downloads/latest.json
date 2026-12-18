@@ -1,13 +1,13 @@
 {
-  "version": "3.2.3",
-  "notes": "winget kurulumları kaynak doğrulama hatasına takılmaz; hata kodları okunabilir açıklamayla gösterilir.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.2.3.exe",
-  "sha512": "236440ed067ba19d7f70427b3a3dae3a7ee8b8c381e41e12b4099198c791d5fece081041fbc6fa1317dff440b90a0e394cd7bfc7cb6a1c4f3701a0a9bb596d1e",
-  "sha256": "bebf9129eb03eca98c04b568fac3fb2902b97323ef6111734b8ff17962cd9b3c",
-  "size": 124553169,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.3/Pars.Sistem.Yoneticisi.Setup.3.2.3.exe",
+  "version": "3.2.4",
+  "notes": "Anasayfadaki sürücü güncellemesi ve kayıt sorunu göstergeleri kaldırıldı.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.4.exe",
+  "sha512": "8c56ce6221c793ff1f331b8729e6e40a2044ad69146e4fb50acc20ff6ab81a661fdba1f18d945686cb210a3340df2c0c043d63ba083d52ab93dc6c9c695df785",
+  "sha256": "87eb8033f74e07b3d75306991a3d95e8dee7c05cb655d3d0edc4fd16ea7e282a",
+  "size": 124553092,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.4/Pars.Sistem.Yoneticisi.Setup.3.2.4.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "820027ab75983060216ec77abede2bdba22d38b8ccfaff4f1c9422d1e1a92eb8",
-  "portableSize": 112544742,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.3/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "16a458e787c95a936af3bf67ab46e0fc9ece8234dc4c9334c02141925054bc11",
+  "portableSize": 112543205,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.4/ParsSistemYoneticisi-Portable.exe"
 }
