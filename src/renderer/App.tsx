@@ -3101,8 +3101,6 @@ export default function App() {
               <UiIcon icon="Search" />{t('Ara…')}<kbd>Ctrl K</kbd>
             </button>
             <span><b>{updates.length}</b> {t('güncelleme')}</span>
-            <span><b>{driverScan?.updates.length ?? 0}</b> {t('sürücü güncellemesi')}</span>
-            <span><b>{regIssues.length || regStats?.broken || 0}</b> {t('kayıt sorunu')}</span>
             {updateDownloading && (
               <div className="update-download" role="status" aria-live="polite">
                 <div className="update-download-head">
@@ -3160,7 +3158,6 @@ export default function App() {
                     <span className="health-factor"><b>{updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length}</b>{t('güncelleme')}</span>
                     <span className="health-factor"><b>{malwareFindings.filter((f) => f.severity === 'critical').length}</b>{t('kritik bulgu')}</span>
                     <span className="health-factor"><b>{driveSnapshots.filter((s) => s.diskPercent > 85).length}</b>{t('dolu disk')}</span>
-                    <span className="health-factor"><b>{regIssues.filter((i) => i.risk === 'critical').length}</b>{t('kayıt sorunu')}</span>
                   </div>
                 </div>
               </div>
@@ -3220,9 +3217,7 @@ export default function App() {
                   <dl className="summary">
                     <div><dt>{t('Kurulu uygulama')}</dt><dd>{apps.length}</dd></div>
                     <div><dt>{t('Güncelleme bekleyen')}</dt><dd>{updates.length}</dd></div>
-                    <div><dt>{t('Sürücü güncellemesi')}</dt><dd>{driverScan?.updates.length ?? 0}</dd></div>
                     <div><dt>{t('Önerilen yazılım')}</dt><dd>{CATALOG.length}</dd></div>
-                    <div><dt>{t('Kayıt sorunu')}</dt><dd>{regIssues.length || regStats?.broken || 0}</dd></div>
                   </dl>
                 </div>
               </div>
