@@ -11,7 +11,8 @@ async function cpuPercent(): Promise<number> {
     for (const cpu of os.cpus()) {
       const times = cpu.times;
       idle += times.idle;
-      total += times.user + times.nice + times.sys + times.idle + times.irq;
+      // Windows'ta kernel (sys) süresi boşta kalma süresini de kapsar; tekrar eklenmez.
+      total += times.user + times.nice + times.sys + times.irq;
     }
     return { idle, total };
   };
@@ -21,7 +22,8 @@ async function cpuPercent(): Promise<number> {
   const idle = after.idle - before.idle;
   const total = after.total - before.total;
   if (total <= 0) return 0;
-  return Math.round(Math.max(0, Math.min(100, (1 - idle / total) * 100)) * 10) / 10;
+  const busy = Math.max(0, total - idle);
+  return Math.round(Math.max(0, Math.min(100, (busy / total) * 100)) * 10) / 10;
 }
 
 export async function snapshot(requestedDrive?: string): Promise<SystemSnapshot> {
