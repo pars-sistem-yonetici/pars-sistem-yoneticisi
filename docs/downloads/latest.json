@@ -1,13 +1,13 @@
 {
-  "version": "3.2.4",
-  "notes": "Anasayfadaki sürücü güncellemesi ve kayıt sorunu göstergeleri kaldırıldı.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.2.4.exe",
-  "sha512": "8c56ce6221c793ff1f331b8729e6e40a2044ad69146e4fb50acc20ff6ab81a661fdba1f18d945686cb210a3340df2c0c043d63ba083d52ab93dc6c9c695df785",
-  "sha256": "87eb8033f74e07b3d75306991a3d95e8dee7c05cb655d3d0edc4fd16ea7e282a",
-  "size": 124553092,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.4/Pars.Sistem.Yoneticisi.Setup.3.2.4.exe",
+  "version": "3.2.5",
+  "notes": "Kısayol açıklamasındaki eski macOS/Linux metni kurulumda düzeltilir; kullanılmayan POSIX çevirileri kaldırıldı.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.5.exe",
+  "sha512": "42b8bee7a5084b4237c58119f3d37fe5a277a96dd7cb77f6fe7c710e598c6683691c9bdba60408f12c498423a77f7e731b858e4757390a3ef807c8bfc2cdfecf",
+  "sha256": "350f5322411c580b4f42f3211b471fe878fa21266fee9418ef43d67ecae33f96",
+  "size": 124552287,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.5/Pars.Sistem.Yoneticisi.Setup.3.2.5.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "16a458e787c95a936af3bf67ab46e0fc9ece8234dc4c9334c02141925054bc11",
-  "portableSize": 112543205,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.4/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "fda80745b6eee42a88ceed6dddecf7ef5b2bb5e79cebaafa9073672da5c503ae",
+  "portableSize": 112540448,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.5/ParsSistemYoneticisi-Portable.exe"
 }

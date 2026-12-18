@@ -55,6 +55,19 @@ Var /GLOBAL parsWingetScript
 
 !macro customInstall
   Call EnsureWingetInstalled
+  # keepShortcuts mekanizması var olan kısayolu yeniden oluşturmadığı için eski
+  # sürümlerden kalan "Windows, macOS ve Linux..." açıklaması kalabiliyor; güncelle.
+  # Bu kod makro içinde: değişkenler ancak genişletme anında tanımlı olur.
+  !ifdef APP_DESCRIPTION
+    ${If} ${FileExists} "$newStartMenuLink"
+      CreateShortCut "$newStartMenuLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+      WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
+    ${EndIf}
+    ${If} ${FileExists} "$newDesktopLink"
+      CreateShortCut "$newDesktopLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+      WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
+    ${EndIf}
+  !endif
 !macroend
 
 Function EnsureWingetInstalled
