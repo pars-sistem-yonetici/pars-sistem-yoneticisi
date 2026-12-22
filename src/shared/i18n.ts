@@ -979,6 +979,8 @@ export const EN: Record<string, string> = {
   'Bu filtreye uygun bulgu yok.': 'No findings match this filter.',
   'Yedekli silmeye uygun': 'Eligible for backed-up deletion',
   'Salt rapor; silinmez': 'Report only; never deleted',
+  '{total} bulgu · {fixable} tanesi yedekli silmeye uygun; yalnızca bunlar seçilebilir.': '{total} findings · {fixable} are eligible for backed-up deletion; only those are selectable.',
+  '{total} bulgu salt rapordur; güvenli silmeye uygun girdi yok. Tikler bu yüzden devre dışı.': '{total} findings are report-only; none are safe to delete. That is why the checkboxes are disabled.',
   'Uninstall girdileri': 'Uninstall entries',
   'App Paths': 'App Paths',
   'COM / Shell': 'COM / Shell',

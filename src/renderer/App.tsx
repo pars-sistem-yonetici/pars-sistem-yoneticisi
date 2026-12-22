@@ -4240,12 +4240,23 @@ export default function App() {
                   <span className="danger-text">{t('Bozuk')}: <b>{regStats.broken}</b></span>
                 </div>
               )}
+              {regIssues.length > 0 && (
+                <p className="muted small">
+                  {regIssues.some((issue) => issue.fixable)
+                    ? tf('{total} bulgu · {fixable} tanesi yedekli silmeye uygun; yalnızca bunlar seçilebilir.', {
+                      total: regIssues.length,
+                      fixable: regIssues.filter((issue) => issue.fixable).length,
+                    })
+                    : tf('{total} bulgu salt rapordur; güvenli silmeye uygun girdi yok. Tikler bu yüzden devre dışı.', { total: regIssues.length })}
+                </p>
+              )}
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th className="col-check"><input
                         type="checkbox"
+                        disabled={!filteredRegIssues.some((issue) => issue.fixable)}
                         checked={filteredRegIssues.some((issue) => issue.fixable) && filteredRegIssues.filter((issue) => issue.fixable).every((issue) => selectedReg.has(regKey(issue)))}
                         onChange={() => toggleAll(filteredRegIssues.filter((issue) => issue.fixable), regKey, selectedReg, setSelectedReg)}
                       /></th>
@@ -5980,5 +5991,6 @@ export default function App() {
 }
 
 function regKey(issue: RegIssue): string {
-  return `${issue.category || 'uninstall'}|${issue.label}|${issue.rootPath}|${issue.key}|${issue.valueName || ''}`;
+  // Aynı kayıt anahtarı için birden çok neden üretilebilir; neden de anahtarın parçası.
+  return `${issue.category || 'uninstall'}|${issue.label}|${issue.hive || ''}|${issue.rootPath}|${issue.key}|${issue.valueName || ''}|${issue.reason}`;
 }
