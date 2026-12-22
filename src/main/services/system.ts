@@ -56,12 +56,13 @@ export async function snapshot(requestedDrive?: string): Promise<SystemSnapshot>
 }
 
 export async function drives(): Promise<string[]> {
-  const script = `
-$names = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name + ':\\' })
-$names | ConvertTo-Json -Compress
-`;
-  const result = await powershellJson<string | string[]>(script, undefined, 20_000);
-  return (Array.isArray(result) ? result : [result]).map((item) => item.trim()).filter(Boolean);
+  // Yerel numaralandırma: PowerShell zaman aşımına takılmaz, boş CD/bağlantı noktaları atlanır.
+  const roots: string[] = [];
+  for (let code = 65; code <= 90; code += 1) {
+    const root = `${String.fromCharCode(code)}:\\`;
+    try { if (fs.existsSync(root)) roots.push(root); } catch { /* sürücü yok */ }
+  }
+  return roots;
 }
 
 /** Sürücü harflerini kullanıcıya anlamlı gelen birim adlarına eşler. */
