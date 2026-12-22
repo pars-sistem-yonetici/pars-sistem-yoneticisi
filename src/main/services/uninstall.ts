@@ -170,6 +170,17 @@ function activeCode(code: number): boolean {
   return code === 0 || code === 3010 || code === 1641;
 }
 
+/** Kaldırıcı çıkış kodları için kullanıcıya yol gösteren kısa açıklama. */
+function codeHint(code: number): string {
+  if (code === 93) {
+    return m(
+      ' Kaldırıcı, başka bir uygulamadan kaldırılmayı reddetti; Microsoft Edge gibi Windows bileşenleri kendini korur. Windows Ayarlar → Uygulamalar üzerinden deneyin.',
+      ' The uninstaller refused removal from another app; Windows components like Microsoft Edge protect themselves. Try Windows Settings → Apps.',
+    );
+  }
+  return '';
+}
+
 export async function uninstall(
   app: InstalledAppRef,
   silent: boolean,
@@ -279,7 +290,7 @@ try {
         message: mf('{name} kaldırılamadı (kod {code}).', '{name} could not be removed (code {code}).', {
           name: app.name,
           code: raw.code,
-        }),
+        }) + codeHint(raw.code),
       };
     }
     const reboot = isRebootCode(raw.code);
