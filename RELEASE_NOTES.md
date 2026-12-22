@@ -1,15 +1,16 @@
-# Pars Sistem Yöneticisi 3.2.8
+# Pars Sistem Yöneticisi 3.2.9
 
-Bu sürüm arayüz ince ayarlarını içerir.
+Bu sürüm disk taraması ve kayıt defteri düzeltmelerini içerir.
 
-## Arayüz
+## Düzeltmeler
 
-- **Sekme daraltma düğmesi:** Yuvarlak enstrüman kontrolüne dönüştürüldü; kenar çubuğu yumuşak genişleyip daralıyor ve ok 180° dönüyor (hareket azaltma tercihine saygılı).
-- **Üst çubuk hizası:** Sağ üstteki güncelleme bilgisi, arama düğmesi ve sayaç aynı eksene hizalandı; indirme durumu bloğu üst çubuğu artık büyütmüyor.
-- **CPU yüzdesi:** Sistem ölçüm formülü doğrulandı ve tutarlı hâle getirildi.
+- **Disk taraması:** Tek sürücülü makinelerde (ör. yeni formatlanmış PC) “PowerShell JSON döndürmedi” hatası giderildi. Sürücü listesi artık PowerShell yerine yerel numaralandırmayla alınır; boş sürücüler atlanır.
+- **Kayıt defteri seçimi:** Aynı anahtar için birden çok bulgu aynı seçim anahtarını paylaştığından tek tik birden fazla satırı seçiyordu; anahtar artık hive ve nedeni de içeriyor (tek tik = tek satır).
+- **Kayıt defteri açıklaması:** Kaç bulgunun yedekli silmeye uygun olduğu yazılır; uygun girdi yoksa tiklerin neden devre dışı olduğu açıklanır.
+- **Kaldırma hataları:** Edge gibi Windows bileşenleri kaldırılamadığında (kod 93) kaldırıcının kendini koruduğunu açıklayan mesaj gösterilir.
 
 ## Doğrulama
 
 - `npm test`: 14/14 geçti.
-- Üst çubuk hizası CDP ile ölçüldü (arama düğmesi ve sayaç aynı merkezde).
+- Disk taraması canlı doğrulandı: 13 temizlik hedefi tarandı.
 - Windows kurulum ve taşınabilir paketleri üretildi; SHA-256 özetleri `SHA256SUMS-Windows.txt` dosyasındadır.

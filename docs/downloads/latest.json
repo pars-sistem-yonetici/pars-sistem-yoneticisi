@@ -1,13 +1,13 @@
 {
-  "version": "3.2.8",
-  "notes": "Daraltma düğmesi animasyonu, üst çubuk hizası ve CPU ölçümü düzeltmeleri.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.2.8.exe",
-  "sha512": "cc87981f949c8f6f95bac8e65fbfee76b3ad01aace60d137aed1282d3d39772cb43717394ed6d825d3cd78e39f98d56d05d509145db3d921f2fed88df9d4ae11",
-  "sha256": "6d01a71e0b89a0f151fa744370c4ae7aad453e65c0d9e4eceb41be62b72eae5f",
-  "size": 124553711,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.8/Pars.Sistem.Yoneticisi.Setup.3.2.8.exe",
+  "version": "3.2.9",
+  "notes": "Disk taraması tek sürücülü makinelerde düzeltildi; kayıt defteri seçimi ve kaldırma hata mesajları iyileştirildi.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.9.exe",
+  "sha512": "e81d8f78477312b8a144a1768506f85e38318ed1c96fdff892352b780ec6f6678a1580f7a547f4aca5afc58c70e9ee5ff2f2dbdbebcd8b37f57c71e03424c769",
+  "sha256": "a4bf2dfc5dd68210e0db0f377b2a3802285fad247c152e01ed2947e098a1ac75",
+  "size": 124554245,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.9/Pars.Sistem.Yoneticisi.Setup.3.2.9.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "ff7e514569989aefb54bc07eba52ab5dc6444b9a93a5ef703b0cdddd319c09e8",
-  "portableSize": 112544448,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.8/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "22145cce02b7c76b86e11b0c5e5ef38bca2b08e08320939431d77ef3925574e6",
+  "portableSize": 112543992,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.9/ParsSistemYoneticisi-Portable.exe"
 }
