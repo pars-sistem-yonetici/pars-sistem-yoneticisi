@@ -28,10 +28,17 @@ async function backup(): Promise<boolean> {
   } catch {
     return false;
   }
-  const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[^0-9]/g, '')
+    .slice(0, 14);
   const file = path.join(backupFolder(), `login-items_${stamp}.reg`);
-  if (!await invoke(['export', RUN_KEY, file, '/y'])) return false;
-  try { return fs.existsSync(file) && fs.statSync(file).size > 0; } catch { return false; }
+  if (!(await invoke(['export', RUN_KEY, file, '/y']))) return false;
+  try {
+    return fs.existsSync(file) && fs.statSync(file).size > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Yalnızca gerçekten var olan kayıtlar için tek bir yedek alır, sonra siler. */
@@ -41,7 +48,7 @@ export async function removeItems(names: string[]): Promise<void> {
     if (await exists(name)) present.push(name);
   }
   if (!present.length) return;
-  if (!await backup()) return; // Yedek alınamadıysa hiçbir başlangıç kaydı silinmez.
+  if (!(await backup())) return; // Yedek alınamadıysa hiçbir başlangıç kaydı silinmez.
   for (const name of present) {
     await invoke(['delete', RUN_KEY, '/v', name, '/f']);
   }

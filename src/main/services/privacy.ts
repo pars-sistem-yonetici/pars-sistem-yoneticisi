@@ -21,7 +21,10 @@ const DEFINITIONS: TweakDefinition[] = [
   {
     id: 'telemetry',
     title: m('Telemetriyi en aza indir', 'Minimize telemetry'),
-    description: m('Windows tanılama verisi gönderimini temel düzeye çeker (HKLM ilke ayarı, yönetici gerektirir).', 'Reduces Windows diagnostic data submission to the basic level (HKLM policy setting, requires administrator rights).'),
+    description: m(
+      'Windows tanılama verisi gönderimini temel düzeye çeker (HKLM ilke ayarı, yönetici gerektirir).',
+      'Reduces Windows diagnostic data submission to the basic level (HKLM policy setting, requires administrator rights).',
+    ),
     category: 'telemetry',
     hive: 'HKLM',
     location: 'SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection',
@@ -31,7 +34,10 @@ const DEFINITIONS: TweakDefinition[] = [
   {
     id: 'advertising',
     title: m('Reklam kimliğini kapat', 'Turn off the advertising ID'),
-    description: m('Uygulamaların kişiselleştirilmiş reklam için reklam kimliğini kullanmasını engeller.', 'Prevents apps from using the advertising ID for personalized ads.'),
+    description: m(
+      'Uygulamaların kişiselleştirilmiş reklam için reklam kimliğini kullanmasını engeller.',
+      'Prevents apps from using the advertising ID for personalized ads.',
+    ),
     category: 'privacy',
     hive: 'HKCU',
     location: 'Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo',
@@ -41,7 +47,10 @@ const DEFINITIONS: TweakDefinition[] = [
   {
     id: 'web-search',
     title: m('Arama önerilerini kapat', 'Turn off search suggestions'),
-    description: m('Başlat menüsü aramasında web sonuçlarını ve Bing önerilerini gizler.', 'Hides web results and Bing suggestions from Start menu search.'),
+    description: m(
+      'Başlat menüsü aramasında web sonuçlarını ve Bing önerilerini gizler.',
+      'Hides web results and Bing suggestions from Start menu search.',
+    ),
     category: 'privacy',
     hive: 'HKCU',
     location: 'Software\\Microsoft\\Windows\\CurrentVersion\\Search',
@@ -51,7 +60,10 @@ const DEFINITIONS: TweakDefinition[] = [
   {
     id: 'widgets',
     title: m('Widget panelini kapat', 'Turn off the Widgets panel'),
-    description: m('Windows 11 görev çubuğundaki Widgets/Haberler düğmesini gizler.', 'Hides the Widgets/News button on the Windows 11 taskbar.'),
+    description: m(
+      'Windows 11 görev çubuğundaki Widgets/Haberler düğmesini gizler.',
+      'Hides the Widgets/News button on the Windows 11 taskbar.',
+    ),
     category: 'interface',
     hive: 'HKCU',
     location: 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced',
@@ -71,7 +83,10 @@ const DEFINITIONS: TweakDefinition[] = [
   {
     id: 'extensions',
     title: m('Dosya uzantılarını göster', 'Show file extensions'),
-    description: m('Bilinen dosya türlerinin uzantılarını gizlemeyi kaldırır; zararlı çift uzantıları görünür kılar.', 'Stops hiding extensions for known file types, making malicious double extensions visible.'),
+    description: m(
+      'Bilinen dosya türlerinin uzantılarını gizlemeyi kaldırır; zararlı çift uzantıları görünür kılar.',
+      'Stops hiding extensions for known file types, making malicious double extensions visible.',
+    ),
     category: 'interface',
     hive: 'HKCU',
     location: 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced',
@@ -101,8 +116,12 @@ function backupFolder(): string {
 }
 
 function readRows(): string {
-  return DEFINITIONS.map((item) =>
-    `  [pscustomobject]@{ id = ${psLiteral(item.id)}; value = Get-RegistryValue ${psLiteral(item.hive)} ${psLiteral(item.location)} ${psLiteral(item.name)} },`).join('\n').replace(/,$/, '');
+  return DEFINITIONS.map(
+    (item) =>
+      `  [pscustomobject]@{ id = ${psLiteral(item.id)}; value = Get-RegistryValue ${psLiteral(item.hive)} ${psLiteral(item.location)} ${psLiteral(item.name)} },`,
+  )
+    .join('\n')
+    .replace(/,$/, '');
 }
 
 export async function listPrivacy(): Promise<PrivacyTweak[]> {
@@ -126,7 +145,11 @@ ${readRows()}
 [pscustomobject]@{ rows = @($rows) } | ConvertTo-Json -Depth 4 -Compress
 `;
   try {
-    const parsed = await powershellJson<{ rows?: Array<{ id: string; value: string }> | { id: string; value: string } }>(script, undefined, 60_000);
+    const parsed = await powershellJson<{ rows?: Array<{ id: string; value: string }> | { id: string; value: string } }>(
+      script,
+      undefined,
+      60_000,
+    );
     const raw = parsed?.rows;
     const rows = !raw ? [] : Array.isArray(raw) ? raw : [raw];
     const byId = new Map(rows.map((row) => [row.id, String(row.value ?? '')]));
@@ -148,7 +171,10 @@ ${readRows()}
     });
   } catch {
     return DEFINITIONS.map((item) => ({
-      ...item, current: '', applied: false, admin: item.hive === 'HKLM',
+      ...item,
+      current: '',
+      applied: false,
+      admin: item.hive === 'HKLM',
     }));
   }
 }
@@ -159,7 +185,8 @@ async function backupRegistry(def: TweakDefinition, stamp: string): Promise<stri
   const target = `${def.hive}\\${def.location}`;
   const regFile = path.join(folder, `${def.id}_${stamp}.reg`);
   const exportResult = await runCommand('reg.exe', ['export', target, regFile, '/y'], undefined, 30_000);
-  if (exportResult.code !== 0 || !fs.existsSync(regFile)) throw new Error(m('Kayıt defteri yedeği alınamadı; değişiklik yapılmadı.', 'Registry backup failed; no changes were made.'));
+  if (exportResult.code !== 0 || !fs.existsSync(regFile))
+    throw new Error(m('Kayıt defteri yedeği alınamadı; değişiklik yapılmadı.', 'Registry backup failed; no changes were made.'));
   return regFile;
 }
 
@@ -167,7 +194,11 @@ async function backupRegistry(def: TweakDefinition, stamp: string): Promise<stri
 export async function setPrivacy(tweak: PrivacyTweak, apply: boolean, onLine?: LogFn): Promise<PrivacyActionResult> {
   const def = definition(tweak.id);
   const folder = backupFolder();
-  try { fs.mkdirSync(folder, { recursive: true }); } catch { /* ignore */ }
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {
+    /* ignore */
+  }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const metaFile = path.join(folder, `${def.id}_${stamp}.json`);
   let backupPath = '';
@@ -176,7 +207,8 @@ export async function setPrivacy(tweak: PrivacyTweak, apply: boolean, onLine?: L
     let targetValue = def.value;
     if (!apply) {
       // Son uygulama öncesindeki değeri geri getirir; hiç yoksa değeri siler.
-      const previous = fs.readdirSync(folder)
+      const previous = fs
+        .readdirSync(folder)
         .filter((name) => name.startsWith(`${def.id}_`) && name.endsWith('.json'))
         .sort()
         .pop();
@@ -199,7 +231,11 @@ export async function setPrivacy(tweak: PrivacyTweak, apply: boolean, onLine?: L
       throw new Error((result.stderr || result.text || m('Ayar yazılamadı.', 'The setting could not be written.')).slice(-300));
     }
     if (!apply) {
-      try { if (fs.existsSync(metaFile)) fs.unlinkSync(metaFile); } catch { /* ignore */ }
+      try {
+        if (fs.existsSync(metaFile)) fs.unlinkSync(metaFile);
+      } catch {
+        /* ignore */
+      }
     }
     return {
       id: def.id,
@@ -220,4 +256,3 @@ export async function setPrivacy(tweak: PrivacyTweak, apply: boolean, onLine?: L
     };
   }
 }
-

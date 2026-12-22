@@ -35,10 +35,16 @@ function load(): PendingRestart[] {
   try {
     const parsed = JSON.parse(fs.readFileSync(file(), 'utf8')) as { bootTime?: number; rules?: PendingRestart[] };
     storedBoot = Number(parsed.bootTime) || 0;
-    rules = (Array.isArray(parsed.rules) ? parsed.rules : []).filter((rule) =>
-      rule && typeof rule.name === 'string' && typeof rule.ident === 'string' &&
-      typeof rule.source === 'string' && ['install', 'update', 'uninstall'].includes(rule.operation) &&
-      Number.isFinite(rule.code) && typeof rule.recordedAt === 'string');
+    rules = (Array.isArray(parsed.rules) ? parsed.rules : []).filter(
+      (rule) =>
+        rule &&
+        typeof rule.name === 'string' &&
+        typeof rule.ident === 'string' &&
+        typeof rule.source === 'string' &&
+        ['install', 'update', 'uninstall'].includes(rule.operation) &&
+        Number.isFinite(rule.code) &&
+        typeof rule.recordedAt === 'string',
+    );
   } catch {
     storedBoot = 0;
     rules = [];
@@ -57,7 +63,7 @@ function load(): PendingRestart[] {
 
 export function isRebootCode(code: number): boolean {
   const unsigned = code >>> 0;
-  return code === 3010 || code === 1641 || unsigned === 0x8A150109 || unsigned === 0x8A15010B;
+  return code === 3010 || code === 1641 || unsigned === 0x8a150109 || unsigned === 0x8a15010b;
 }
 
 export function listPendingRestarts(): PendingRestart[] {
@@ -66,17 +72,28 @@ export function listPendingRestarts(): PendingRestart[] {
 
 export function recordPendingRestart(input: Omit<PendingRestart, 'recordedAt'>): void {
   if (!isRebootCode(input.code)) return;
-  const name = String(input.name || '').trim().slice(0, 512);
-  const ident = String(input.ident || '').trim().slice(0, 256);
-  const source = String(input.source || '').trim().slice(0, 64) || 'unknown';
+  const name = String(input.name || '')
+    .trim()
+    .slice(0, 512);
+  const ident = String(input.ident || '')
+    .trim()
+    .slice(0, 256);
+  const source =
+    String(input.source || '')
+      .trim()
+      .slice(0, 64) || 'unknown';
   if (!name) return;
   const entry: PendingRestart = {
-    name, ident, source,
+    name,
+    ident,
+    source,
     operation: input.operation,
     code: input.code,
     recordedAt: new Date().toISOString(),
   };
-  const rules = load().filter((rule) => !(rule.ident === entry.ident && rule.source === entry.source && rule.operation === entry.operation));
+  const rules = load().filter(
+    (rule) => !(rule.ident === entry.ident && rule.source === entry.source && rule.operation === entry.operation),
+  );
   rules.push(entry);
   save(rules);
 }

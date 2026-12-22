@@ -7,12 +7,20 @@ const POWER_GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 /** powercfg'i asenkron çalıştırır; ana süreç bekleme sırasında bloklanmaz. */
 function powercfg(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile('powercfg.exe', args, {
-      encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 15_000, windowsHide: true,
-    }, (error, stdout) => {
-      if (error) reject(error);
-      else resolve(String(stdout ?? ''));
-    });
+    execFile(
+      'powercfg.exe',
+      args,
+      {
+        encoding: 'utf8',
+        maxBuffer: 1024 * 1024,
+        timeout: 15_000,
+        windowsHide: true,
+      },
+      (error, stdout) => {
+        if (error) reject(error);
+        else resolve(String(stdout ?? ''));
+      },
+    );
   });
 }
 
@@ -49,7 +57,11 @@ Get-CimInstance -Namespace 'root\\cimv2\\power' -ClassName Win32_PowerPlan | For
 } | ConvertTo-Json -Compress
 `;
 
-interface PlanRow { guid?: string; name?: string; active?: boolean }
+interface PlanRow {
+  guid?: string;
+  name?: string;
+  active?: boolean;
+}
 
 async function listPlansFromCim(): Promise<PowerPlan[]> {
   const result = await powershellJson<PlanRow | PlanRow[]>(PLANS_SCRIPT, undefined, 20_000);
@@ -57,7 +69,9 @@ async function listPlansFromCim(): Promise<PowerPlan[]> {
   const seen = new Set<string>();
   const plans: PowerPlan[] = [];
   for (const row of rows) {
-    const guid = String(row.guid || '').trim().toLowerCase();
+    const guid = String(row.guid || '')
+      .trim()
+      .toLowerCase();
     if (!POWER_GUID.test(guid) || seen.has(guid)) continue;
     seen.add(guid);
     plans.push({ guid, name: String(row.name || '').trim() || guid, active: row.active === true });

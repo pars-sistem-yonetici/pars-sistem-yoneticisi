@@ -11,7 +11,13 @@ function file(): string {
 }
 
 function text(value: unknown, max: number): string {
-  return String(value ?? '').replace(/[\u0000-\u001F]/g, ' ').trim().slice(0, max);
+  return (
+    String(value ?? '')
+      // eslint-disable-next-line no-control-regex -- bilinçli: kontrol karakterlerini temizler
+      .replace(/[\u0000-\u001F]/g, ' ')
+      .trim()
+      .slice(0, max)
+  );
 }
 
 function normalizeRule(value: Partial<IgnoredUpdateRule>): IgnoredUpdateRule | null {
@@ -40,9 +46,7 @@ function load(): IgnoredUpdateRule[] {
   if (cache) return cache;
   try {
     const parsed = JSON.parse(fs.readFileSync(file(), 'utf8')) as { rules?: Partial<IgnoredUpdateRule>[] };
-    cache = (Array.isArray(parsed.rules) ? parsed.rules : [])
-      .map(normalizeRule)
-      .filter((rule): rule is IgnoredUpdateRule => Boolean(rule));
+    cache = (Array.isArray(parsed.rules) ? parsed.rules : []).map(normalizeRule).filter((rule): rule is IgnoredUpdateRule => Boolean(rule));
   } catch {
     cache = [];
   }

@@ -63,8 +63,7 @@ function isMissingProgram(program: string): boolean {
 
 function isBroadScope(remoteAddress: string, localPort: string, remotePort: string): boolean {
   const address = lower(remoteAddress);
-  const broadAddress =
-    address === 'any' || address === '*' || address === '0.0.0.0/0' || address === '::/0';
+  const broadAddress = address === 'any' || address === '*' || address === '0.0.0.0/0' || address === '::/0';
   return broadAddress || (lower(remotePort) === 'any' && lower(localPort) === 'any');
 }
 
@@ -252,9 +251,7 @@ export async function scanFirewall(): Promise<FirewallRule[]> {
 
   rules.sort(
     (a, b) =>
-      severityOrder[a.severity] - severityOrder[b.severity] ||
-      a.name.localeCompare(b.name, 'tr-TR') ||
-      a.id.localeCompare(b.id, 'tr-TR'),
+      severityOrder[a.severity] - severityOrder[b.severity] || a.name.localeCompare(b.name, 'tr-TR') || a.id.localeCompare(b.id, 'tr-TR'),
   );
   return rules.slice(0, 300);
 }

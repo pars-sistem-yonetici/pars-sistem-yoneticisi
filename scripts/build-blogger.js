@@ -40,18 +40,16 @@ const features = between(indexHtml, '<!-- B:FEATURES -->', '<!-- B:SECURITY -->'
 const security = between(indexHtml, '<!-- B:SECURITY -->', '<!-- B:SKIP1 -->');
 const faq = between(indexHtml, '<!-- B:FAQ -->', '<!-- B:END -->');
 
-let intro = between(downloadHtml, '<!-- B:INTRO -->', '<!-- B:DOWNLOADS -->')
-  .replace('<h1>', '<h2>')
-  .replace('</h1>', '</h2>');
+let intro = between(downloadHtml, '<!-- B:INTRO -->', '<!-- B:DOWNLOADS -->').replace('<h1>', '<h2>').replace('</h1>', '</h2>');
 
 let downloads = between(downloadHtml, '<!-- B:DOWNLOADS -->', '<!-- B:STEPS -->')
   .replace(
     /(<a\s+class="btn btn-primary btn-block btn-lg"\s+)data-latest-download\s+href="[^"]+"\s+download="([^"]+)"/,
-    '$1data-setup-link href="{{SETUP_URL}}" download="$2"'
+    '$1data-setup-link href="{{SETUP_URL}}" download="$2"',
   )
   .replace(
     /(<a\s+class="btn btn-block btn-lg"\s+)(?:data-portable-download\s+)?href="[^"]+"\s+download="([^"]*Portable\.exe)"/,
-    '$1data-portable-link href="{{PORTABLE_URL}}" download="$2"'
+    '$1data-portable-link href="{{PORTABLE_URL}}" download="$2"',
   );
 
 const steps = between(downloadHtml, '<!-- B:STEPS -->', '<!-- B:VERIFY -->');

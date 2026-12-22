@@ -23,7 +23,14 @@ export interface LeftoverScanOptions {
 
 const yieldEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-function emitProgress(requestId: string, rootIndex: number, rootsTotal: number, scanned: number, matches: number, options: LeftoverScanOptions): void {
+function emitProgress(
+  requestId: string,
+  rootIndex: number,
+  rootsTotal: number,
+  scanned: number,
+  matches: number,
+  options: LeftoverScanOptions,
+): void {
   if (!requestId || !options.onProgress) return;
   options.onProgress({
     requestId,
@@ -55,7 +62,10 @@ function installLocationLeftover(target: LeftoverScanTarget): Leftover | null {
   } catch {
     return null;
   }
-  const segments = resolved.slice(path.parse(resolved).root.length).split(/[\\/]+/).filter(Boolean);
+  const segments = resolved
+    .slice(path.parse(resolved).root.length)
+    .split(/[\\/]+/)
+    .filter(Boolean);
   // C:\, C:\Program Files gibi geniş hedefler kabul edilmez.
   if (segments.length < 2) return null;
   if (isProtectedPath(resolved) || isRuntimePath(resolved) || isExcludedPath(resolved)) return null;
@@ -114,8 +124,10 @@ export async function scanLeftovers(name: string, ident: string, options?: Lefto
 /** Geri dönüşüm kutusuna taşınacak öğeleri tek PowerShell oturumunda işler. */
 async function recycleBatch(pending: Array<{ index: number; item: Leftover }>, results: DeleteResult[]): Promise<void> {
   if (!pending.length) return;
-  const rows = pending.map(({ index, item }) =>
-    `  [pscustomobject]@{ i = ${index}; p = ${psLiteral(item.path)}; t = '${item.kind === 'folder' ? 'Directory' : 'File'}' },`);
+  const rows = pending.map(
+    ({ index, item }) =>
+      `  [pscustomobject]@{ i = ${index}; p = ${psLiteral(item.path)}; t = '${item.kind === 'folder' ? 'Directory' : 'File'}' },`,
+  );
   rows[rows.length - 1] = rows[rows.length - 1].replace(/,$/, '');
   const script = `
 Add-Type -AssemblyName Microsoft.VisualBasic
@@ -144,15 +156,21 @@ foreach ($target in $targets) {
 `;
   const timeout = Math.min(600_000, Math.max(60_000, pending.length * 3_000));
   try {
-    const parsed = await powershellJson<{ items?: Array<{ i: number; ok: boolean; err?: string }> | { i: number; ok: boolean; err?: string } }>(script, undefined, timeout);
+    const parsed = await powershellJson<{
+      items?: Array<{ i: number; ok: boolean; err?: string }> | { i: number; ok: boolean; err?: string };
+    }>(script, undefined, timeout);
     const raw = parsed?.items;
     const returned = !raw ? [] : Array.isArray(raw) ? raw : [raw];
     const byIndex = new Map(returned.map((row) => [Number(row.i), row]));
     for (const { index, item } of pending) {
       const row = byIndex.get(index);
       results[index] = row?.ok
-        ? { path: item.path, ok: true, message: m('Geri Dönüşüm Kutusu\'na taşındı.', 'Moved to the Recycle Bin.') }
-        : { path: item.path, ok: false, message: String(row?.err || m('PowerShell sonucu alınamadı.', 'No PowerShell result received.')).slice(0, 160) };
+        ? { path: item.path, ok: true, message: m("Geri Dönüşüm Kutusu'na taşındı.", 'Moved to the Recycle Bin.') }
+        : {
+            path: item.path,
+            ok: false,
+            message: String(row?.err || m('PowerShell sonucu alınamadı.', 'No PowerShell result received.')).slice(0, 160),
+          };
     }
   } catch (error) {
     for (const { index, item } of pending) {
@@ -174,15 +192,23 @@ export async function deleteLeftovers(items: Leftover[], mode: 'recycle' | 'perm
       continue;
     }
     if (isExcludedPath(item.path)) {
-      results[index] = { path: item.path, ok: false, message: mf('{reason}; atlandı.', 'Skipped: {reason}.', { reason: localizedExclusionReason(item.path) }) };
+      results[index] = {
+        path: item.path,
+        ok: false,
+        message: mf('{reason}; atlandı.', 'Skipped: {reason}.', { reason: localizedExclusionReason(item.path) }),
+      };
       continue;
     }
     if (isProtectedPath(item.path) || isRuntimePath(item.path)) {
       results[index] = { path: item.path, ok: false, message: m('Korumalı yol; atlandı.', 'Protected path; skipped.') };
       continue;
     }
-    if (item.kind === 'folder' && await hasExcludedDescendant(item.path)) {
-      results[index] = { path: item.path, ok: false, message: m('İçinde hariç tutulan öğe var; klasör atlandı.', 'Contains an excluded item; folder skipped.') };
+    if (item.kind === 'folder' && (await hasExcludedDescendant(item.path))) {
+      results[index] = {
+        path: item.path,
+        ok: false,
+        message: m('İçinde hariç tutulan öğe var; klasör atlandı.', 'Contains an excluded item; folder skipped.'),
+      };
       continue;
     }
     // Gerçek dosya/adres kontrolü: junction/symlink korumalı bir dizine işaret edemez.
@@ -287,23 +313,42 @@ function isRegistryPathSafe(target: string): boolean {
 async function deleteRegistryBatch(pending: Array<{ index: number; item: Leftover }>, results: DeleteResult[]): Promise<void> {
   if (!pending.length) return;
   const folder = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'ParsSistemYoneticisi', 'registry_backups');
-  try { fs.mkdirSync(folder, { recursive: true }); } catch { /* ignore */ }
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {
+    /* ignore */
+  }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   for (const { index, item } of pending) {
     if (!isRegistryPathSafe(item.path)) {
-      results[index] = { path: item.path, ok: false, message: m('Korumalı veya bilinmeyen kayıt yolu; silinmedi.', 'Protected or unknown registry path; not deleted.') };
+      results[index] = {
+        path: item.path,
+        ok: false,
+        message: m('Korumalı veya bilinmeyen kayıt yolu; silinmedi.', 'Protected or unknown registry path; not deleted.'),
+      };
       continue;
     }
     const leaf = (item.path.split('\\').pop() || 'key').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
     const backup = path.join(folder, `leftover_${leaf}_${stamp}.reg`);
     const exported = await runCommand('reg.exe', ['export', item.path, backup, '/y'], undefined, 30_000);
     if (exported.code !== 0 || !fs.existsSync(backup)) {
-      results[index] = { path: item.path, ok: false, message: m('Kayıt yedeği alınamadı; silinmedi.', 'Could not create a registry backup; not deleted.') };
+      results[index] = {
+        path: item.path,
+        ok: false,
+        message: m('Kayıt yedeği alınamadı; silinmedi.', 'Could not create a registry backup; not deleted.'),
+      };
       continue;
     }
     const removed = await runCommand('reg.exe', ['delete', item.path, '/f'], undefined, 30_000);
-    results[index] = removed.code === 0
-      ? { path: item.path, ok: true, message: mf('Kayıt girdisi silindi. Yedek: {backup}', 'Registry entry deleted. Backup: {backup}', { backup: path.basename(backup) }) }
-      : { path: item.path, ok: false, message: String(removed.stderr || m('Silinemedi.', 'Could not be deleted.')).slice(0, 160) };
+    results[index] =
+      removed.code === 0
+        ? {
+            path: item.path,
+            ok: true,
+            message: mf('Kayıt girdisi silindi. Yedek: {backup}', 'Registry entry deleted. Backup: {backup}', {
+              backup: path.basename(backup),
+            }),
+          }
+        : { path: item.path, ok: false, message: String(removed.stderr || m('Silinemedi.', 'Could not be deleted.')).slice(0, 160) };
   }
 }

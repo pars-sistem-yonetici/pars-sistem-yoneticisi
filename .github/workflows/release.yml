@@ -54,7 +54,6 @@ jobs:
       - name: Kurulum ve portable exe üret
         run: npx electron-builder --publish never
 
-
       - name: Manifest ve site dosyalarını hazırla
         shell: pwsh
         run: node scripts/ci-release.js --version ${{ env.RELEASE_VERSION }}

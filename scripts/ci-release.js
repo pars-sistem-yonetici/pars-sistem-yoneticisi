@@ -43,8 +43,7 @@ const productName = (pkg.build && pkg.build.productName) || pkg.name;
 const releaseBase = `https://github.com/${owner}/${repo}/releases/download/${version}/`;
 const setupFriendlyName = `${productName} Setup ${version}.exe`;
 const setupAssetName = `${productName.replace(/ /g, '.')}.Setup.${version}.exe`;
-const portableAssetName = (pkg.build && pkg.build.portable && pkg.build.portable.artifactName) ||
-  `${productName}-Portable.exe`;
+const portableAssetName = (pkg.build && pkg.build.portable && pkg.build.portable.artifactName) || `${productName}-Portable.exe`;
 const setupUrl = releaseBase + setupAssetName;
 const portableUrl = releaseBase + portableAssetName;
 const latestJsonUrl = `https://${owner.toLowerCase()}.github.io/${repo}/downloads/latest.json`;
@@ -174,7 +173,9 @@ fs.writeFileSync(
 let notes = `Surum ${version}`;
 const notesFile = path.join(root, 'RELEASE_NOTES.md');
 if (fs.existsSync(notesFile)) {
-  const line = fs.readFileSync(notesFile, 'utf8').split(/\r?\n/)
+  const line = fs
+    .readFileSync(notesFile, 'utf8')
+    .split(/\r?\n/)
     .map((item) => item.trim())
     .find((item) => item && !item.startsWith('#') && !item.startsWith('>'));
   if (line) notes = line.replace(/\*\*/g, '').slice(0, 240);

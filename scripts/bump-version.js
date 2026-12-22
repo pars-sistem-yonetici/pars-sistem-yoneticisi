@@ -69,13 +69,7 @@ function update(relativePath, transform) {
 }
 
 update('package.json', (text) => {
-  const r = replace(
-    text,
-    /^(\s*"version":\s*)"[^"]+"/m,
-    (_full, prefix) => `${prefix}"${version}"`,
-    1,
-    'package.json',
-  );
+  const r = replace(text, /^(\s*"version":\s*)"[^"]+"/m, (_full, prefix) => `${prefix}"${version}"`, 1, 'package.json');
   return r;
 });
 
@@ -150,7 +144,11 @@ update('RELEASE_NOTES.md', (text) => {
 // sürüm özeti gerçek exe üretildikten sonra `npm run publish -- --embed` ile yazılır.
 update('build/updates/latest.json', (text) => {
   let parsed;
-  try { parsed = JSON.parse(text); } catch { throw new Error('build/updates/latest.json: gecersiz JSON.'); }
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('build/updates/latest.json: gecersiz JSON.');
+  }
   const tag = typeof parsed.url === 'string' ? parsed.url.match(/\/releases\/download\/([^/]+)\//) : null;
   if (!tag || tag[1] !== parsed.version) {
     throw new Error(`build/updates/latest.json: URL etiketi (${tag ? tag[1] : 'yok'}) manifest surumuyle (${parsed.version}) uyuşmuyor.`);

@@ -26,7 +26,10 @@ export default function Monitor() {
   const t = (text: string) => translate(text, lang);
 
   useEffect(() => {
-    void api.getSettings().then((settings) => setLang(settings.language)).catch(() => undefined);
+    void api
+      .getSettings()
+      .then((settings) => setLang(settings.language))
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -50,7 +53,10 @@ export default function Monitor() {
     };
     void sample();
     const timer = window.setInterval(sample, SAMPLE_MS);
-    return () => { alive = false; window.clearInterval(timer); };
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
   }, []);
 
   const rows = [
@@ -63,7 +69,9 @@ export default function Monitor() {
     <div className="monitor-app">
       <header className="monitor-head">
         <span className="monitor-title">{t('Sistem izleyici')}</span>
-        <button className="monitor-close" aria-label={t('Kapat')} onClick={() => window.close()}>×</button>
+        <button className="monitor-close" aria-label={t('Kapat')} onClick={() => window.close()}>
+          ×
+        </button>
       </header>
       <div className="monitor-grid">
         {rows.map((row) => (

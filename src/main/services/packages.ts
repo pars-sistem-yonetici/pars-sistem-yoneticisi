@@ -1,7 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
-import type { PackageBackupEntry, PackageBackupFile, PackageBackupOverview, PackageBackupResult, PackageImportResult } from '../../shared/types';
+import type {
+  PackageBackupEntry,
+  PackageBackupFile,
+  PackageBackupOverview,
+  PackageBackupResult,
+  PackageImportResult,
+} from '../../shared/types';
 import { LogFn, runCommand } from '../util';
 import { getSettings } from './settings';
 import { m, mf } from '../i18n-main';
@@ -27,7 +33,11 @@ function stamp(): string {
 const externalLists = new Set<string>();
 
 function canonicalList(filePath: string): string {
-  try { return fs.realpathSync(filePath); } catch { return path.resolve(filePath); }
+  try {
+    return fs.realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
 }
 
 export function registerExternalList(filePath: string): void {
@@ -99,7 +109,13 @@ export function listBackups(): PackageBackupOverview {
 }
 
 export function readBackup(filePath: string): PackageBackupEntry[] {
-  if (!allowedList(filePath)) throw new Error(m('Paket listesi yalnızca uygulama yedek klasöründen veya dosya seçme penceresinden okunabilir.', 'Package lists can only be read from the application backup folder or the file picker.'));
+  if (!allowedList(filePath))
+    throw new Error(
+      m(
+        'Paket listesi yalnızca uygulama yedek klasöründen veya dosya seçme penceresinden okunabilir.',
+        'Package lists can only be read from the application backup folder or the file picker.',
+      ),
+    );
   return readExport(canonicalList(filePath));
 }
 
@@ -108,17 +124,31 @@ export function pruneBackups(limit: number): number {
   const folder = backupFolder();
   let removed = 0;
   try {
-    const files = fs.readdirSync(folder)
+    const files = fs
+      .readdirSync(folder)
       .filter((name) => name.toLowerCase().endsWith('.json'))
       .map((name) => path.join(folder, name))
       .filter((full) => {
-        try { return fs.statSync(full).isFile(); } catch { return false; }
+        try {
+          return fs.statSync(full).isFile();
+        } catch {
+          return false;
+        }
       })
       .sort((a, b) => {
-        try { return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs; } catch { return 0; }
+        try {
+          return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs;
+        } catch {
+          return 0;
+        }
       });
     for (const full of files.slice(Math.max(1, limit))) {
-      try { fs.unlinkSync(full); removed += 1; } catch { /* kilitli dosya korunur */ }
+      try {
+        fs.unlinkSync(full);
+        removed += 1;
+      } catch {
+        /* kilitli dosya korunur */
+      }
     }
   } catch {
     // Klasör yoksa yapılacak bir şey yok.
@@ -130,29 +160,31 @@ export async function exportPackages(onLine?: LogFn): Promise<PackageBackupResul
   const folder = ensureFolder();
   const target = path.join(folder, `paket-yedek-${stamp()}.json`);
   try {
-    const result = await runCommand(
-      'winget',
-      ['export', '-o', target, '--accept-source-agreements'],
-      onLine,
-      5 * 60 * 1000,
-    );
+    const result = await runCommand('winget', ['export', '-o', target, '--accept-source-agreements'], onLine, 5 * 60 * 1000);
     const text = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
     if (result.code !== 0 || !text.trim()) {
-      try { if (fs.existsSync(target)) fs.unlinkSync(target); } catch { /* ignore */ }
+      try {
+        if (fs.existsSync(target)) fs.unlinkSync(target);
+      } catch {
+        /* ignore */
+      }
       return {
         ok: false,
         path: '',
         count: 0,
-        message: mf(
-          'winget dışa aktarma başarısız (kod {code}). {detail}',
-          'winget export failed (code {code}). {detail}',
-          { code: result.code, detail: (result.stderr || result.text).slice(-300) },
-        ).trim(),
+        message: mf('winget dışa aktarma başarısız (kod {code}). {detail}', 'winget export failed (code {code}). {detail}', {
+          code: result.code,
+          detail: (result.stderr || result.text).slice(-300),
+        }).trim(),
       };
     }
     const entries = readExport(target);
     if (!entries.length) {
-      try { fs.unlinkSync(target); } catch { /* ignore */ }
+      try {
+        fs.unlinkSync(target);
+      } catch {
+        /* ignore */
+      }
       return {
         ok: false,
         path: '',
@@ -168,13 +200,23 @@ export async function exportPackages(onLine?: LogFn): Promise<PackageBackupResul
       message: mf('{count} paket yedeklendi.', '{count} package(s) backed up.', { count: entries.length }),
     };
   } catch (error) {
-    try { if (fs.existsSync(target)) fs.unlinkSync(target); } catch { /* ignore */ }
+    try {
+      if (fs.existsSync(target)) fs.unlinkSync(target);
+    } catch {
+      /* ignore */
+    }
     return { ok: false, path: '', count: 0, message: (error as Error).message };
   }
 }
 
 export async function importPackages(filePath: string, idents: string[], onLine?: LogFn): Promise<PackageImportResult> {
-  if (!allowedList(filePath)) throw new Error(m('Paket listesi yalnızca uygulama yedek klasöründen veya dosya seçme penceresinden okunabilir.', 'Package lists can only be read from the application backup folder or the file picker.'));
+  if (!allowedList(filePath))
+    throw new Error(
+      m(
+        'Paket listesi yalnızca uygulama yedek klasöründen veya dosya seçme penceresinden okunabilir.',
+        'Package lists can only be read from the application backup folder or the file picker.',
+      ),
+    );
   const source = canonicalList(filePath);
   const entries = readExport(source).filter((item) => idents.includes(item.id));
   if (!entries.length) throw new Error(m('Geri yüklenecek paket seçilmedi.', 'No packages were selected for reinstallation.'));
@@ -196,9 +238,13 @@ export async function importPackages(filePath: string, idents: string[], onLine?
     const result = await runCommand(
       'winget',
       [
-        'import', '-i', staging,
-        '--accept-source-agreements', '--accept-package-agreements',
-        '--ignore-unavailable', '--disable-interactivity',
+        'import',
+        '-i',
+        staging,
+        '--accept-source-agreements',
+        '--accept-package-agreements',
+        '--ignore-unavailable',
+        '--disable-interactivity',
       ],
       onLine,
       30 * 60 * 1000,
@@ -206,12 +252,17 @@ export async function importPackages(filePath: string, idents: string[], onLine?
     return {
       total: entries.length,
       ok: result.code === 0,
-      message: result.code === 0
-        ? mf('{count} paket için içe aktarma tamamlandı.', 'Import completed for {count} package(s).', { count: entries.length })
-        : mf('winget içe aktarma kod {code}.', 'winget import exited with code {code}.', { code: result.code }),
+      message:
+        result.code === 0
+          ? mf('{count} paket için içe aktarma tamamlandı.', 'Import completed for {count} package(s).', { count: entries.length })
+          : mf('winget içe aktarma kod {code}.', 'winget import exited with code {code}.', { code: result.code }),
       lines: [...result.lines, ...result.stderr.split(/\r?\n/).filter(Boolean)].slice(-200),
     };
   } finally {
-    try { fs.unlinkSync(staging); } catch { /* ignore */ }
+    try {
+      fs.unlinkSync(staging);
+    } catch {
+      /* ignore */
+    }
   }
 }

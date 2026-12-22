@@ -2,12 +2,7 @@ import { app, dialog, BrowserWindow } from 'electron';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import {
-  buildRegFile,
-  MANAGED_POLICY_FIXES,
-  type ManagedPolicyFixDefinition,
-  type ManagedPolicyFixId,
-} from '../../shared/managedPolicy';
+import { buildRegFile, MANAGED_POLICY_FIXES, type ManagedPolicyFixDefinition, type ManagedPolicyFixId } from '../../shared/managedPolicy';
 import type { ManagedPolicyApplyResult, ManagedPolicyFile, ManagedPolicySaveResult } from '../../shared/types';
 import { powershellJson, psLiteral, runCommand } from '../util';
 import { m, mf } from '../i18n-main';
@@ -62,9 +57,7 @@ function backupFolder(): string {
 }
 
 function fullKey(key: string): string {
-  return key
-    .replace(/^HKCU\\/i, 'HKEY_CURRENT_USER\\')
-    .replace(/^HKLM\\/i, 'HKEY_LOCAL_MACHINE\\');
+  return key.replace(/^HKCU\\/i, 'HKEY_CURRENT_USER\\').replace(/^HKLM\\/i, 'HKEY_LOCAL_MACHINE\\');
 }
 
 async function existingKeys(keys: string[]): Promise<Array<{ key: string; view: string }>> {
@@ -129,7 +122,10 @@ export async function applyManagedPolicyFile(id: ManagedPolicyFixId): Promise<Ma
     return {
       ...empty,
       ok: true,
-      message: m('Bu dosyadaki ilke anahtarları zaten yok; değişiklik gerekmedi.', 'The policy keys in this file are already absent; no changes are needed.'),
+      message: m(
+        'Bu dosyadaki ilke anahtarları zaten yok; değişiklik gerekmedi.',
+        'The policy keys in this file are already absent; no changes are needed.',
+      ),
     };
   }
 
@@ -146,7 +142,10 @@ export async function applyManagedPolicyFile(id: ManagedPolicyFixId): Promise<Ma
     };
   }
 
-  const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[^0-9]/g, '')
+    .slice(0, 14);
   for (const target of targets) {
     const safe = target.key.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 90);
     const backup = path.join(folder, `managed_${fix.id}_${target.view}_${safe}_${stamp}.reg`);
@@ -154,11 +153,18 @@ export async function applyManagedPolicyFile(id: ManagedPolicyFixId): Promise<Ma
     args.push(target.view === '32' ? '/reg:32' : '/reg:64');
     const result = await runCommand('reg.exe', args, undefined, 30_000);
     let saved = false;
-    try { saved = fs.existsSync(backup) && fs.statSync(backup).size > 0; } catch { saved = false; }
+    try {
+      saved = fs.existsSync(backup) && fs.statSync(backup).size > 0;
+    } catch {
+      saved = false;
+    }
     if (result.code !== 0 || !saved) {
       return {
         ...empty,
-        message: m('Yedek alınamadı; hiçbir ilke anahtarı silinmedi. Yedek klasörünü kontrol edin.', 'Backup failed; no policy keys were deleted. Check the backup folder.'),
+        message: m(
+          'Yedek alınamadı; hiçbir ilke anahtarı silinmedi. Yedek klasörünü kontrol edin.',
+          'Backup failed; no policy keys were deleted. Check the backup folder.',
+        ),
       };
     }
   }
@@ -210,4 +216,3 @@ export async function applyManagedPolicyFile(id: ManagedPolicyFixId): Promise<Ma
     }),
   };
 }
-

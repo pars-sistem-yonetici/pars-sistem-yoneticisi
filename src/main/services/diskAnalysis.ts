@@ -63,7 +63,9 @@ function trackChanges(root: string, total: number, tree: DiskTreeNode[]): Pick<D
     for (const child of node.children) folders[child.path] = child.size;
   }
   const trimmed: Record<string, number> = {};
-  for (const [folder, size] of Object.entries(folders).sort((a, b) => b[1] - a[1]).slice(0, MAX_HISTORY_FOLDERS)) {
+  for (const [folder, size] of Object.entries(folders)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MAX_HISTORY_FOLDERS)) {
     trimmed[folder] = size;
   }
 
@@ -71,18 +73,20 @@ function trackChanges(root: string, total: number, tree: DiskTreeNode[]): Pick<D
   const previous = history.roots[root];
   const changes: DiskSpaceChange[] = previous
     ? Object.entries(trimmed)
-      .map(([folder, after]) => {
-        const before = previous.folders[folder] ?? 0;
-        return { path: folder, name: path.basename(folder) || folder, before, after, delta: after - before };
-      })
-      .filter((row) => Math.abs(row.delta) >= MIN_CHANGE)
-      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-      .slice(0, 12)
+        .map(([folder, after]) => {
+          const before = previous.folders[folder] ?? 0;
+          return { path: folder, name: path.basename(folder) || folder, before, after, delta: after - before };
+        })
+        .filter((row) => Math.abs(row.delta) >= MIN_CHANGE)
+        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+        .slice(0, 12)
     : [];
 
   history.roots[root] = { at: new Date().toISOString(), total, folders: trimmed };
   history.roots = Object.fromEntries(
-    Object.entries(history.roots).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, HISTORY_LIMIT),
+    Object.entries(history.roots)
+      .sort((a, b) => b[1].at.localeCompare(a[1].at))
+      .slice(0, HISTORY_LIMIT),
   );
   saveHistory(history);
   return { changes, previousAt: previous?.at };
@@ -93,10 +97,20 @@ export async function analyzeDisk(rootInput: string): Promise<DiskAnalysisResult
   const started = Date.now();
   const noExtension = m('(uzantısız)', '(no extension)');
   let root = '';
-  try { root = path.resolve(rootInput); } catch { /* geçersiz */ }
+  try {
+    root = path.resolve(rootInput);
+  } catch {
+    /* geçersiz */
+  }
   const errors: string[] = [];
   const empty: DiskAnalysisResult = {
-    root, total: 0, files: 0, folders: 0, topFiles: [], extensions: [], tree: [],
+    root,
+    total: 0,
+    files: 0,
+    folders: 0,
+    topFiles: [],
+    extensions: [],
+    tree: [],
     durationMs: Date.now() - started,
     errors: [m('Taranacak geçerli bir klasör seçilmedi.', 'No valid folder to scan was selected.')],
   };
@@ -137,9 +151,17 @@ export async function analyzeDisk(rootInput: string): Promise<DiskAnalysisResult
           }
         } else if (entry.isDirectory() && nodes < MAX_NODES) {
           folders += 1;
-          const child = depth < MAX_DEPTH
-            ? await walk(full, depth + 1)
-            : { size: await directorySizeAsync(full, 100_000, (target) => isExcludedPath(target) || isProtectedPath(target) || isRuntimePath(target)), files: 0 };
+          const child =
+            depth < MAX_DEPTH
+              ? await walk(full, depth + 1)
+              : {
+                  size: await directorySizeAsync(
+                    full,
+                    100_000,
+                    (target) => isExcludedPath(target) || isProtectedPath(target) || isRuntimePath(target),
+                  ),
+                  files: 0,
+                };
           size += child.size;
           files += child.files;
         }
@@ -197,13 +219,21 @@ export async function analyzeDisk(rootInput: string): Promise<DiskAnalysisResult
   for (const node of tree) {
     if (nodes >= MAX_NODES) break;
     let children: fs.Dirent[];
-    try { children = await fs.promises.readdir(node.path, { withFileTypes: true }); } catch { continue; }
+    try {
+      children = await fs.promises.readdir(node.path, { withFileTypes: true });
+    } catch {
+      continue;
+    }
     for (const entry of children) {
       if (node.children.length >= 40 || nodes >= MAX_NODES) break;
       const full = path.join(node.path, entry.name);
       if (!entry.isDirectory() || entry.isSymbolicLink() || isExcludedPath(full) || isProtectedPath(full) || isRuntimePath(full)) continue;
       nodes += 1;
-      const size = await directorySizeAsync(full, 100_000, (target) => isExcludedPath(target) || isProtectedPath(target) || isRuntimePath(target));
+      const size = await directorySizeAsync(
+        full,
+        100_000,
+        (target) => isExcludedPath(target) || isProtectedPath(target) || isRuntimePath(target),
+      );
       node.children.push({ name: entry.name, path: full, size, files: 0, children: [] });
     }
   }

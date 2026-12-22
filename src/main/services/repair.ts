@@ -291,7 +291,13 @@ async function exportRegistry(key: string, name: string, folder: string): Promis
   const target = path.join(folder, `${name}_${stamp()}.reg`);
   const result = await runCommand('reg.exe', ['export', key, target, '/y'], undefined, 30_000);
   if (result.code !== 0 || !fs.existsSync(target) || fs.statSync(target).size < 20) {
-    throw new Error(mf('Zorunlu kayıt defteri yedeği alınamadı ({key}); değişiklik yapılmadı.', 'Required registry backup could not be created ({key}); no changes were made.', { key }));
+    throw new Error(
+      mf(
+        'Zorunlu kayıt defteri yedeği alınamadı ({key}); değişiklik yapılmadı.',
+        'Required registry backup could not be created ({key}); no changes were made.',
+        { key },
+      ),
+    );
   }
   return target;
 }
@@ -354,34 +360,79 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     case 'sfc': {
       const result = await sfcScan(onLine);
       const ok = result.code === 0 && sfcHealthy(linesOf(result).join(' '));
-      return commandOutcome(ok, ok ? m('Sistem dosyası denetimi tamamlandı.', 'System file check completed.') : m('Bozuk dosyalar düzeltilemedi; CBS.log kaydına bakın.', 'Corrupt files could not be fixed; see the CBS.log file.'), result);
+      return commandOutcome(
+        ok,
+        ok
+          ? m('Sistem dosyası denetimi tamamlandı.', 'System file check completed.')
+          : m('Bozuk dosyalar düzeltilemedi; CBS.log kaydına bakın.', 'Corrupt files could not be fixed; see the CBS.log file.'),
+        result,
+      );
     }
     case 'dism': {
       const result = await dismRestore(onLine);
-      return commandOutcome(result.code === 0, result.code === 0 ? m('Windows görüntüsü onarımı tamamlandı.', 'Windows image repair completed.') : m('DISM görüntüyü onaramadı.', 'DISM could not repair the image.'), result);
+      return commandOutcome(
+        result.code === 0,
+        result.code === 0
+          ? m('Windows görüntüsü onarımı tamamlandı.', 'Windows image repair completed.')
+          : m('DISM görüntüyü onaramadı.', 'DISM could not repair the image.'),
+        result,
+      );
     }
     case 'restore-point': {
       const power = await runPowerShell(RESTORE_SCRIPT, onLine, SHORT);
       const result = { ...power, lines: power.lines };
       const ok = power.code === 0 && power.text.includes('RESTORE_POINT_OK');
-      return commandOutcome(ok, ok ? m('Geri yükleme noktası oluşturuldu.', 'Restore point created.') : m('Geri yükleme noktası oluşturulamadı; Sistem Koruması açık olmalıdır.', 'Could not create a restore point; System Protection must be enabled.'), result);
+      return commandOutcome(
+        ok,
+        ok
+          ? m('Geri yükleme noktası oluşturuldu.', 'Restore point created.')
+          : m(
+              'Geri yükleme noktası oluşturulamadı; Sistem Koruması açık olmalıdır.',
+              'Could not create a restore point; System Protection must be enabled.',
+            ),
+        result,
+      );
     }
     case 'dism-check': {
       const result = await runCommand('DISM.exe', ['/Online', '/Cleanup-Image', '/CheckHealth'], onLine, MEDIUM);
-      return commandOutcome(result.code === 0, result.code === 0 ? m('Hızlı durum taraması tamamlandı; raporu inceleyin.', 'Quick health scan completed; review the report.') : m('DISM hızlı durumu okunamadı.', 'Could not read the DISM quick health status.'), result);
+      return commandOutcome(
+        result.code === 0,
+        result.code === 0
+          ? m('Hızlı durum taraması tamamlandı; raporu inceleyin.', 'Quick health scan completed; review the report.')
+          : m('DISM hızlı durumu okunamadı.', 'Could not read the DISM quick health status.'),
+        result,
+      );
     }
     case 'dism-scan': {
       const result = await runCommand('DISM.exe', ['/Online', '/Cleanup-Image', '/ScanHealth'], onLine, LONG);
-      return commandOutcome(result.code === 0, result.code === 0 ? m('Bileşen deposu taraması tamamlandı; raporu inceleyin.', 'Component store scan completed; review the report.') : m('DISM taraması tamamlanamadı.', 'The DISM scan could not be completed.'), result);
+      return commandOutcome(
+        result.code === 0,
+        result.code === 0
+          ? m('Bileşen deposu taraması tamamlandı; raporu inceleyin.', 'Component store scan completed; review the report.')
+          : m('DISM taraması tamamlanamadı.', 'The DISM scan could not be completed.'),
+        result,
+      );
     }
     case 'dism-analyze': {
       const result = await runCommand('DISM.exe', ['/Online', '/Cleanup-Image', '/AnalyzeComponentStore'], onLine, MEDIUM);
-      return commandOutcome(result.code === 0, result.code === 0 ? m('Bileşen deposu analizi tamamlandı.', 'Component store analysis completed.') : m('Bileşen deposu analiz edilemedi.', 'The component store could not be analyzed.'), result);
+      return commandOutcome(
+        result.code === 0,
+        result.code === 0
+          ? m('Bileşen deposu analizi tamamlandı.', 'Component store analysis completed.')
+          : m('Bileşen deposu analiz edilemedi.', 'The component store could not be analyzed.'),
+        result,
+      );
     }
     case 'sfc-verify': {
       const result = await sfcVerify(onLine);
       const ok = result.code === 0 && sfcHealthy(linesOf(result).join(' '));
-      return commandOutcome(ok, ok ? m('Doğrulama tamamlandı; sistem dosyaları sağlam görünüyor.', 'Verification completed; system files appear healthy.') : m('Doğrulamada bozuk dosyalar bulundu.', 'Corrupt files were found during verification.'), result);
+      return commandOutcome(
+        ok,
+        ok
+          ? m('Doğrulama tamamlandı; sistem dosyaları sağlam görünüyor.', 'Verification completed; system files appear healthy.')
+          : m('Doğrulamada bozuk dosyalar bulundu.', 'Corrupt files were found during verification.'),
+        result,
+      );
     }
     case 'chkdsk-scan': {
       const target = systemDrive();
@@ -389,7 +440,13 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
       const result = await runCommand('chkdsk.exe', [target, '/scan'], onLine, LONG);
       const text = linesOf(result).join(' ');
       const ok = result.code === 0 || (result.code === 1 && /no problems found|sorun bulunamad|hata bulunamad/i.test(text));
-      return commandOutcome(ok, ok ? m('Disk çevrimiçi taraması tamamlandı.', 'Online disk scan completed.') : m('Disk taraması tamamlanamadı.', 'The disk scan could not be completed.'), result);
+      return commandOutcome(
+        ok,
+        ok
+          ? m('Disk çevrimiçi taraması tamamlandı.', 'Online disk scan completed.')
+          : m('Disk taraması tamamlanamadı.', 'The disk scan could not be completed.'),
+        result,
+      );
     }
     case 'update-reset': {
       const folder = prepareBackup();
@@ -399,7 +456,15 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
       const ok = power.code === 0 && power.text.includes('UPDATE_RESET_OK');
       return commandOutcome(
         ok,
-        ok ? m('Windows Update bileşenleri sıfırlandı. Klasörler ".old" adıyla korundu; yeniden başlatın.', 'Windows Update components were reset. Folders were kept with an ".old" suffix; restart your computer.') : m('Windows Update sıfırlanamadı; servisler eski durumuna döndürüldü.', 'Windows Update could not be reset; services were returned to their previous state.'),
+        ok
+          ? m(
+              'Windows Update bileşenleri sıfırlandı. Klasörler ".old" adıyla korundu; yeniden başlatın.',
+              'Windows Update components were reset. Folders were kept with an ".old" suffix; restart your computer.',
+            )
+          : m(
+              'Windows Update sıfırlanamadı; servisler eski durumuna döndürüldü.',
+              'Windows Update could not be reset; services were returned to their previous state.',
+            ),
         power,
         { backupPath: regBackup, rebootRequired: ok },
       );
@@ -418,12 +483,23 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
       for (const [command, args] of commands) {
         onLine?.(`${command} ${args.join(' ')}`);
         const result = await runCommand(command, args, onLine, SHORT);
-        all.push(...linesOf(result), mf('{command} {args} → kod {code}', '{command} {args} → code {code}', { command, args: args.join(' '), code: result.code }));
+        all.push(
+          ...linesOf(result),
+          mf('{command} {args} → kod {code}', '{command} {args} → code {code}', { command, args: args.join(' '), code: result.code }),
+        );
         if (result.code !== 0) ok = false;
       }
       return {
         ok,
-        message: ok ? m('Ağ yığını sıfırlandı. Değişikliğin tamamlanması için yeniden başlatın.', 'Network stack reset. Restart your computer to complete the change.') : m('Ağ sıfırlama sırasında bir komut başarısız oldu; kayıt defteri yedeği korundu.', 'A command failed during the network reset; the registry backup was kept.'),
+        message: ok
+          ? m(
+              'Ağ yığını sıfırlandı. Değişikliğin tamamlanması için yeniden başlatın.',
+              'Network stack reset. Restart your computer to complete the change.',
+            )
+          : m(
+              'Ağ sıfırlama sırasında bir komut başarısız oldu; kayıt defteri yedeği korundu.',
+              'A command failed during the network reset; the registry backup was kept.',
+            ),
         lines: all.slice(-250),
         backupPath: regBackup,
         rebootRequired: ok,
@@ -431,20 +507,50 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
     }
     case 'component-cleanup': {
       const folder = prepareBackup();
-      const regBackup = await exportRegistry('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing', 'component-cleanup', folder);
+      const regBackup = await exportRegistry(
+        'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing',
+        'component-cleanup',
+        folder,
+      );
       const result = await runCommand('DISM.exe', ['/Online', '/Cleanup-Image', '/StartComponentCleanup'], onLine, LONG);
-      return commandOutcome(result.code === 0, result.code === 0 ? m('Bileşen deposu temizlendi (/ResetBase kullanılmadı).', 'Component store cleaned (/ResetBase was not used).') : m('Bileşen deposu temizlenemedi.', 'The component store could not be cleaned.'), result, { backupPath: regBackup });
+      return commandOutcome(
+        result.code === 0,
+        result.code === 0
+          ? m('Bileşen deposu temizlendi (/ResetBase kullanılmadı).', 'Component store cleaned (/ResetBase was not used).')
+          : m('Bileşen deposu temizlenemedi.', 'The component store could not be cleaned.'),
+        result,
+        { backupPath: regBackup },
+      );
     }
     case 'store-cache': {
       const result = await runCommand('cmd.exe', ['/d', '/c', 'start "" /wait wsreset.exe'], onLine, MEDIUM);
-      return commandOutcome(result.code === 0, result.code === 0 ? m('Store önbelleği sıfırlandı; oturum açmanız gerekebilir.', 'Store cache reset; you may need to sign in again.') : m('Store önbelleği sıfırlanamadı.', 'The Store cache could not be reset.'), result);
+      return commandOutcome(
+        result.code === 0,
+        result.code === 0
+          ? m('Store önbelleği sıfırlandı; oturum açmanız gerekebilir.', 'Store cache reset; you may need to sign in again.')
+          : m('Store önbelleği sıfırlanamadı.', 'The Store cache could not be reset.'),
+        result,
+      );
     }
     case 'search-index': {
       const folder = prepareBackup();
       const regBackup = await exportRegistry('HKLM\\SOFTWARE\\Microsoft\\Windows Search', 'search-index', folder);
       const power = await runPowerShell(SEARCH_INDEX_SCRIPT, onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('ARAMA_DIZINI_SIFIRLANDI');
-      return commandOutcome(ok, ok ? m('Arama dizini sıfırlandı; yeniden indeksleme birkaç dakika sürebilir.', 'Search index reset; reindexing may take a few minutes.') : m('Arama dizini sıfırlanamadı; kayıt defteri yedeği korundu.', 'The search index could not be reset; the registry backup was kept.'), power, { backupPath: regBackup });
+      return commandOutcome(
+        ok,
+        ok
+          ? m(
+              'Arama dizini sıfırlandı; yeniden indeksleme birkaç dakika sürebilir.',
+              'Search index reset; reindexing may take a few minutes.',
+            )
+          : m(
+              'Arama dizini sıfırlanamadı; kayıt defteri yedeği korundu.',
+              'The search index could not be reset; the registry backup was kept.',
+            ),
+        power,
+        { backupPath: regBackup },
+      );
     }
     case 'print-spooler': {
       const folder = prepareBackup();
@@ -452,7 +558,14 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
       const script = SPOOLER_SCRIPT.replace('__BACKUP__', psLiteral(path.join(folder, `spool_${stamp()}`)));
       const power = await runPowerShell(script, onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('SPOOLER_OK');
-      return commandOutcome(ok, ok ? m('Yazıcı kuyruğu temizlendi; dosyalar yedek klasöründe.', 'Print queue cleared; the files are in the backup folder.') : m('Yazıcı kuyruğu temizlenemedi; yedek korundu.', 'The print queue could not be cleared; the backup was kept.'), power, { backupPath: regBackup });
+      return commandOutcome(
+        ok,
+        ok
+          ? m('Yazıcı kuyruğu temizlendi; dosyalar yedek klasöründe.', 'Print queue cleared; the files are in the backup folder.')
+          : m('Yazıcı kuyruğu temizlenemedi; yedek korundu.', 'The print queue could not be cleared; the backup was kept.'),
+        power,
+        { backupPath: regBackup },
+      );
     }
     case 'full-sequence': {
       onLine?.(m('0/3 Geri yükleme noktası', '0/3 Restore point'));
@@ -460,7 +573,10 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
       if (point.code !== 0 || !point.text.includes('RESTORE_POINT_OK')) {
         return {
           ok: false,
-          message: m('Geri yükleme noktası oluşturulamadı; değişiklik yapılmadı. Sistem Koruması ayarını kontrol edin.', 'Could not create a restore point; no changes were made. Check the System Protection setting.'),
+          message: m(
+            'Geri yükleme noktası oluşturulamadı; değişiklik yapılmadı. Sistem Koruması ayarını kontrol edin.',
+            'Could not create a restore point; no changes were made. Check the System Protection setting.',
+          ),
           lines: linesOf(point),
         };
       }
@@ -469,13 +585,27 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
       const dism = await dismRestore(onLine);
       lines.push(...linesOf(dism));
       if (dism.code !== 0) {
-        return { ok: false, message: m('Sıralı onarım DISM adımında durdu; devam edilmedi.', 'Sequential repair stopped at the DISM step; no further steps were run.'), lines: lines.slice(-250) };
+        return {
+          ok: false,
+          message: m(
+            'Sıralı onarım DISM adımında durdu; devam edilmedi.',
+            'Sequential repair stopped at the DISM step; no further steps were run.',
+          ),
+          lines: lines.slice(-250),
+        };
       }
       onLine?.('2/3 sfc /scannow');
       const scan = await sfcScan(onLine);
       lines.push(...linesOf(scan));
       if (scan.code !== 0 || !sfcHealthy(linesOf(scan).join(' '))) {
-        return { ok: false, message: m('Sıralı onarım SFC adımında durdu; CBS.log kaydına bakın.', 'Sequential repair stopped at the SFC step; see the CBS.log file.'), lines: lines.slice(-250) };
+        return {
+          ok: false,
+          message: m(
+            'Sıralı onarım SFC adımında durdu; CBS.log kaydına bakın.',
+            'Sequential repair stopped at the SFC step; see the CBS.log file.',
+          ),
+          lines: lines.slice(-250),
+        };
       }
       onLine?.('3/3 sfc /verifyonly');
       const verify = await sfcVerify(onLine);
@@ -483,7 +613,9 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
       const ok = verify.code === 0 && sfcHealthy(linesOf(verify).join(' '));
       return {
         ok,
-        message: ok ? m('Sıralı onarım tamamlandı; doğrulama temiz.', 'Sequential repair completed; verification is clean.') : m('Onarım tamamlandı ancak son doğrulamada sorun görüldü.', 'Repair completed, but the final verification reported a problem.'),
+        message: ok
+          ? m('Sıralı onarım tamamlandı; doğrulama temiz.', 'Sequential repair completed; verification is clean.')
+          : m('Onarım tamamlandı ancak son doğrulamada sorun görüldü.', 'Repair completed, but the final verification reported a problem.'),
         lines: lines.slice(-250),
       };
     }
@@ -501,77 +633,183 @@ async function execute(kind: RepairKind, onLine?: LogFn): Promise<Outcome> {
       const result = await runCommand('shutdown.exe', ['/r', '/o', '/f', '/t', '10'], onLine, SHORT);
       return commandOutcome(
         result.code === 0,
-        result.code === 0 ? m('Gelişmiş başlatma seçenekleri için yeniden başlatılıyor. BCD yedeği alındı.', 'Restarting into Advanced Startup options. A BCD backup was created.') : m('Yeniden başlatma komutu başarısız oldu; BCD yedeği korundu.', 'The restart command failed; the BCD backup was kept.'),
+        result.code === 0
+          ? m(
+              'Gelişmiş başlatma seçenekleri için yeniden başlatılıyor. BCD yedeği alındı.',
+              'Restarting into Advanced Startup options. A BCD backup was created.',
+            )
+          : m('Yeniden başlatma komutu başarısız oldu; BCD yedeği korundu.', 'The restart command failed; the BCD backup was kept.'),
         result,
         { backupPath: target, rebootRequired: result.code === 0 },
       );
     }
     case 'nic-latency': {
       const folder = prepareBackup();
-      const regBackup = await exportRegistry('SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}', 'nic-latency', folder);
+      const regBackup = await exportRegistry(
+        'SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}',
+        'nic-latency',
+        folder,
+      );
       const meta = path.join(folder, `nic_latency_${stamp()}.json`);
       const power = await runPowerShell(NIC_LATENCY_SCRIPT.replace('__META__', psLiteral(meta)), onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('NIC_LATENCY_OK');
       return commandOutcome(
         ok,
-        ok ? m('NIC gelişmiş sürücü ayarları düşük gecikme için düzenlendi; özgün değerler JSON yedeğinde.', 'Advanced NIC driver settings were adjusted for low latency; original values are in the JSON backup.') : m('NIC ayarları uygulanamadı; kayıt defteri yedeği korundu.', 'NIC settings could not be applied; the registry backup was kept.'),
+        ok
+          ? m(
+              'NIC gelişmiş sürücü ayarları düşük gecikme için düzenlendi; özgün değerler JSON yedeğinde.',
+              'Advanced NIC driver settings were adjusted for low latency; original values are in the JSON backup.',
+            )
+          : m(
+              'NIC ayarları uygulanamadı; kayıt defteri yedeği korundu.',
+              'NIC settings could not be applied; the registry backup was kept.',
+            ),
         power,
         { backupPath: regBackup, rebootRequired: ok },
       );
     }
     case 'nic-latency-revert': {
       const folder = prepareBackup();
-      const files = fs.readdirSync(folder).filter((name) => name.startsWith('nic_latency_') && name.endsWith('.json')).sort();
+      const files = fs
+        .readdirSync(folder)
+        .filter((name) => name.startsWith('nic_latency_') && name.endsWith('.json'))
+        .sort();
       const latest = files.length ? path.join(folder, files[files.length - 1]) : '';
-      if (!latest) return { ok: false, message: m('Geri yüklenecek NIC ayar yedeği bulunamadı.', 'No NIC settings backup was found to restore.'), lines: [] };
+      if (!latest)
+        return {
+          ok: false,
+          message: m('Geri yüklenecek NIC ayar yedeği bulunamadı.', 'No NIC settings backup was found to restore.'),
+          lines: [],
+        };
       const meta = JSON.parse(fs.readFileSync(latest, 'utf8')) as { original?: unknown };
       const script = NIC_LATENCY_REVERT_SCRIPT.replace('__ORIGINAL__', psLiteral(JSON.stringify(meta.original ?? [])));
       const power = await runPowerShell(script, onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('NIC_LATENCY_OK');
-      return commandOutcome(ok, ok ? m('NIC sürücü ayarları yedeğe döndürüldü.', 'NIC driver settings were restored from backup.') : m('NIC ayarları geri yüklenemedi; yedek korundu.', 'NIC settings could not be restored; the backup was kept.'), power, { backupPath: latest, rebootRequired: ok });
+      return commandOutcome(
+        ok,
+        ok
+          ? m('NIC sürücü ayarları yedeğe döndürüldü.', 'NIC driver settings were restored from backup.')
+          : m('NIC ayarları geri yüklenemedi; yedek korundu.', 'NIC settings could not be restored; the backup was kept.'),
+        power,
+        { backupPath: latest, rebootRequired: ok },
+      );
     }
     case 'prefetch-cleanup': {
       const folder = prepareBackup();
       const backup = path.join(folder, `prefetch_${stamp()}`);
       const power = await runPowerShell(PREFETCH_SCRIPT.replace('__BACKUP__', psLiteral(backup)), onLine, SHORT);
       const ok = power.code === 0 && /PREFETCH_OK|PREFETCH_YOK/.test(power.text);
-      return commandOutcome(ok, ok ? m('Prefetch dosyaları yedeklenip temizlendi.', 'Prefetch files were backed up and cleared.') : m('Prefetch temizlenemedi; yedek klasörü korundu.', 'Prefetch could not be cleared; the backup folder was kept.'), power, { backupPath: backup });
+      return commandOutcome(
+        ok,
+        ok
+          ? m('Prefetch dosyaları yedeklenip temizlendi.', 'Prefetch files were backed up and cleared.')
+          : m('Prefetch temizlenemedi; yedek klasörü korundu.', 'Prefetch could not be cleared; the backup folder was kept.'),
+        power,
+        { backupPath: backup },
+      );
     }
     case 'counters-wmi': {
       const folder = prepareBackup();
       const regBackup = await exportRegistry('SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Perflib', 'counters-wmi', folder);
-      const power = await runPowerShell(COUNTERS_SCRIPT.replace('__BACKUP__', psLiteral(path.join(folder, `counters_${stamp()}`))), onLine, MEDIUM);
+      const power = await runPowerShell(
+        COUNTERS_SCRIPT.replace('__BACKUP__', psLiteral(path.join(folder, `counters_${stamp()}`))),
+        onLine,
+        MEDIUM,
+      );
       const ok = power.code === 0 && power.text.includes('COUNTERS_OK');
-      return commandOutcome(ok, ok ? m('Performans sayaçları yeniden kaydedildi ve WMI deposu yedeklendi.', 'Performance counters were reregistered and the WMI repository was backed up.') : m('Sayaç/WMI onarımı tamamlanamadı; yedek korundu.', 'Counter/WMI repair could not be completed; the backup was kept.'), power, { backupPath: regBackup });
+      return commandOutcome(
+        ok,
+        ok
+          ? m(
+              'Performans sayaçları yeniden kaydedildi ve WMI deposu yedeklendi.',
+              'Performance counters were reregistered and the WMI repository was backed up.',
+            )
+          : m('Sayaç/WMI onarımı tamamlanamadı; yedek korundu.', 'Counter/WMI repair could not be completed; the backup was kept.'),
+        power,
+        { backupPath: regBackup },
+      );
     }
     case 'installer-perms': {
       const folder = prepareBackup();
-      const power = await runPowerShell(INSTALLER_PERMS_SCRIPT.replace('__BACKUP__', psLiteral(path.join(folder, `installer_acl_${stamp()}`))), onLine, SHORT);
+      const power = await runPowerShell(
+        INSTALLER_PERMS_SCRIPT.replace('__BACKUP__', psLiteral(path.join(folder, `installer_acl_${stamp()}`))),
+        onLine,
+        SHORT,
+      );
       const ok = power.code === 0 && power.text.includes('INSTALLER_PERMS_OK');
-      return commandOutcome(ok, ok ? m('Installer/Temp yetkileri düzeltildi; özgün ACL’ler yedeklendi.', 'Installer/Temp permissions were fixed; the original ACLs were backed up.') : m('Yetki onarımı tamamlanamadı; alınan ACL yedekleri korundu.', 'Permission repair could not be completed; the ACL backups were kept.'), power, { backupPath: folder });
+      return commandOutcome(
+        ok,
+        ok
+          ? m(
+              'Installer/Temp yetkileri düzeltildi; özgün ACL’ler yedeklendi.',
+              'Installer/Temp permissions were fixed; the original ACLs were backed up.',
+            )
+          : m(
+              'Yetki onarımı tamamlanamadı; alınan ACL yedekleri korundu.',
+              'Permission repair could not be completed; the ACL backups were kept.',
+            ),
+        power,
+        { backupPath: folder },
+      );
     }
     case 'time-sync': {
       const folder = prepareBackup();
       const regBackup = await exportRegistry('SYSTEM\\CurrentControlSet\\Services\\W32Time\\Parameters', 'time-sync', folder);
       const power = await runPowerShell(TIME_SYNC_SCRIPT, onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('TIME_SYNC_OK');
-      return commandOutcome(ok, ok ? m('Saat NTP ile senkronize edildi; W32Time yapılandırması yedeklendi.', 'The clock was synchronized with NTP; the W32Time configuration was backed up.') : m('Zaman senkronizasyonu başarısız oldu; yapılandırma değiştirilmedi.', 'Time synchronization failed; the configuration was not changed.'), power, { backupPath: regBackup });
+      return commandOutcome(
+        ok,
+        ok
+          ? m(
+              'Saat NTP ile senkronize edildi; W32Time yapılandırması yedeklendi.',
+              'The clock was synchronized with NTP; the W32Time configuration was backed up.',
+            )
+          : m(
+              'Zaman senkronizasyonu başarısız oldu; yapılandırma değiştirilmedi.',
+              'Time synchronization failed; the configuration was not changed.',
+            ),
+        power,
+        { backupPath: regBackup },
+      );
     }
     case 'safe-mode-status': {
       const power = await runPowerShell(SAFE_MODE_STATUS_SCRIPT, onLine, SHORT);
       const ok = power.code === 0 && power.text.includes('SAFE_MODE_OK');
-      return commandOutcome(ok, ok ? m('Güvenli Mod durumu okundu.', 'Safe Mode status was read.') : m('Güvenli Mod durumu okunamadı.', 'Safe Mode status could not be read.'), power);
+      return commandOutcome(
+        ok,
+        ok
+          ? m('Güvenli Mod durumu okundu.', 'Safe Mode status was read.')
+          : m('Güvenli Mod durumu okunamadı.', 'Safe Mode status could not be read.'),
+        power,
+      );
     }
     case 'safe-mode-on': {
       const target = await backupBcd(onLine);
       const result = await runCommand('bcdedit.exe', ['/set', '{current}', 'safeboot', 'minimal'], onLine, SHORT);
-      return commandOutcome(result.code === 0, result.code === 0 ? m('Güvenli Mod sonraki açılış için etkinleştirildi; BCD yedeği alındı.', 'Safe Mode was enabled for the next boot; a BCD backup was created.') : m('Güvenli Mod etkinleştirilemedi; BCD yedeği korundu.', 'Safe Mode could not be enabled; the BCD backup was kept.'), result, { backupPath: target, rebootRequired: result.code === 0 });
+      return commandOutcome(
+        result.code === 0,
+        result.code === 0
+          ? m(
+              'Güvenli Mod sonraki açılış için etkinleştirildi; BCD yedeği alındı.',
+              'Safe Mode was enabled for the next boot; a BCD backup was created.',
+            )
+          : m('Güvenli Mod etkinleştirilemedi; BCD yedeği korundu.', 'Safe Mode could not be enabled; the BCD backup was kept.'),
+        result,
+        { backupPath: target, rebootRequired: result.code === 0 },
+      );
     }
     case 'safe-mode-off': {
       const target = await backupBcd(onLine);
       const result = await runCommand('bcdedit.exe', ['/deletevalue', '{current}', 'safeboot'], onLine, SHORT);
       const ok = result.code === 0 || /not found|bulunamad/i.test(result.stderr || '');
-      return commandOutcome(ok, ok ? m('Güvenli Mod ayarı kaldırıldı; BCD yedeği alındı.', 'Safe Mode setting was removed; a BCD backup was created.') : m('Güvenli Mod kaldırılamadı; BCD yedeği korundu.', 'Safe Mode could not be disabled; the BCD backup was kept.'), result, { backupPath: target, rebootRequired: ok });
+      return commandOutcome(
+        ok,
+        ok
+          ? m('Güvenli Mod ayarı kaldırıldı; BCD yedeği alındı.', 'Safe Mode setting was removed; a BCD backup was created.')
+          : m('Güvenli Mod kaldırılamadı; BCD yedeği korundu.', 'Safe Mode could not be disabled; the BCD backup was kept.'),
+        result,
+        { backupPath: target, rebootRequired: ok },
+      );
     }
     default:
       throw new Error(m('Bilinmeyen onarım işlemi.', 'Unknown repair operation.'));

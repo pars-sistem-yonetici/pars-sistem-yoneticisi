@@ -158,7 +158,9 @@ function processKey(name: string): string {
  */
 export async function startupTimings(): Promise<StartupTiming[]> {
   const [raw, items] = await Promise.all([
-    powershellJson<{ rows?: Array<{ name: string; seconds: number; command: string }> | { name: string; seconds: number; command: string } }>(TIMINGS_SCRIPT, undefined, 90_000),
+    powershellJson<{
+      rows?: Array<{ name: string; seconds: number; command: string }> | { name: string; seconds: number; command: string };
+    }>(TIMINGS_SCRIPT, undefined, 90_000),
     scanStartup(),
   ]);
   const list = !raw?.rows ? [] : Array.isArray(raw.rows) ? raw.rows : [raw.rows];
@@ -186,11 +188,12 @@ export async function startupTimings(): Promise<StartupTiming[]> {
 }
 
 export async function setStartupEnabled(item: StartupItem, enabled: boolean): Promise<string> {
-  if (isExcludedPath(item.sourcePath)) throw new Error(m('Bu öğe hariç tutulan bir klasörde; işlem yapılmadı.', 'This item is in an excluded folder; no action was taken.'));
+  if (isExcludedPath(item.sourcePath))
+    throw new Error(m('Bu öğe hariç tutulan bir klasörde; işlem yapılmadı.', 'This item is in an excluded folder; no action was taken.'));
   const hashResult = await powershellJson<{ hash: string }>(
     `$sha = [System.Security.Cryptography.SHA256]::Create()\n` +
-    `$bytes = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes(${ps(item.id)}))\n` +
-    `@{ hash = ([System.BitConverter]::ToString($bytes) -replace '-','').Substring(0,16) } | ConvertTo-Json -Compress\n`,
+      `$bytes = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes(${ps(item.id)}))\n` +
+      `@{ hash = ([System.BitConverter]::ToString($bytes) -replace '-','').Substring(0,16) } | ConvertTo-Json -Compress\n`,
     undefined,
     20_000,
   );
@@ -208,7 +211,9 @@ export async function setStartupEnabled(item: StartupItem, enabled: boolean): Pr
       `Rename-Item -LiteralPath $from -NewName ([System.IO.Path]::GetFileName($to))\n` +
       `@{ ok = $true } | ConvertTo-Json -Compress`;
     await powershellJson<{ ok: boolean }>(script, undefined, 20_000);
-    return enabled ? m('Başlangıç öğesi etkinleştirildi.', 'Startup item enabled.') : m('Başlangıç öğesi devre dışı bırakıldı.', 'Startup item disabled.');
+    return enabled
+      ? m('Başlangıç öğesi etkinleştirildi.', 'Startup item enabled.')
+      : m('Başlangıç öğesi devre dışı bırakıldı.', 'Startup item disabled.');
   }
 
   const backup = BACKUP_KEY;
@@ -253,5 +258,7 @@ export async function setStartupEnabled(item: StartupItem, enabled: boolean): Pr
       `@{ ok = $true } | ConvertTo-Json -Compress`;
   }
   await powershellJson<{ ok: boolean }>(script, undefined, 20_000);
-  return enabled ? m('Başlangıç öğesi etkinleştirildi.', 'Startup item enabled.') : m('Başlangıç öğesi devre dışı bırakıldı.', 'Startup item disabled.');
+  return enabled
+    ? m('Başlangıç öğesi etkinleştirildi.', 'Startup item enabled.')
+    : m('Başlangıç öğesi devre dışı bırakıldı.', 'Startup item disabled.');
 }

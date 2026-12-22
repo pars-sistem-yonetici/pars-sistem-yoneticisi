@@ -105,17 +105,26 @@ function folderCandidates(app: InstalledApp): string[] {
       if (!extracted || !path.isAbsolute(extracted)) continue;
       if (SYSTEM_TOOLS.has(path.basename(extracted).toLowerCase())) continue;
       let target = extracted;
-      try { if (fs.statSync(target).isDirectory() === false) target = path.dirname(target); }
-      catch { if (path.extname(target)) target = path.dirname(target); }
+      try {
+        if (fs.statSync(target).isDirectory() === false) target = path.dirname(target);
+      } catch {
+        if (path.extname(target)) target = path.dirname(target);
+      }
       let resolved = '';
-      try { resolved = path.resolve(target); } catch { continue; }
+      try {
+        resolved = path.resolve(target);
+      } catch {
+        continue;
+      }
       const key = resolved.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
       if (isProtectedPath(resolved) || isRuntimePath(resolved)) continue;
       try {
         if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) continue;
-      } catch { continue; }
+      } catch {
+        continue;
+      }
       candidates.push(resolved);
     }
   }
@@ -126,13 +135,23 @@ function folderCandidates(app: InstalledApp): string[] {
 function folderSkip(): (target: string) => boolean {
   const excluded = getSettings()
     .excludedFolders.map((folder) => {
-      try { return path.resolve(expandVars(folder.trim())).toLowerCase().replace(/[\\/]+$/, ''); }
-      catch { return ''; }
+      try {
+        return path
+          .resolve(expandVars(folder.trim()))
+          .toLowerCase()
+          .replace(/[\\/]+$/, '');
+      } catch {
+        return '';
+      }
     })
     .filter(Boolean);
   return (target: string) => {
     let lower = '';
-    try { lower = path.resolve(target).toLowerCase(); } catch { return true; }
+    try {
+      lower = path.resolve(target).toLowerCase();
+    } catch {
+      return true;
+    }
     if (excluded.some((folder) => lower === folder || lower.startsWith(`${folder}${path.sep.toLowerCase()}`))) return true;
     return isProtectedPath(target) || isRuntimePath(target);
   };

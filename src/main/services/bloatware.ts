@@ -8,41 +8,99 @@ import * as winget from './winget';
  * Start menüsü, arama ve mağaza paketleri hiçbir zaman listeye alınmaz.
  */
 const WINDOWS_APPS = [
-  'Microsoft.BingNews', 'Microsoft.BingWeather', 'Microsoft.BingSearch',
-  'Microsoft.BingSports', 'Microsoft.BingFinance', 'Microsoft.BingTravel',
-  'Microsoft.BingFoodAndDrink', 'Microsoft.BingHealthAndFitness',
-  'Microsoft.Copilot', 'Microsoft.GetHelp', 'Microsoft.Getstarted',
-  'Microsoft.Microsoft3DViewer', 'Microsoft.MicrosoftOfficeHub',
-  'Microsoft.MicrosoftSolitaireCollection', 'Microsoft.MicrosoftStickyNotes',
-  'Microsoft.MixedReality.Portal', 'Microsoft.People', 'Microsoft.PowerAutomateDesktop',
-  'Microsoft.SkypeApp', 'Microsoft.Todos', 'Microsoft.WindowsAlarms',
-  'Microsoft.WindowsCamera', 'Microsoft.WindowsCommunicationsApps',
-  'Microsoft.WindowsFeedbackHub', 'Microsoft.WindowsMaps',
-  'Microsoft.WindowsSoundRecorder', 'Microsoft.Xbox.TCUI', 'Microsoft.XboxApp',
-  'Microsoft.XboxGameOverlay', 'Microsoft.XboxGamingOverlay',
-  'Microsoft.XboxIdentityProvider', 'Microsoft.XboxSpeechToTextOverlay',
-  'Microsoft.YourPhone', 'Microsoft.ZuneMusic', 'Microsoft.ZuneVideo',
+  'Microsoft.BingNews',
+  'Microsoft.BingWeather',
+  'Microsoft.BingSearch',
+  'Microsoft.BingSports',
+  'Microsoft.BingFinance',
+  'Microsoft.BingTravel',
+  'Microsoft.BingFoodAndDrink',
+  'Microsoft.BingHealthAndFitness',
+  'Microsoft.Copilot',
+  'Microsoft.GetHelp',
+  'Microsoft.Getstarted',
+  'Microsoft.Microsoft3DViewer',
+  'Microsoft.MicrosoftOfficeHub',
+  'Microsoft.MicrosoftSolitaireCollection',
+  'Microsoft.MicrosoftStickyNotes',
+  'Microsoft.MixedReality.Portal',
+  'Microsoft.People',
+  'Microsoft.PowerAutomateDesktop',
+  'Microsoft.SkypeApp',
+  'Microsoft.Todos',
+  'Microsoft.WindowsAlarms',
+  'Microsoft.WindowsCamera',
+  'Microsoft.WindowsCommunicationsApps',
+  'Microsoft.WindowsFeedbackHub',
+  'Microsoft.WindowsMaps',
+  'Microsoft.WindowsSoundRecorder',
+  'Microsoft.Xbox.TCUI',
+  'Microsoft.XboxApp',
+  'Microsoft.XboxGameOverlay',
+  'Microsoft.XboxGamingOverlay',
+  'Microsoft.XboxIdentityProvider',
+  'Microsoft.XboxSpeechToTextOverlay',
+  'Microsoft.YourPhone',
+  'Microsoft.ZuneMusic',
+  'Microsoft.ZuneVideo',
   'Clipchamp.Clipchamp',
 ];
 
 const CRITICAL_APPS = new Set([
-  'Microsoft.Windows.ShellExperienceHost', 'Microsoft.Windows.StartMenuExperienceHost',
-  'Microsoft.Windows.Search', 'Microsoft.Windows.DesktopAppInstaller',
-  'Microsoft.WindowsStore', 'Microsoft.StorePurchaseApp', 'Microsoft.AAD.BrokerPlugin',
+  'Microsoft.Windows.ShellExperienceHost',
+  'Microsoft.Windows.StartMenuExperienceHost',
+  'Microsoft.Windows.Search',
+  'Microsoft.Windows.DesktopAppInstaller',
+  'Microsoft.WindowsStore',
+  'Microsoft.StorePurchaseApp',
+  'Microsoft.AAD.BrokerPlugin',
 ]);
 
 const OEM_PUBLISHERS = [
-  'hewlett-packard', 'hp inc', 'dell inc', 'dell technologies', 'lenovo',
-  'asus', 'acer', 'toshiba', 'samsung electronics', 'micro-star', 'msi',
-  'mcafee', 'symantec', 'nortonlifelock', 'avast', 'avg technologies',
-  'wildtangent', 'cyberlink', 'cybersoft', 'olivegarden', 'packard bell',
-  'gateway', 'benq', 'lg electronics', 'panasonic', 'razer',
+  'hewlett-packard',
+  'hp inc',
+  'dell inc',
+  'dell technologies',
+  'lenovo',
+  'asus',
+  'acer',
+  'toshiba',
+  'samsung electronics',
+  'micro-star',
+  'msi',
+  'mcafee',
+  'symantec',
+  'nortonlifelock',
+  'avast',
+  'avg technologies',
+  'wildtangent',
+  'cyberlink',
+  'cybersoft',
+  'olivegarden',
+  'packard bell',
+  'gateway',
+  'benq',
+  'lg electronics',
+  'panasonic',
+  'razer',
 ];
 
 const OEM_NAMES = [
-  'support assistant', 'supportassist', 'vantage', 'live update',
-  'mcafee', 'norton', 'symantec', 'avast', 'avg ', 'wildtangent',
-  'candy crush', 'farmville', 'bejeweled', 'ebay', 'olive garden',
+  'support assistant',
+  'supportassist',
+  'vantage',
+  'live update',
+  'mcafee',
+  'norton',
+  'symantec',
+  'avast',
+  'avg ',
+  'wildtangent',
+  'candy crush',
+  'farmville',
+  'bejeweled',
+  'ebay',
+  'olive garden',
 ];
 
 interface RawItem {
@@ -185,7 +243,9 @@ export async function removeBloatware(items: BloatwareItem[]): Promise<Bloatware
   const results: BloatwareRemoveResult[] = items.map((item) => ({
     id: item.id,
     ok: false,
-    message: safe.includes(item) ? m('İşlem bekleniyor.', 'Operation pending.') : m('Güvenli liste dışında; kaldırılmadı.', 'Not on the safe list; not removed.'),
+    message: safe.includes(item)
+      ? m('İşlem bekleniyor.', 'Operation pending.')
+      : m('Güvenli liste dışında; kaldırılmadı.', 'Not on the safe list; not removed.'),
   }));
   if (!safe.length) return results;
 
@@ -242,7 +302,9 @@ foreach ($target in $targets) {
 @{ items = @($out) } | ConvertTo-Json -Compress -Depth 4
 `;
   try {
-    const parsed = await powershellJson<{ items?: Array<{ id: string; ok: boolean; msg: string }> | { id: string; ok: boolean; msg: string } }>(script, undefined, 600_000);
+    const parsed = await powershellJson<{
+      items?: Array<{ id: string; ok: boolean; msg: string }> | { id: string; ok: boolean; msg: string };
+    }>(script, undefined, 600_000);
     const rawItems = parsed?.items;
     const returned = !rawItems ? [] : Array.isArray(rawItems) ? rawItems : [rawItems];
     const byId = new Map(returned.map((row) => [String(row.id), row]));

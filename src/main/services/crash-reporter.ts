@@ -42,7 +42,7 @@ export class CrashReporter {
       process.exit(1);
     });
 
-    process.on('unhandledRejection', (reason: any) => {
+    process.on('unhandledRejection', (reason: unknown) => {
       const error = reason instanceof Error ? reason : new Error(String(reason));
       this.createReport(error, 'unhandledRejection');
       process.exit(1);

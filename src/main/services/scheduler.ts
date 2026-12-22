@@ -30,12 +30,33 @@ export interface ScheduleRunResult {
 }
 
 const DEFAULTS: ScheduleTask[] = [
-  { id: 'weekly-full', kind: 'weekly-full', name: m('Haftalık tam temizlik', 'Weekly full cleanup'), enabled: false, time: '03:00', dayOfWeek: 0 },
+  {
+    id: 'weekly-full',
+    kind: 'weekly-full',
+    name: m('Haftalık tam temizlik', 'Weekly full cleanup'),
+    enabled: false,
+    time: '03:00',
+    dayOfWeek: 0,
+  },
   { id: 'daily-light', kind: 'daily-light', name: m('Günlük hafif temizlik', 'Daily light cleanup'), enabled: false, time: '03:30' },
-  { id: 'monthly-deep', kind: 'monthly-deep', name: m('Aylık derin temizlik', 'Monthly deep cleanup'), enabled: false, time: '04:00', dayOfMonth: 1 },
+  {
+    id: 'monthly-deep',
+    kind: 'monthly-deep',
+    name: m('Aylık derin temizlik', 'Monthly deep cleanup'),
+    enabled: false,
+    time: '04:00',
+    dayOfMonth: 1,
+  },
   { id: 'custom', kind: 'custom', name: m('Özel temizlik', 'Custom cleanup'), enabled: false, time: '04:30', intervalDays: 7 },
   { id: 'update-check', kind: 'update-check', name: m('Güncelleme denetimi', 'Update check'), enabled: false, time: '09:00' },
-  { id: 'package-backup', kind: 'package-backup', name: m('Haftalık paket yedeği', 'Weekly package backup'), enabled: false, time: '09:30', dayOfWeek: 1 },
+  {
+    id: 'package-backup',
+    kind: 'package-backup',
+    name: m('Haftalık paket yedeği', 'Weekly package backup'),
+    enabled: false,
+    time: '09:30',
+    dayOfWeek: 1,
+  },
 ];
 
 const KEYS_BY_KIND: Record<ScheduleKind, readonly string[]> = {
@@ -61,8 +82,14 @@ function asObject(value: unknown): Record<string, unknown> {
 }
 
 function isScheduleKind(value: unknown): value is ScheduleKind {
-  return value === 'weekly-full' || value === 'daily-light' || value === 'monthly-deep'
-    || value === 'custom' || value === 'update-check' || value === 'package-backup';
+  return (
+    value === 'weekly-full' ||
+    value === 'daily-light' ||
+    value === 'monthly-deep' ||
+    value === 'custom' ||
+    value === 'update-check' ||
+    value === 'package-backup'
+  );
 }
 
 function clampInt(value: number, min: number, max: number): number {
@@ -305,11 +332,10 @@ export async function runSchedule(task: ScheduleTask, onLine?: LogFn): Promise<S
     }
     const wanted = KEYS_BY_KIND[task.kind] ?? KEYS_BY_KIND.custom;
     const available = diskService.targets();
-    const items = available.filter((target) => (
-      wanted.includes(target.key)
-      && target.key !== 'recycle'
-      && (target.available || target.dirs.some((dir) => fs.existsSync(dir)))
-    ));
+    const items = available.filter(
+      (target) =>
+        wanted.includes(target.key) && target.key !== 'recycle' && (target.available || target.dirs.some((dir) => fs.existsSync(dir))),
+    );
 
     const results = await diskService.clean(items, onLine);
     markRun(task);

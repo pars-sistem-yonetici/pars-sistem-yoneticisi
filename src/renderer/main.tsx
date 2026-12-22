@@ -9,6 +9,12 @@ const isMonitor = new URLSearchParams(window.location.search).get('view') === 'm
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isMonitor ? <Suspense fallback={null}><Monitor /></Suspense> : <App />}
+    {isMonitor ? (
+      <Suspense fallback={null}>
+        <Monitor />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </StrictMode>,
 );

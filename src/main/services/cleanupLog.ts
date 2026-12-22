@@ -32,7 +32,9 @@ export function ensureCleanupLog(): string {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     // İlk temizlikten önce de "Temizlik kaydını aç" çalışsın diye boş dosyayı oluştur.
     fs.closeSync(fs.openSync(file, 'a'));
-  } catch { /* dosya zaten var veya yazılamıyor */ }
+  } catch {
+    /* dosya zaten var veya yazılamıyor */
+  }
   return file;
 }
 

@@ -94,29 +94,22 @@ function findSetupExe(version, explicit) {
   }
   const productName = (pkg.build && pkg.build.productName) || pkg.name;
   const fileName = `${productName} Setup ${version}.exe`;
-  const candidates = [
-    path.join(root, 'release', fileName),
-    path.join(root, 'release2', fileName),
-  ];
+  const candidates = [path.join(root, 'release', fileName), path.join(root, 'release2', fileName)];
   const found = candidates.find((p) => fs.existsSync(p));
   if (found) return found;
   const available = listExes(/setup.*\.exe$/i);
   throw new Error(
     `Sürüm ${version} için setup exe bulunamadı. Beklenen: ${fileName}\n` +
-    (available.length
-      ? `Bulunan setup dosyaları:\n  ${available.join('\n  ')}`
-      : 'release/ içinde setup exe yok. Önce npm run dist çalıştırın.')
+      (available.length
+        ? `Bulunan setup dosyaları:\n  ${available.join('\n  ')}`
+        : 'release/ içinde setup exe yok. Önce npm run dist çalıştırın.'),
   );
 }
 
 function findPortableExe() {
   const build = pkg.build || {};
-  const artifact = (build.portable && build.portable.artifactName) ||
-    `${build.productName || pkg.name}-Portable.exe`;
-  const candidates = [
-    path.join(root, 'release', artifact),
-    path.join(root, 'release2', artifact),
-  ];
+  const artifact = (build.portable && build.portable.artifactName) || `${build.productName || pkg.name}-Portable.exe`;
+  const candidates = [path.join(root, 'release', artifact), path.join(root, 'release2', artifact)];
   return candidates.find((p) => fs.existsSync(p)) || '';
 }
 

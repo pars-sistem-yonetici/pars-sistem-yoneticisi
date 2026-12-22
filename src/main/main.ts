@@ -6,7 +6,21 @@ import { getCapabilities } from '../shared/platform';
 import { CATALOG } from '../shared/catalog';
 import { DNS_PROVIDER_IDS, PROFILE_IDS, REG_SCAN_SCOPES, REPAIR_KINDS } from '../shared/types';
 import type {
-  AppUninstallResult, CleanTarget, DownloadResult, InstallItem, InstalledAppRef, LogEntry, MalwareEngine, MalwareScanProgress, Package, PackageSource, RegIssue, RegScanScope, ScheduleTask, Theme, WindowAction,
+  AppUninstallResult,
+  CleanTarget,
+  DownloadResult,
+  InstallItem,
+  InstalledAppRef,
+  LogEntry,
+  MalwareEngine,
+  MalwareScanProgress,
+  Package,
+  PackageSource,
+  RegIssue,
+  RegScanScope,
+  ScheduleTask,
+  Theme,
+  WindowAction,
 } from '../shared/types';
 import * as appsService from './services/apps';
 import * as pipService from './services/pip';
@@ -54,10 +68,35 @@ import * as updatesService from './services/updates';
 import { ApiServer } from './services/api-server';
 import { CrashReporter } from './services/crash-reporter';
 import {
-  arr, autorunItem, bloatwareItem, bool, filePath, fileScanOptions, ident, installItem, installedAppRef, IpcValidationError, isInside,
-  leftover, leftoverScanTarget, malwareTarget, oneOf, pathList, privacyTweak, regIssue,
-  scheduleTask, searchQuery, settingsPatch, startupItem, str, trayUpdateCount, updateIgnoreRef, updateIgnoreRule, updateInfo,
-  Validator, wingetPkg,
+  arr,
+  autorunItem,
+  bloatwareItem,
+  bool,
+  filePath,
+  fileScanOptions,
+  ident,
+  installItem,
+  installedAppRef,
+  IpcValidationError,
+  isInside,
+  leftover,
+  leftoverScanTarget,
+  malwareTarget,
+  oneOf,
+  pathList,
+  privacyTweak,
+  regIssue,
+  scheduleTask,
+  searchQuery,
+  settingsPatch,
+  startupItem,
+  str,
+  trayUpdateCount,
+  updateIgnoreRef,
+  updateIgnoreRule,
+  updateInfo,
+  Validator,
+  wingetPkg,
 } from './ipc-guard';
 import { m, mf } from './i18n-main';
 import { LogFn, nowTime } from './util';
@@ -191,13 +230,15 @@ function updateTray(count: number): void {
   if (!tray) return;
   const suffix = count > 0 ? ` — ${count} ${m('güncelleme', 'updates')}` : '';
   tray.setToolTip(`${m('Pars Sistem Yöneticisi', 'Pars System Manager')}${suffix}`);
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `${m('Güncellemeler', 'Updates')} (${count})`, click: () => showUpdatesTab() },
-    { label: m('Pencereyi göster', 'Show window'), click: () => showMainWindow() },
-    { label: m('Sistem izleyici', 'System monitor'), click: () => createMonitorWindow() },
-    { type: 'separator' },
-    { label: m('Çıkış', 'Quit'), click: () => app.exit(0) },
-  ]));
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: `${m('Güncellemeler', 'Updates')} (${count})`, click: () => showUpdatesTab() },
+      { label: m('Pencereyi göster', 'Show window'), click: () => showMainWindow() },
+      { label: m('Sistem izleyici', 'System monitor'), click: () => createMonitorWindow() },
+      { type: 'separator' },
+      { label: m('Çıkış', 'Quit'), click: () => app.exit(0) },
+    ]),
+  );
 }
 
 function setupTray(): void {
@@ -260,19 +301,29 @@ function createMonitorWindow(): void {
     void monitorWindow.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'), { query: { view: 'monitor' } });
   }
   monitorWindow.once('ready-to-show', () => monitorWindow?.show());
-  monitorWindow.on('closed', () => { monitorWindow = null; });
+  monitorWindow.on('closed', () => {
+    monitorWindow = null;
+  });
   hardenWindow(monitorWindow);
 }
 
 /** Pencere içeriğinin dışa yönlendirilmesini engeller; izinli HTTPS adresleri tarayıcıda açar. */
 function hardenWindow(win: BrowserWindow): void {
   win.webContents.setWindowOpenHandler(({ url }) => {
-    try { void shell.openExternal(externalUrl(url, 'url') as string); } catch { /* izin verilmeyen adres açılmaz */ }
+    try {
+      void shell.openExternal(externalUrl(url, 'url') as string);
+    } catch {
+      /* izin verilmeyen adres açılmaz */
+    }
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, url) => {
     event.preventDefault();
-    try { void shell.openExternal(externalUrl(url, 'url') as string); } catch { /* uygulama içi gezinme dışa taşınmaz */ }
+    try {
+      void shell.openExternal(externalUrl(url, 'url') as string);
+    } catch {
+      /* uygulama içi gezinme dışa taşınmaz */
+    }
   });
 }
 
@@ -343,7 +394,11 @@ type IpcHandler = (...args: any[]) => unknown;
 const sessionFolders = new Set<string>();
 
 function canonical(value: string): string {
-  try { return fs.realpathSync(value); } catch { return path.resolve(value); }
+  try {
+    return fs.realpathSync(value);
+  } catch {
+    return path.resolve(value);
+  }
 }
 
 function reject(field: string, detail: string): never {
@@ -352,13 +407,9 @@ function reject(field: string, detail: string): never {
 
 function allowedOpenRoots(): string[] {
   const local = process.env.LOCALAPPDATA || path.join(app.getPath('appData'), '..', 'Local');
-  return [
-    app.getPath('userData'),
-    app.getPath('downloads'),
-    path.join(local, 'ParsSistemYoneticisi'),
-    os.tmpdir(),
-    ...sessionFolders,
-  ].map(canonical);
+  return [app.getPath('userData'), app.getPath('downloads'), path.join(local, 'ParsSistemYoneticisi'), os.tmpdir(), ...sessionFolders].map(
+    canonical,
+  );
 }
 
 function deniedRoots(): string[] {
@@ -387,7 +438,11 @@ const openPath: Validator = (value, field) => {
 const externalUrl: Validator = (value, field) => {
   const input = str({ max: 2048 })(value, field) as string;
   let parsed: URL | null = null;
-  try { parsed = new URL(input); } catch { reject(field, m('geçerli bir adres değil', 'not a valid address')); }
+  try {
+    parsed = new URL(input);
+  } catch {
+    reject(field, m('geçerli bir adres değil', 'not a valid address'));
+  }
   if (!parsed || parsed.protocol !== 'https:') reject(field, m('yalnızca https bağlantıları açılabilir', 'only https links can be opened'));
   const host = parsed.hostname.toLowerCase();
   const allowed = ['github.com', 'www.github.com', 'buymeacoffee.com', 'www.buymeacoffee.com', 'pars-sistem-yonetici.github.io'];
@@ -410,13 +465,10 @@ const optionalRequestId: Validator = (value, field) =>
   value === undefined || value === null ? undefined : str({ allowEmpty: true, max: 64 })(value, field);
 /** Tarama kapsamı verilmezse tüm gruplar taranır (eski çağrılarla uyumlu). */
 const optionalRegScopes: Validator = (value, field) =>
-  value === undefined || value === null
-    ? undefined
-    : arr(oneOf(REG_SCAN_SCOPES), REG_SCAN_SCOPES.length)(value, field);
+  value === undefined || value === null ? undefined : arr(oneOf(REG_SCAN_SCOPES), REG_SCAN_SCOPES.length)(value, field);
 /** system:drives "C:\" biçiminde döner; doğrulayıcı bu biçimi de kabul etmeli. */
 const driveLetter: Validator = str({ max: 3, pattern: /^[A-Za-z]:?\\?$/ });
-const optionalDriveList: Validator = (value, field) =>
-  value === undefined || value === null ? [] : arr(driveLetter, 26)(value, field);
+const optionalDriveList: Validator = (value, field) => (value === undefined || value === null ? [] : arr(driveLetter, 26)(value, field));
 
 /** Aktif kalıntı taramaları için iptal işlevleri (requestId → cancel). */
 const leftoverCancellations = new Map<string, () => void>();
@@ -524,17 +576,18 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
 function register(channel: string, handler: IpcHandler): void {
   ipcMain.removeHandler(channel);
   const validators = IPC_SCHEMAS[channel];
-  const active: IpcHandler = !validators || validators.length === 0
-    ? handler
-    : (event, ...args: unknown[]) => {
-      try {
-        const checked = validators.map((validate, index) => validate(args[index], `${channel}[${index}]`));
-        return handler(event, ...checked);
-      } catch (error) {
-        if (error instanceof IpcValidationError) emit(m('güvenlik', 'security'), error.message);
-        throw error;
-      }
-    };
+  const active: IpcHandler =
+    !validators || validators.length === 0
+      ? handler
+      : (event, ...args: unknown[]) => {
+          try {
+            const checked = validators.map((validate, index) => validate(args[index], `${channel}[${index}]`));
+            return handler(event, ...checked);
+          } catch (error) {
+            if (error instanceof IpcValidationError) emit(m('güvenlik', 'security'), error.message);
+            throw error;
+          }
+        };
   ipcMain.handle(channel, (event, ...args: unknown[]) => active(event, ...args));
 }
 
@@ -542,7 +595,9 @@ export function registerIpc(): void {
   /** Son taramanın hedefleri; temizlik kaydına gerçek öğe sayılarını yazmak için kullanılır. */
   let lastDiskTargets: CleanTarget[] = [];
   register('window:is-maximized', () => mainWindow?.isMaximized() ?? false);
-  register('window:monitor', () => { createMonitorWindow(); });
+  register('window:monitor', () => {
+    createMonitorWindow();
+  });
   register('window:action', (_event, action: WindowAction) => {
     const win = mainWindow;
     if (!win) return;
@@ -572,10 +627,17 @@ export function registerIpc(): void {
   register('winget:list', () => winget.listPackages(logger('winget')));
   register('winget:updates', () => updatesService.listUpdates('winget', logger('winget')));
   register('updates:list', (_event, source: 'all' | PackageSource) =>
-    source === 'all' ? updatesService.listAllUpdates(logger(m('güncelleme', 'update'))) : updatesService.listUpdates(source, logger(m('güncelleme', 'update'))));
+    source === 'all'
+      ? updatesService.listAllUpdates(logger(m('güncelleme', 'update')))
+      : updatesService.listUpdates(source, logger(m('güncelleme', 'update'))),
+  );
   register('updates:ignored', () => ignoredUpdatesService.listIgnoredUpdates());
-  register('updates:ignore', (_event, rule: { name: string; ident: string; source: string; available?: string }) => ignoredUpdatesService.ignoreUpdate(rule));
-  register('updates:unignore', (_event, rule: { ident: string; source: string; available?: string }) => ignoredUpdatesService.unignoreUpdate(rule));
+  register('updates:ignore', (_event, rule: { name: string; ident: string; source: string; available?: string }) =>
+    ignoredUpdatesService.ignoreUpdate(rule),
+  );
+  register('updates:unignore', (_event, rule: { ident: string; source: string; available?: string }) =>
+    ignoredUpdatesService.unignoreUpdate(rule),
+  );
   register('restarts:list', () => pendingRestartService.listPendingRestarts());
   register('package:details', async (_event, pkg: Package) => {
     const catalog = CATALOG.find((item) => item.ident === pkg.ident && (item.source || 'winget') === (pkg.source || 'winget'));
@@ -599,7 +661,9 @@ export function registerIpc(): void {
       return fallback;
     }
   });
-  register('tray:set-update-count', (_event, count: number) => { updateTray(count); });
+  register('tray:set-update-count', (_event, count: number) => {
+    updateTray(count);
+  });
   register('winget:search', (_event, query: string) => winget.search(query, logger('winget')));
 
   register('pip:search', (_event, query: string) => pipService.search(query, logger('pip')));
@@ -609,7 +673,8 @@ export function registerIpc(): void {
   register('psgallery:search', (_event, query: string) => psgalleryService.search(query, logger('psgallery')));
 
   register('package:search', (_event, query: string) =>
-    installersService.crossPlatformSearch(capabilities.packageSources, query, logger('search')));
+    installersService.crossPlatformSearch(capabilities.packageSources, query, logger('search')),
+  );
 
   register('pip:updates', () => updatesService.listUpdates('pip', logger('pip')));
   register('uv:updates', () => updatesService.listUpdates('uv', logger('uv')));
@@ -632,7 +697,13 @@ export function registerIpc(): void {
   register('winget:upgrade', async (_event, pkg: Package, silent: boolean) => {
     const code = await winget.upgrade(pkg, silent, logger(m('güncelleme', 'update')));
     if (pendingRestartService.isRebootCode(code)) {
-      pendingRestartService.recordPendingRestart({ name: pkg.name, ident: pkg.ident, source: pkg.source || 'winget', operation: 'update', code });
+      pendingRestartService.recordPendingRestart({
+        name: pkg.name,
+        ident: pkg.ident,
+        source: pkg.source || 'winget',
+        operation: 'update',
+        code,
+      });
     }
     return code;
   });
@@ -640,30 +711,42 @@ export function registerIpc(): void {
   register('winget:uninstall', async (_event, pkg: Package, silent: boolean) => {
     const code = await winget.uninstall(pkg, silent, logger(m('kaldırma', 'uninstall')));
     if (pendingRestartService.isRebootCode(code)) {
-      pendingRestartService.recordPendingRestart({ name: pkg.name, ident: pkg.ident, source: pkg.source || 'winget', operation: 'uninstall', code });
+      pendingRestartService.recordPendingRestart({
+        name: pkg.name,
+        ident: pkg.ident,
+        source: pkg.source || 'winget',
+        operation: 'uninstall',
+        code,
+      });
     }
     return code;
   });
-  register('winget:download', async (_event, ident: string): Promise<DownloadResult> => winget.download(ident, logger(m('indirme', 'download'))));
+  register('winget:download', async (_event, ident: string): Promise<DownloadResult> =>
+    winget.download(ident, logger(m('indirme', 'download'))),
+  );
   register('winget:pin-list', () => winget.listPins(logger('winget')));
   register('winget:pin-add', (_event, ident: string) => winget.addPin(ident, logger('winget')));
   register('winget:pin-remove', (_event, ident: string) => winget.removePin(ident, logger('winget')));
   register('package-manager:status', () => installersService.managerStatus());
   register('network:speed', () => networkService.networkSpeed());
-  register('install:queue', async (
-    _event,
-    items: InstallItem[],
-    silent: boolean,
-    requestId?: string,
-  ) => {
+  register('install:queue', async (_event, items: InstallItem[], silent: boolean, requestId?: string) => {
     let cancelled = false;
     const id = requestId || `install-${Date.now()}`;
-    if (requestId) installCancellations.set(id, () => { cancelled = true; });
+    if (requestId)
+      installCancellations.set(id, () => {
+        cancelled = true;
+      });
     try {
-      return await installersService.installQueue(items, silent, id, (progress) => {
-        mainWindow?.webContents.send('install:progress', progress);
-        if (progress.line) emit(m('kurulum', 'install'), progress.line);
-      }, () => cancelled);
+      return await installersService.installQueue(
+        items,
+        silent,
+        id,
+        (progress) => {
+          mainWindow?.webContents.send('install:progress', progress);
+          if (progress.line) emit(m('kurulum', 'install'), progress.line);
+        },
+        () => cancelled,
+      );
     } finally {
       installCancellations.delete(id);
     }
@@ -671,31 +754,38 @@ export function registerIpc(): void {
   register('install:cancel', (_event, requestId: string) => {
     installCancellations.get(requestId)?.();
   });
-  register('update:queue', async (
-    _event,
-    items: Package[],
-    silent: boolean,
-    requestId?: string,
-  ) => {
+  register('update:queue', async (_event, items: Package[], silent: boolean, requestId?: string) => {
     let cancelled = false;
     const id = requestId || `update-${Date.now()}`;
-    if (requestId) installCancellations.set(id, () => { cancelled = true; });
+    if (requestId)
+      installCancellations.set(id, () => {
+        cancelled = true;
+      });
     try {
       // Eski renderer listesi veya doğrudan IPC çağrısı da yok sayılan paketi güncelleyemez.
       const allowed = items.filter((item) => !ignoredUpdatesService.isIgnoredUpdate(item));
       const skipped = items.filter(ignoredUpdatesService.isIgnoredUpdate);
-      const results = await installersService.upgradeQueue(allowed, silent, id, (progress) => {
-        mainWindow?.webContents.send('update:queue-progress', progress);
-        if (progress.line) emit(m('güncelleme', 'update'), progress.line);
-      }, () => cancelled);
-      return [...results, ...skipped.map((item) => ({
-        name: item.name,
-        ident: item.ident,
-        source: item.source as PackageSource,
-        ok: false,
-        code: -1,
-        message: m('Bu paket veya sürüm yok sayılıyor; güncelleme atlandı.', 'This package or version is ignored; update skipped.'),
-      }))];
+      const results = await installersService.upgradeQueue(
+        allowed,
+        silent,
+        id,
+        (progress) => {
+          mainWindow?.webContents.send('update:queue-progress', progress);
+          if (progress.line) emit(m('güncelleme', 'update'), progress.line);
+        },
+        () => cancelled,
+      );
+      return [
+        ...results,
+        ...skipped.map((item) => ({
+          name: item.name,
+          ident: item.ident,
+          source: item.source as PackageSource,
+          ok: false,
+          code: -1,
+          message: m('Bu paket veya sürüm yok sayılıyor; güncelleme atlandı.', 'This package or version is ignored; update skipped.'),
+        })),
+      ];
     } finally {
       installCancellations.delete(id);
     }
@@ -709,11 +799,10 @@ export function registerIpc(): void {
     try {
       packages = await winget.listPackages();
     } catch (error) {
-      emit(m('uygulama', 'application'), mf(
-        'winget listesi alınamadı: {message}',
-        'Could not get winget list: {message}',
-        { message: (error as Error).message },
-      ));
+      emit(
+        m('uygulama', 'application'),
+        mf('winget listesi alınamadı: {message}', 'Could not get winget list: {message}', { message: (error as Error).message }),
+      );
     }
     return appsService.installedApps(packages);
   });
@@ -725,13 +814,17 @@ export function registerIpc(): void {
 
     // Kayıt defterinde kaldırıcı yoksa son çare winget; olan uygulamalarda üretici kaldırıcısı kullanılır.
     try {
-      const code = await winget.uninstall({
-        name: app.name,
-        ident: app.ident,
-        version: app.version,
-        available: '',
-        source: '',
-      }, silent, logger(scope));
+      const code = await winget.uninstall(
+        {
+          name: app.name,
+          ident: app.ident,
+          version: app.version,
+          available: '',
+          source: '',
+        },
+        silent,
+        logger(scope),
+      );
       const ok = code === 0 || pendingRestartService.isRebootCode(code);
       if (ok && pendingRestartService.isRebootCode(code)) {
         pendingRestartService.recordPendingRestart({ name: app.name, ident: app.ident, source: 'winget', operation: 'uninstall', code });
@@ -759,33 +852,39 @@ export function registerIpc(): void {
     }
   });
   register('apps:leftovers', (_event, name: string, ident: string) => leftoversService.scanLeftovers(name, ident));
-  register('apps:leftovers-batch', async (
-    _event,
-    targets: Parameters<typeof leftoversService.scanLeftoversBatch>[0],
-    requestId?: string,
-  ) => {
-    let cancelled = false;
-    const id = requestId || `scan-${Date.now()}`;
-    if (requestId) leftoverCancellations.set(id, () => { cancelled = true; });
-    try {
-      return await leftoversService.scanLeftoversBatch(targets, {
-        requestId: id,
-        onProgress: (progress) => mainWindow?.webContents.send('leftovers:progress', progress),
-        cancelled: () => cancelled,
-      });
-    } finally {
-      leftoverCancellations.delete(id);
-    }
-  });
+  register(
+    'apps:leftovers-batch',
+    async (_event, targets: Parameters<typeof leftoversService.scanLeftoversBatch>[0], requestId?: string) => {
+      let cancelled = false;
+      const id = requestId || `scan-${Date.now()}`;
+      if (requestId)
+        leftoverCancellations.set(id, () => {
+          cancelled = true;
+        });
+      try {
+        return await leftoversService.scanLeftoversBatch(targets, {
+          requestId: id,
+          onProgress: (progress) => mainWindow?.webContents.send('leftovers:progress', progress),
+          cancelled: () => cancelled,
+        });
+      } finally {
+        leftoverCancellations.delete(id);
+      }
+    },
+  );
   register('leftovers:cancel', (_event, requestId: string) => {
     leftoverCancellations.get(requestId)?.();
   });
-  register('apps:delete-leftovers', (_event, items: Parameters<typeof leftoversService.deleteLeftovers>[0], mode: 'recycle' | 'permanent') =>
-    leftoversService.deleteLeftovers(items, mode));
+  register(
+    'apps:delete-leftovers',
+    (_event, items: Parameters<typeof leftoversService.deleteLeftovers>[0], mode: 'recycle' | 'permanent') =>
+      leftoversService.deleteLeftovers(items, mode),
+  );
 
   register('bloatware:scan', () => bloatwareService.scanBloatware());
   register('bloatware:remove', (_event, items: Parameters<typeof bloatwareService.removeBloatware>[0]) =>
-    bloatwareService.removeBloatware(items));
+    bloatwareService.removeBloatware(items),
+  );
 
   const diskTargets = async (): Promise<CleanTarget[]> => {
     lastDiskTargets = await diskService.targetsWithDrives(await systemService.drives());
@@ -805,7 +904,11 @@ export function registerIpc(): void {
   register('registry:delete', (_event, issues: RegIssue[]) => registryService.deleteRegistryIssues(issues));
   register('registry:backup-path', () => {
     const folder = registryService.backupFolder();
-    try { fs.mkdirSync(folder, { recursive: true }); } catch { /* klasör silme sırasında oluşturulur */ }
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+    } catch {
+      /* klasör silme sırasında oluşturulur */
+    }
     return folder;
   });
   register('registry:export', (_event, format: 'json' | 'csv') => registryService.exportReport(format));
@@ -813,14 +916,19 @@ export function registerIpc(): void {
   register('startup:list', () => startupService.scanStartup());
   register('startup:timings', () => startupService.startupTimings());
   register('startup:set', (_event, item: Parameters<typeof startupService.setStartupEnabled>[0], enabled: boolean) =>
-    startupService.setStartupEnabled(item, enabled));
+    startupService.setStartupEnabled(item, enabled),
+  );
 
   register('firewall:scan', () => firewallService.scanFirewall());
   register('firewall:set', (_event, id: string, enabled: boolean) => firewallService.setFirewallRuleEnabled(id, enabled));
   register('firewall:delete', (_event, id: string) => firewallService.deleteFirewallRule(id));
   register('firewall:backup-path', () => {
     const folder = firewallService.firewallBackupFolder();
-    try { fs.mkdirSync(folder, { recursive: true }); } catch { /* klasör silme sırasında oluşturulur */ }
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+    } catch {
+      /* klasör silme sırasında oluşturulur */
+    }
     return folder;
   });
 
@@ -831,24 +939,27 @@ export function registerIpc(): void {
     const options = {
       requestId: id,
       signal: controller.signal,
-      onProgress: (progress: MalwareScanProgress) => { mainWindow?.webContents.send('malware:progress', progress); },
+      onProgress: (progress: MalwareScanProgress) => {
+        mainWindow?.webContents.send('malware:progress', progress);
+      },
     };
-    return malwareService.scanMalware(engines, options).finally(() => { malwareCancellations.delete(id); });
+    return malwareService.scanMalware(engines, options).finally(() => {
+      malwareCancellations.delete(id);
+    });
   });
   register('malware:cancel', (_event, requestId: string) => {
     malwareCancellations.get(requestId)?.abort();
   });
-  register('malware:export', (_event, content: string, format: 'json' | 'txt') =>
-    malwareService.exportReport(content, format));
+  register('malware:export', (_event, content: string, format: 'json' | 'txt') => malwareService.exportReport(content, format));
   register('malware:quarantine', (_event, targets: Parameters<typeof malwareQuarantineService.quarantineFiles>[0]) =>
-    malwareQuarantineService.quarantineFiles(targets));
+    malwareQuarantineService.quarantineFiles(targets),
+  );
   register('malware:quarantine-list', () => malwareQuarantineService.listQuarantine());
-  register('malware:quarantine-restore', (_event, ids: string[]) =>
-    malwareQuarantineService.restoreFiles(ids));
-  register('malware:quarantine-delete', (_event, ids: string[]) =>
-    malwareQuarantineService.deleteQuarantinedFiles(ids));
+  register('malware:quarantine-restore', (_event, ids: string[]) => malwareQuarantineService.restoreFiles(ids));
+  register('malware:quarantine-delete', (_event, ids: string[]) => malwareQuarantineService.deleteQuarantinedFiles(ids));
   register('malware:delete-files', (_event, targets: Parameters<typeof malwareQuarantineService.deleteFindingFiles>[0]) =>
-    malwareQuarantineService.deleteFindingFiles(targets));
+    malwareQuarantineService.deleteFindingFiles(targets),
+  );
 
   register('schedule:list', () => schedulerService.listSchedules());
   register('schedule:save', (_event, tasks: ScheduleTask[]) => schedulerService.saveSchedules(tasks));
@@ -856,7 +967,9 @@ export function registerIpc(): void {
 
   register('drivers:scan', () => driversService.scanDrivers(logger(m('sürücü', 'driver'))));
   register('drivers:download', (_event, ids: string[]) => driversService.downloadDrivers(ids, logger(m('sürücü', 'driver'))));
-  register('drivers:install', (_event, ids: string[], backup: boolean) => driversService.installDrivers(ids, backup, logger(m('sürücü', 'driver'))));
+  register('drivers:install', (_event, ids: string[], backup: boolean) =>
+    driversService.installDrivers(ids, backup, logger(m('sürücü', 'driver'))),
+  );
   register('drivers:backup', () => driversService.backupDrivers(logger(m('sürücü', 'driver'))));
 
   register('locale:list', () => localeService.availableLocales());
@@ -864,24 +977,31 @@ export function registerIpc(): void {
   register('locale:folder', () => localeService.ensureLocaleFolder());
   register('prereq:scan', () => prereqService.scanPrerequisites());
   register('prereq:install', (_event, id: Parameters<typeof prereqService.installPrerequisite>[0]) =>
-    prereqService.installPrerequisite(id, logger(m('gerekli bileşen', 'required component'))));
+    prereqService.installPrerequisite(id, logger(m('gerekli bileşen', 'required component'))),
+  );
   register('prereq:auto-install', async () => {
     if (!settingsService.getSettings().enterpriseSilentPrereqs) return [];
     const results = await prereqService.installMissingManagers(logger(m('kurumsal kurulum', 'enterprise setup')));
     for (const result of results) {
-      emit(m('kurumsal kurulum', 'enterprise setup'), `${result.id}: ${result.ok ? result.message : `${m('HATA', 'ERROR')}: ${result.message}`}`);
+      emit(
+        m('kurumsal kurulum', 'enterprise setup'),
+        `${result.id}: ${result.ok ? result.message : `${m('HATA', 'ERROR')}: ${result.message}`}`,
+      );
     }
     return results;
   });
   register('contextMenu:status', () => contextMenuService.contextMenuStatus());
   register('contextMenu:set', (_event, style: Parameters<typeof contextMenuService.setContextMenuStyle>[0]) =>
-    contextMenuService.setContextMenuStyle(style, logger(m('sağ tık menüsü', 'context menu'))));
+    contextMenuService.setContextMenuStyle(style, logger(m('sağ tık menüsü', 'context menu'))),
+  );
   register('shell-ext:list', () => shellExtensionsService.listShellExtensions());
   register('shell-ext:set', (_event, id: string, enabled: boolean) =>
-    shellExtensionsService.setShellExtension(id, enabled, logger(m('sağ tık eklentisi', 'context menu extension'))));
+    shellExtensionsService.setShellExtension(id, enabled, logger(m('sağ tık eklentisi', 'context menu extension'))),
+  );
   register('managedPolicy:files', () => managedPolicyService.managedPolicyFiles());
   register('managedPolicy:save', (_event, id: Parameters<typeof managedPolicyService.saveManagedPolicyFile>[0]) =>
-    managedPolicyService.saveManagedPolicyFile(id));
+    managedPolicyService.saveManagedPolicyFile(id),
+  );
   register('managedPolicy:apply', async (_event, id: Parameters<typeof managedPolicyService.applyManagedPolicyFile>[0]) => {
     const result = await managedPolicyService.applyManagedPolicyFile(id);
     emit(m('hata ayıklama', 'debug'), result.message);
@@ -894,7 +1014,8 @@ export function registerIpc(): void {
       info,
       (percent, downloaded, total) => mainWindow?.webContents.send('update:progress', { percent, downloaded, total }),
       logger(m('güncelleyici', 'updater')),
-    ));
+    ),
+  );
   register('update:install', (_event, filePath: string) => updaterService.installUpdate(filePath, logger(m('güncelleyici', 'updater'))));
   register('update:folder', () => updaterService.updateFolder());
 
@@ -944,9 +1065,12 @@ export function registerIpc(): void {
       if (stat.isDirectory()) await shell.openPath(targetPath);
       else shell.showItemInFolder(targetPath);
     } catch (error) {
-      emit(m('sistem', 'system'), mf('Yol açılamadı: {message}', 'Could not open path: {message}', {
-        message: (error as Error).message,
-      }));
+      emit(
+        m('sistem', 'system'),
+        mf('Yol açılamadı: {message}', 'Could not open path: {message}', {
+          message: (error as Error).message,
+        }),
+      );
     }
   });
 
@@ -960,40 +1084,47 @@ export function registerIpc(): void {
   register('package:export', () => packagesService.exportPackages(logger(m('paket yedeği', 'package backup'))));
   register('package:read-backup', (_event, file: string) => packagesService.readBackup(file));
   register('package:import', (_event, file: string, idents: string[]) =>
-    packagesService.importPackages(file, idents, logger(m('paket geri yükleme', 'package restore'))));
+    packagesService.importPackages(file, idents, logger(m('paket geri yükleme', 'package restore'))),
+  );
 
   // Dosya tarayıcı ve disk analizi
-  register('files:scan', (_event, options: Parameters<typeof fileScanService.scanFiles>[0]) =>
-    fileScanService.scanFiles(options));
+  register('files:scan', (_event, options: Parameters<typeof fileScanService.scanFiles>[0]) => fileScanService.scanFiles(options));
   register('files:delete', (_event, paths: string[], references: string[], mode: 'recycle' | 'permanent') =>
-    fileScanService.deleteScannedFiles(paths, references, mode));
+    fileScanService.deleteScannedFiles(paths, references, mode),
+  );
   register('analysis:scan', (_event, root: string) => diskAnalysisService.analyzeDisk(root));
 
   // Sistem onarımı, gelişmiş başlangıç ve gizlilik
   register('repair:backup-folder', () => repairService.backupFolder());
   register('repair:run', (_event, kind: Parameters<typeof repairService.runRepair>[0]) =>
-    repairService.runRepair(kind, logger(m('onarım', 'repair'))));
+    repairService.runRepair(kind, logger(m('onarım', 'repair'))),
+  );
   register('autoruns:scan', () => autorunsService.scanAutoruns(logger(m('başlangıç', 'startup'))));
   register('autoruns:set', (_event, item: Parameters<typeof autorunsService.setAutorun>[0], enabled: boolean) =>
-    autorunsService.setAutorun(item, enabled, logger(m('başlangıç', 'startup'))));
+    autorunsService.setAutorun(item, enabled, logger(m('başlangıç', 'startup'))),
+  );
   register('privacy:list', () => privacyService.listPrivacy());
   register('privacy:set', (_event, tweak: Parameters<typeof privacyService.setPrivacy>[0], apply: boolean) =>
-    privacyService.setPrivacy(tweak, apply, logger(m('gizlilik', 'privacy'))));
+    privacyService.setPrivacy(tweak, apply, logger(m('gizlilik', 'privacy'))),
+  );
 
   // Sistem ayarları, optimizasyon profilleri ve DNS
   register('tweaks:list', () => tweaksService.listTweaks());
   register('tweaks:set', (_event, id: string, apply: boolean) =>
-    tweaksService.setTweak(id, apply, logger(m('sistem ayarı', 'system setting'))));
+    tweaksService.setTweak(id, apply, logger(m('sistem ayarı', 'system setting'))),
+  );
   register('tweaks:backup-folder', () => tweaksService.tweakBackupFolder());
   register('tweaks:sysprep', () => tweaksService.buildSysprepScript());
   register('profile:list', () => tweaksService.profileList());
   register('profile:apply', (_event, id: Parameters<typeof tweaksService.applyProfile>[0], apply: boolean) =>
-    tweaksService.applyProfile(id, apply, logger(m('optimizasyon profili', 'optimization profile'))));
+    tweaksService.applyProfile(id, apply, logger(m('optimizasyon profili', 'optimization profile'))),
+  );
   register('dns:providers', () => dnsService.dnsProviders());
   register('dns:current', () => dnsService.dnsCurrent());
   register('dns:benchmark', () => dnsService.dnsBenchmark(logger(m('dns ölçümü', 'dns benchmark'))));
   register('dns:switch', (_event, id: Parameters<typeof dnsService.dnsSwitch>[0]) =>
-    dnsService.dnsSwitch(id, logger(m('dns değiştirme', 'dns change'))));
+    dnsService.dnsSwitch(id, logger(m('dns değiştirme', 'dns change'))),
+  );
   register('dns:reset', () => dnsService.dnsReset(logger(m('dns sıfırlama', 'dns reset'))));
   register('process:list', () => processesService.listProcesses());
   register('power:plans', () => powerService.listPowerPlans());

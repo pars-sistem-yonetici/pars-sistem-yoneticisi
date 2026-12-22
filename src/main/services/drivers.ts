@@ -93,7 +93,11 @@ function writeIdFile(ids: string[]): string {
 }
 
 function removeIdFile(file: string): void {
-  try { fs.unlinkSync(file); } catch { /* ignore */ }
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    /* ignore */
+  }
 }
 
 /** PowerShell betiğinin yazdığı satırları yalnızca gösterimde çevirir; betik aynen kalır. */
@@ -127,7 +131,10 @@ function translatedDriverMessage(message: string): string {
   const text = message || '';
   switch (text) {
     case 'Yönetici izni gerekiyor. Uygulamayı yönetici olarak başlatın.':
-      return m('Yönetici izni gerekiyor. Uygulamayı yönetici olarak başlatın.', 'Administrator permission is required. Start the app as an administrator.');
+      return m(
+        'Yönetici izni gerekiyor. Uygulamayı yönetici olarak başlatın.',
+        'Administrator permission is required. Start the app as an administrator.',
+      );
     case 'Güncelleme artık listede yok.':
       return m('Güncelleme artık listede yok.', 'The update is no longer listed.');
     case 'Kuruldu.':
@@ -147,18 +154,25 @@ function translatedDriverMessage(message: string): string {
   if (errorCode) return mf('Hata kodu: {code}', 'Error code: {code}', { code: errorCode[1] });
   const dism = text.match(/^DISM hata kodu: (.+?)\. Yönetici izni gerekebilir\.$/);
   if (dism) {
-    return mf('DISM hata kodu: {code}. Yönetici izni gerekebilir.', 'DISM error code: {code}. Administrator permission may be required.', { code: dism[1] });
+    return mf('DISM hata kodu: {code}. Yönetici izni gerekebilir.', 'DISM error code: {code}. Administrator permission may be required.', {
+      code: dism[1],
+    });
   }
   return message;
 }
 
 function translatedReboot(value: string): string {
   switch (value) {
-    case 'Yok': return m('Yok', 'No');
-    case 'Olabilir': return m('Olabilir', 'May be');
-    case 'Gerekli': return m('Gerekli', 'Required');
-    case 'Bilinmiyor': return m('Bilinmiyor', 'Unknown');
-    default: return value;
+    case 'Yok':
+      return m('Yok', 'No');
+    case 'Olabilir':
+      return m('Olabilir', 'May be');
+    case 'Gerekli':
+      return m('Gerekli', 'Required');
+    case 'Bilinmiyor':
+      return m('Bilinmiyor', 'Unknown');
+    default:
+      return value;
   }
 }
 
@@ -166,9 +180,12 @@ export async function scanDrivers(onLine?: LogFn): Promise<DriverScanResult> {
   onLine?.(m('Kurulu sürücüler okunuyor…', 'Reading installed drivers…'));
   const result = await powershellJson<DriverScanResult>(SCAN_SCRIPT, translatedDriverLog(onLine), 5 * 60 * 1000);
   for (const update of result.updates || []) update.reboot = translatedReboot(update.reboot);
-  onLine?.(mf('{installed} sürücü, {updates} güncelleme bulundu.', 'Found {installed} drivers and {updates} updates.', {
-    installed: result.installed.length, updates: result.updates.length,
-  }));
+  onLine?.(
+    mf('{installed} sürücü, {updates} güncelleme bulundu.', 'Found {installed} drivers and {updates} updates.', {
+      installed: result.installed.length,
+      updates: result.updates.length,
+    }),
+  );
   return result;
 }
 
@@ -266,11 +283,7 @@ try {
 `;
 }
 
-async function runAction(
-  mode: 'download' | 'install',
-  ids: string[],
-  onLine?: LogFn,
-): Promise<DriverActionResult[]> {
+async function runAction(mode: 'download' | 'install', ids: string[], onLine?: LogFn): Promise<DriverActionResult[]> {
   if (!ids.length) return [];
   const idFile = writeIdFile(ids);
   const destination = backupPath();
@@ -300,7 +313,8 @@ export function installDrivers(ids: string[], _backup: boolean, onLine?: LogFn):
 export async function backupDrivers(onLine?: LogFn): Promise<DriverBackupResult> {
   const destination = backupPath();
   onLine?.(mf('Sürücüler yedekleniyor: {path}', 'Backing up drivers: {path}', { path: destination }));
-  const result = await powershellJson<{ ok: boolean; path?: string; message: string }>(String.raw`
+  const result = await powershellJson<{ ok: boolean; path?: string; message: string }>(
+    String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 $destination = ${psLiteral(destination)}
 try {
@@ -314,7 +328,10 @@ try {
 } catch {
   [pscustomobject]@{ ok = $false; message = $_.Exception.Message } | ConvertTo-Json -Compress
 }
-`, translatedDriverLog(onLine), 20 * 60 * 1000);
+`,
+    translatedDriverLog(onLine),
+    20 * 60 * 1000,
+  );
   result.message = translatedDriverMessage(result.message);
   return result;
 }

@@ -102,7 +102,7 @@ export class ApiServer {
     try {
       const updates = await updatesService.listUpdates('winget', this.logger).catch(() => []);
       const ignored = ignoredUpdatesService.listIgnoredUpdates() || [];
-      const pending = updates.filter((u: any) => !ignored.some((r: any) => r.ident === u.ident)).length;
+      const pending = updates.filter((u) => !ignored.some((r) => r.ident === u.ident)).length;
 
       const health = {
         ok: true,
@@ -142,5 +142,4 @@ export class ApiServer {
       this.sendJson(res, 500, { error: (error as Error).message });
     }
   }
-
 }

@@ -8,9 +8,7 @@ import type { Package } from '../../shared/types';
 import type { LogFn } from '../util';
 
 const TIMEOUT = 60_000;
-const CANDIDATES = process.platform === 'win32'
-  ? ['powershell.exe', 'pwsh.exe']
-  : ['pwsh', 'pwsh.exe'];
+const CANDIDATES = process.platform === 'win32' ? ['powershell.exe', 'pwsh.exe'] : ['pwsh', 'pwsh.exe'];
 
 async function invoke(args: string[], onLine?: LogFn, timeout = TIMEOUT): Promise<{ code: number; stdout: string; stderr: string }> {
   let lastError: Error | null = null;
@@ -27,7 +25,12 @@ async function invoke(args: string[], onLine?: LogFn, timeout = TIMEOUT): Promis
   throw lastError ?? new Error('PowerShell unavailable');
 }
 
-function runCommand(command: string, args: string[], onLine?: LogFn, timeout = TIMEOUT): Promise<{ code: number; text: string; stderr: string; lines: string[] }> {
+function runCommand(
+  command: string,
+  args: string[],
+  onLine?: LogFn,
+  timeout = TIMEOUT,
+): Promise<{ code: number; text: string; stderr: string; lines: string[] }> {
   return new Promise((resolve) => {
     execFile(command, args, { timeout, maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
       const out = typeof stdout === 'string' ? stdout : String(stdout ?? '');
@@ -39,7 +42,10 @@ function runCommand(command: string, args: string[], onLine?: LogFn, timeout = T
         code: error ? Number((error as { code?: unknown }).code) || -1 : 0,
         text: out,
         stderr: err,
-        lines: out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+        lines: out
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean),
       });
     });
   });
@@ -68,7 +74,10 @@ export async function status(): Promise<{ available: boolean; version: string }>
 /** `Get-InstalledModule` çıktısını ayrıştırır */
 export function parseInstalled(text: string): Package[] {
   const rows: Package[] = [];
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   for (const line of lines) {
     if (/^(Version|----|Name)/i.test(line)) continue;
     const parts = line.split(/\s+/);
@@ -85,7 +94,10 @@ export function parseInstalled(text: string): Package[] {
 export function parseSearch(text: string): Package[] {
   const rows: Package[] = [];
   const seen = new Set<string>();
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   for (const line of lines) {
     if (/^(Version|----|Name)/i.test(line)) continue;
     const parts = line.split(/\s+/);

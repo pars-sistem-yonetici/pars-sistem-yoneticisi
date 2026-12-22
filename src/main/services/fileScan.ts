@@ -14,7 +14,11 @@ interface Candidate {
 }
 
 function normalizedRoot(value: string): string {
-  try { return path.resolve(value); } catch { return ''; }
+  try {
+    return path.resolve(value);
+  } catch {
+    return '';
+  }
 }
 
 function underRoots(target: string, roots: string[]): boolean {
@@ -32,7 +36,6 @@ async function hashFile(file: string): Promise<string> {
   const buffer = Buffer.allocUnsafe(1024 * 1024);
   try {
     let read = 0;
-    // eslint-disable-next-line no-cond-assign
     while ((read = (await handle.read(buffer, 0, buffer.length, null)).bytesRead) > 0) {
       hash.update(buffer.subarray(0, read));
     }
@@ -155,7 +158,11 @@ export async function scanFiles(options: FileScanOptions): Promise<FileScanResul
 }
 
 /** Seçilen dosyaları referans köklerine dokunmadan Geri Dönüşüm Kutusu'na/ kalıcı olarak kaldırır. */
-export async function deleteScannedFiles(paths: string[], referenceRoots: string[], mode: 'recycle' | 'permanent'): Promise<DeleteResult[]> {
+export async function deleteScannedFiles(
+  paths: string[],
+  referenceRoots: string[],
+  mode: 'recycle' | 'permanent',
+): Promise<DeleteResult[]> {
   const references = referenceRoots.map(normalizedRoot).filter(Boolean);
   const allowed: string[] = [];
   const blocked = new Set<string>();
@@ -171,12 +178,16 @@ export async function deleteScannedFiles(paths: string[], referenceRoots: string
       const stat = await fs.promises.stat(item);
       size = stat.isDirectory() ? 0 : stat.size;
       kind = stat.isDirectory() ? 'folder' : 'file';
-    } catch { /* zaten silinmiş olabilir */ }
+    } catch {
+      /* zaten silinmiş olabilir */
+    }
     items.push({ path: item, kind, size, reason: m('Dosya tarayıcı seçimi', 'File scanner selection') });
   }
   const processed = await deleteLeftovers(items, mode);
   const byPath = new Map(processed.map((result) => [result.path, result]));
-  return paths.map((item) => blocked.has(item)
-    ? { path: item, ok: false, message: m('Referans klasör; atlandı.', 'Reference folder; skipped.') }
-    : byPath.get(item) || { path: item, ok: false, message: m('İşlem sonucu alınamadı.', 'No operation result was received.') });
+  return paths.map((item) =>
+    blocked.has(item)
+      ? { path: item, ok: false, message: m('Referans klasör; atlandı.', 'Reference folder; skipped.') }
+      : byPath.get(item) || { path: item, ok: false, message: m('İşlem sonucu alınamadı.', 'No operation result was received.') },
+  );
 }

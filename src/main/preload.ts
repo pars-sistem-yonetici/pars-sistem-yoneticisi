@@ -1,7 +1,15 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { PLATFORM, getCapabilities } from '../shared/platform';
 import type {
-  AppApi, InstallItem, InstallProgress, InstallResult, LeftoverProgress, LogEntry, MalwareScanProgress, TabId, UpdateProgress,
+  AppApi,
+  InstallItem,
+  InstallProgress,
+  InstallResult,
+  LeftoverProgress,
+  LogEntry,
+  MalwareScanProgress,
+  TabId,
+  UpdateProgress,
 } from '../shared/types';
 
 const platform = PLATFORM;
@@ -36,7 +44,9 @@ const api: AppApi = {
   unignoreUpdate: (rule) => ipcRenderer.invoke('updates:unignore', rule),
   pendingRestarts: () => ipcRenderer.invoke('restarts:list'),
   packageDetails: (pkg) => ipcRenderer.invoke('package:details', pkg),
-  setTrayUpdateCount: async (count) => { await ipcRenderer.invoke('tray:set-update-count', count); },
+  setTrayUpdateCount: async (count) => {
+    await ipcRenderer.invoke('tray:set-update-count', count);
+  },
   onNavigateTab: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, tab: TabId) => callback(tab);
     ipcRenderer.on('navigation:tab', listener);

@@ -3,9 +3,7 @@ import os from 'os';
 import path from 'path';
 import { app, BrowserWindow, dialog } from 'electron';
 import { REG_SCAN_SCOPES } from '../../shared/types';
-import type {
-  RegExportResult, RegIssue, RegResult, RegRisk, RegScanResult, RegScanScope, RegStats,
-} from '../../shared/types';
+import type { RegExportResult, RegIssue, RegResult, RegRisk, RegScanResult, RegScanScope, RegStats } from '../../shared/types';
 import { m, mf } from '../i18n-main';
 import { powershellJson, psLiteral } from '../util';
 
@@ -676,18 +674,12 @@ function normalizeRisk(value: unknown): RegRisk {
 }
 
 function normalizeCategory(value: unknown): RegScanScope {
-  return typeof value === 'string' && (REG_SCAN_SCOPES as readonly string[]).includes(value)
-    ? value as RegScanScope
-    : 'uninstall';
+  return typeof value === 'string' && (REG_SCAN_SCOPES as readonly string[]).includes(value) ? (value as RegScanScope) : 'uninstall';
 }
 
 export async function scanRegistry(scopes?: RegScanScope[]): Promise<RegScanResult> {
-  lastScopes = scopes?.length
-    ? REG_SCAN_SCOPES.filter((scope) => scopes.includes(scope))
-    : [...REG_SCAN_SCOPES];
-  const result = await powershellJson<{ issues?: RegIssue[]; stats?: Partial<RegStats> }>(
-    buildScanScript(lastScopes), undefined, 180_000,
-  );
+  lastScopes = scopes?.length ? REG_SCAN_SCOPES.filter((scope) => scopes.includes(scope)) : [...REG_SCAN_SCOPES];
+  const result = await powershellJson<{ issues?: RegIssue[]; stats?: Partial<RegStats> }>(buildScanScript(lastScopes), undefined, 180_000);
   const issues: RegIssue[] = (Array.isArray(result.issues) ? result.issues : []).map((raw) => ({
     hive: raw.hive === 'HKCU' ? 'HKCU' : 'HKLM',
     rootPath: String(raw.rootPath || ''),
@@ -706,10 +698,9 @@ export async function scanRegistry(scopes?: RegScanScope[]): Promise<RegScanResu
     signature: String(raw.signature || ''),
     valueName: String(raw.valueName || ''),
   }));
-  issues.sort((a, b) =>
-    (a.category || '').localeCompare(b.category || '')
-    || a.label.localeCompare(b.label)
-    || a.name.localeCompare(b.name));
+  issues.sort(
+    (a, b) => (a.category || '').localeCompare(b.category || '') || a.label.localeCompare(b.label) || a.name.localeCompare(b.name),
+  );
   const stats: RegStats = { ...DEFAULT_STATS, ...(result.stats || {}) };
   stats.findings = issues.length;
   lastReport = { issues, stats };
@@ -781,7 +772,11 @@ foreach ($issue in $issues) {
     const result = await powershellJson<{ results?: RegResult[] }>(script, undefined, 180_000);
     return Array.isArray(result.results) ? result.results : [];
   } finally {
-    try { fs.unlinkSync(tempFile); } catch { /* ignore */ }
+    try {
+      fs.unlinkSync(tempFile);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -792,16 +787,39 @@ function csvCell(value: unknown): string {
 
 function toCsv(report: RegScanResult): string {
   const header = [
-    m('Kategori', 'Category'), m('Risk', 'Risk'), m('Uygulama', 'Application'), m('Yayıncı', 'Publisher'),
-    m('Sorun', 'Issue'), m('Detay', 'Detail'), m('Kök', 'Root'), m('Anahtar', 'Key'),
-    m('Değer', 'Value'), m('Öneri', 'Recommendation'), m('İmza', 'Signature'),
-    m('Silinebilir', 'Deletable'), m('Kök Kodu', 'Root code'),
+    m('Kategori', 'Category'),
+    m('Risk', 'Risk'),
+    m('Uygulama', 'Application'),
+    m('Yayıncı', 'Publisher'),
+    m('Sorun', 'Issue'),
+    m('Detay', 'Detail'),
+    m('Kök', 'Root'),
+    m('Anahtar', 'Key'),
+    m('Değer', 'Value'),
+    m('Öneri', 'Recommendation'),
+    m('İmza', 'Signature'),
+    m('Silinebilir', 'Deletable'),
+    m('Kök Kodu', 'Root code'),
   ];
-  const rows = report.issues.map((issue) => [
-    issue.category || 'uninstall', issue.risk || 'warning', issue.name, issue.publisher,
-    issue.reason, issue.detail, issue.label, issue.key, issue.valueName || '',
-    issue.recommendation || '', issue.signature || '', issue.fixable ? m('evet', 'yes') : m('hayır', 'no'), issue.hive,
-  ].map(csvCell).join(','));
+  const rows = report.issues.map((issue) =>
+    [
+      issue.category || 'uninstall',
+      issue.risk || 'warning',
+      issue.name,
+      issue.publisher,
+      issue.reason,
+      issue.detail,
+      issue.label,
+      issue.key,
+      issue.valueName || '',
+      issue.recommendation || '',
+      issue.signature || '',
+      issue.fixable ? m('evet', 'yes') : m('hayır', 'no'),
+      issue.hive,
+    ]
+      .map(csvCell)
+      .join(','),
+  );
   return [header.map(csvCell).join(','), ...rows].join('\r\n');
 }
 
@@ -812,22 +830,28 @@ export async function exportReport(format: 'json' | 'csv'): Promise<RegExportRes
   const options = {
     title: m('Kayıt defteri tarama raporu', 'Registry scan report'),
     defaultPath: path.join(app.getPath('documents'), `kayit-defteri-tarama-${stamp}.${extension}`),
-    filters: format === 'csv'
-      ? [{ name: m('CSV raporu', 'CSV report'), extensions: ['csv'] }]
-      : [{ name: m('JSON raporu', 'JSON report'), extensions: ['json'] }],
+    filters:
+      format === 'csv'
+        ? [{ name: m('CSV raporu', 'CSV report'), extensions: ['csv'] }]
+        : [{ name: m('JSON raporu', 'JSON report'), extensions: ['json'] }],
   };
   const parent = BrowserWindow.getFocusedWindow();
   const target = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
   if (target.canceled || !target.filePath) return { ok: false, message: m('Kaydetme iptal edildi.', 'Save canceled.'), path: '' };
   try {
-    const content = format === 'csv'
-      ? `\uFEFF${toCsv(lastReport)}`
-      : JSON.stringify({
-        generatedAt: new Date().toISOString(),
-        scopes: lastScopes,
-        stats: lastReport.stats,
-        issues: lastReport.issues,
-      }, null, 2);
+    const content =
+      format === 'csv'
+        ? `\uFEFF${toCsv(lastReport)}`
+        : JSON.stringify(
+            {
+              generatedAt: new Date().toISOString(),
+              scopes: lastScopes,
+              stats: lastReport.stats,
+              issues: lastReport.issues,
+            },
+            null,
+            2,
+          );
     fs.writeFileSync(target.filePath, content, 'utf8');
     return {
       ok: true,

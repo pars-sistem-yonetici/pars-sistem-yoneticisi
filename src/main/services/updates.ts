@@ -23,7 +23,10 @@ const TIMEOUT = 4 * 60 * 1000;
 export function parseChocoUpdates(text: string): Package[] {
   const rows: Package[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const cells = line.trim().split('|').map((cell) => cell.trim());
+    const cells = line
+      .trim()
+      .split('|')
+      .map((cell) => cell.trim());
     if (cells.length < 3) continue;
     const [ident, current, available, pinned] = cells;
     if (!ident || !current || !available || current === available) continue;

@@ -6,7 +6,10 @@ import { m, mf } from '../i18n-main';
 
 /** Kullanıcının hariç tuttuğu uzantıyı güvenli, karşılaştırılabilir biçime çevirir. */
 export function normalizeExtension(value: string): string {
-  const cleaned = value.trim().replace(/^\*?\.?/, '').toLowerCase();
+  const cleaned = value
+    .trim()
+    .replace(/^\*?\.?/, '')
+    .toLowerCase();
   if (!/^[a-z0-9]{1,12}$/.test(cleaned)) return '';
   return `.${cleaned}`;
 }
@@ -15,7 +18,10 @@ function normalizedFolders(): string[] {
   return getSettings()
     .excludedFolders.map((folder) => {
       try {
-        return path.resolve(expandVars(folder.trim())).toLowerCase().replace(/[\\/]+$/, '');
+        return path
+          .resolve(expandVars(folder.trim()))
+          .toLowerCase()
+          .replace(/[\\/]+$/, '');
       } catch {
         return '';
       }
@@ -49,7 +55,11 @@ export async function hasExcludedDescendant(target: string): Promise<boolean> {
     const current = stack.pop();
     if (!current) continue;
     let entries: fs.Dirent[];
-    try { entries = await fs.promises.readdir(current, { withFileTypes: true }); } catch { continue; }
+    try {
+      entries = await fs.promises.readdir(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
     for (const entry of entries) {
       const full = path.join(current, entry.name);
       if (isExcludedPath(full)) return true;

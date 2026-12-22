@@ -56,7 +56,7 @@ function assetName(url, fallback) {
   try {
     const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || '');
     return name || fallback;
-  } catch (error) {
+  } catch {
     return fallback;
   }
 }

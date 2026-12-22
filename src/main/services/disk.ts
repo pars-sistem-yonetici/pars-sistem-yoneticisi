@@ -1,7 +1,17 @@
 import fs from 'fs';
 import path from 'path';
 import type { CleanResult, CleanTarget } from '../../shared/types';
-import { LogFn, directorySizeAsync, humanSize, isProtectedPath, isRuntimePath, isSafeEntry, removeTree, runCommand, runPowerShell } from '../util';
+import {
+  LogFn,
+  directorySizeAsync,
+  humanSize,
+  isProtectedPath,
+  isRuntimePath,
+  isSafeEntry,
+  removeTree,
+  runCommand,
+  runPowerShell,
+} from '../util';
 import { appendCleanupLog, type CleanupLogEntry } from './cleanupLog';
 import { CLEANUP_RULES, cleanupContext } from './cleanup-rules';
 import { exclusionReason, isExcludedPath } from './exclusions';
@@ -28,8 +38,13 @@ export function targetsWithDrives(drives: string[] = []): CleanTarget[] {
       key: `drive_temp_${letter}`,
       name: `${letter}: Temp`,
       description: mf('{drive} sürücüsündeki kök Temp klasörü.', 'Root Temp folder on drive {drive}.', { drive }),
-      dirs: [tempRoot], files: [], action: '', needsAdmin: true,
-      size: 0, count: 0, available: true,
+      dirs: [tempRoot],
+      files: [],
+      action: '',
+      needsAdmin: true,
+      size: 0,
+      count: 0,
+      available: true,
     });
   }
   return items;
@@ -59,15 +74,27 @@ export function targets(): CleanTarget[] {
 
 function matchGlob(pattern: string): string[] {
   const dir = path.dirname(pattern);
-  const regex = new RegExp(`^${path.basename(pattern).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, 'i');
+  const regex = new RegExp(
+    `^${path
+      .basename(pattern)
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '.*')}$`,
+    'i',
+  );
   try {
-    return fs.readdirSync(dir).filter((name) => regex.test(name)).map((name) => path.join(dir, name));
+    return fs
+      .readdirSync(dir)
+      .filter((name) => regex.test(name))
+      .map((name) => path.join(dir, name));
   } catch {
     return [];
   }
 }
 
-interface Entry { filePath: string; isDir: boolean }
+interface Entry {
+  filePath: string;
+  isDir: boolean;
+}
 
 async function entries(target: CleanTarget): Promise<Entry[]> {
   const seen = new Set<string>();
@@ -76,7 +103,11 @@ async function entries(target: CleanTarget): Promise<Entry[]> {
     const stat = await fs.promises.stat(root).catch(() => null);
     if (!stat?.isDirectory()) continue;
     let children: fs.Dirent[];
-    try { children = await fs.promises.readdir(root, { withFileTypes: true }); } catch { continue; }
+    try {
+      children = await fs.promises.readdir(root, { withFileTypes: true });
+    } catch {
+      continue;
+    }
     for (const child of children) {
       const full = path.join(root, child.name);
       if (seen.has(full.toLowerCase()) || !isSafeEntry(full, root) || isExcludedPath(full)) continue;
@@ -111,19 +142,31 @@ export async function scan(items: CleanTarget[], onLine?: LogFn): Promise<CleanT
     target.size = total;
     target.count = count;
     target.available = count > 0;
-    onLine?.(mf('Taranıyor: {name} — {count} öğe, {size}', 'Scanning: {name} — {count} items, {size}', { name: target.name, count, size: humanSize(total) }));
+    onLine?.(
+      mf('Taranıyor: {name} — {count} öğe, {size}', 'Scanning: {name} — {count} items, {size}', {
+        name: target.name,
+        count,
+        size: humanSize(total),
+      }),
+    );
   }
   return items;
 }
 
 async function safeFileSize(filePath: string): Promise<number> {
-  try { return (await fs.promises.stat(filePath)).size; } catch { return 0; }
+  try {
+    return (await fs.promises.stat(filePath)).size;
+  } catch {
+    return 0;
+  }
 }
 
 export async function clean(items: CleanTarget[], onLine?: LogFn, recycleDrives: string[] = []): Promise<CleanResult[]> {
   const results: CleanResult[] = [];
   const logEntries: CleanupLogEntry[] = [];
-  const letters = [...new Set(recycleDrives.map((drive) => drive.replace(/[:\\/]/g, '').toUpperCase()).filter((letter) => /^[A-Z]$/.test(letter)))];
+  const letters = [
+    ...new Set(recycleDrives.map((drive) => drive.replace(/[:\\/]/g, '').toUpperCase()).filter((letter) => /^[A-Z]$/.test(letter))),
+  ];
   for (const target of items) {
     let freed = 0;
     let failures = 0;
@@ -133,7 +176,9 @@ export async function clean(items: CleanTarget[], onLine?: LogFn, recycleDrives:
     if (target.action === 'flushdns') {
       const result = await runCommand('ipconfig', ['/flushdns'], onLine, 60_000);
       ok = result.code === 0;
-      message = ok ? m('DNS önbelleği temizlendi', 'DNS cache flushed') : (result.text.trim().slice(0, 200) || m('ipconfig hatası', 'ipconfig error'));
+      message = ok
+        ? m('DNS önbelleği temizlendi', 'DNS cache flushed')
+        : result.text.trim().slice(0, 200) || m('ipconfig hatası', 'ipconfig error');
     } else if (target.action === 'recycle') {
       const list = letters.length ? letters : [(env('SystemDrive', 'C:').replace(/[:\\/]/g, '') || 'C').toUpperCase()];
       const driveList = list.map((letter) => `'${letter}'`).join(', ');
@@ -147,12 +192,19 @@ if ($hepsiBasarili) { 'OK' } else { 'HATA' }
 `;
       const result = await runPowerShell(script, onLine, 120_000);
       ok = /OK/.test(result.text);
-      message = ok ? mf('{drives}: Geri Dönüşüm Kutusu boşaltıldı', '{drives}: Recycle Bin emptied', { drives: list.join(', ') }) : m('Geri Dönüşüm Kutusu boşaltılamadı', 'Could not empty the Recycle Bin');
+      message = ok
+        ? mf('{drives}: Geri Dönüşüm Kutusu boşaltıldı', '{drives}: Recycle Bin emptied', { drives: list.join(', ') })
+        : m('Geri Dönüşüm Kutusu boşaltılamadı', 'Could not empty the Recycle Bin');
     } else {
       for (const entry of await entries(target)) {
         try {
           if (isExcludedPath(entry.filePath)) {
-            onLine?.(mf('ATLANDI: {path} — {reason}', 'SKIPPED: {path} — {reason}', { path: entry.filePath, reason: exclusionReason(entry.filePath) }));
+            onLine?.(
+              mf('ATLANDI: {path} — {reason}', 'SKIPPED: {path} — {reason}', {
+                path: entry.filePath,
+                reason: exclusionReason(entry.filePath),
+              }),
+            );
             continue;
           }
           if (isProtectedPath(entry.filePath) || isRuntimePath(entry.filePath)) continue;
@@ -165,7 +217,13 @@ if ($hepsiBasarili) { 'OK' } else { 'HATA' }
           }
         } catch (error) {
           failures += 1;
-          if (failures <= 5) onLine?.(mf('ATLANDI: {path} — {reason}', 'SKIPPED: {path} — {reason}', { path: entry.filePath, reason: (error as Error).message.slice(0, 120) }));
+          if (failures <= 5)
+            onLine?.(
+              mf('ATLANDI: {path} — {reason}', 'SKIPPED: {path} — {reason}', {
+                path: entry.filePath,
+                reason: (error as Error).message.slice(0, 120),
+              }),
+            );
         }
       }
       ok = failures === 0;
@@ -187,7 +245,13 @@ if ($hepsiBasarili) { 'OK' } else { 'HATA' }
       files: target.files,
       ...(target.action === 'recycle' ? { recycleDrives: letters } : {}),
     });
-    onLine?.(mf('{status}: {name} — {message}', '{status}: {name} — {message}', { status: ok ? m('TAMAM', 'OK') : m('UYARI', 'WARNING'), name: target.name, message }));
+    onLine?.(
+      mf('{status}: {name} — {message}', '{status}: {name} — {message}', {
+        status: ok ? m('TAMAM', 'OK') : m('UYARI', 'WARNING'),
+        name: target.name,
+        message,
+      }),
+    );
   }
   appendCleanupLog(logEntries);
   return results;

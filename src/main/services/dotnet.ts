@@ -24,7 +24,12 @@ async function invoke(args: string[], onLine?: LogFn, timeout = TIMEOUT): Promis
   throw lastError ?? new Error('dotnet unavailable');
 }
 
-function runCommand(command: string, args: string[], onLine?: LogFn, timeout = TIMEOUT): Promise<{ code: number; text: string; stderr: string; lines: string[] }> {
+function runCommand(
+  command: string,
+  args: string[],
+  onLine?: LogFn,
+  timeout = TIMEOUT,
+): Promise<{ code: number; text: string; stderr: string; lines: string[] }> {
   return new Promise((resolve) => {
     execFile(command, args, { timeout, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
       const out = typeof stdout === 'string' ? stdout : String(stdout ?? '');
@@ -36,7 +41,10 @@ function runCommand(command: string, args: string[], onLine?: LogFn, timeout = T
         code: error ? Number((error as { code?: unknown }).code) || -1 : 0,
         text: out,
         stderr: err,
-        lines: out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+        lines: out
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean),
       });
     });
   });
@@ -55,7 +63,11 @@ function versionToken(value: string): string {
 export async function status(): Promise<{ available: boolean; version: string }> {
   try {
     const result = await invoke(['--version'], undefined, 10_000);
-    const version = result.stdout.split(/\r?\n/).find((line) => /\d/.test(line))?.trim() || '';
+    const version =
+      result.stdout
+        .split(/\r?\n/)
+        .find((line) => /\d/.test(line))
+        ?.trim() || '';
     return { available: true, version: version.slice(0, 80) };
   } catch {
     return { available: false, version: '' };
@@ -65,7 +77,10 @@ export async function status(): Promise<{ available: boolean; version: string }>
 /** `dotnet tool list --global` çıktısını ayrıştırır */
 export function parseList(text: string): Package[] {
   const rows: Package[] = [];
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   // Başlık yerelleştirilir ("Paket Kimliği / Sürüm / Komutlar"); ayırıcı satırdan
   // sonrasını okuyup sürüm alanında rakam arayarak sahte satırları ele.
   const separator = lines.findIndex((line) => /^-{3,}/.test(line));
@@ -115,7 +130,11 @@ function parseNugetSearch(text: string): Package[] {
   const end = text.lastIndexOf('}');
   if (start < 0 || end < start) return [];
   let data: unknown;
-  try { data = JSON.parse(text.slice(start, end + 1)); } catch { return []; }
+  try {
+    data = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return [];
+  }
   const items = (data as { data?: unknown[] })?.data || [];
   for (const item of items) {
     const id = String((item as { id?: unknown }).id || '').trim();

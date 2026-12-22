@@ -34,10 +34,7 @@ export function localeDictionary(language: string): Record<string, string> {
   // Yerleşik İngilizce sözlük, kullanıcı dosyasıyla geçersiz kılınamaz.
   if (language === 'en') return { ...EN };
   const dictionary: Record<string, string> = { ...EN };
-  const candidates = [
-    localeFolder(),
-    ...(process.resourcesPath ? [path.join(process.resourcesPath, 'translations')] : []),
-  ];
+  const candidates = [localeFolder(), ...(process.resourcesPath ? [path.join(process.resourcesPath, 'translations')] : [])];
   for (const folder of candidates) {
     const file = path.join(folder, `${path.basename(language)}.json`);
     try {
@@ -55,6 +52,10 @@ export function localeDictionary(language: string): Record<string, string> {
 /** Çeviri klasörünü oluşturup yolunu döndürür; arayüz "klasörü aç" için kullanır. */
 export function ensureLocaleFolder(): string {
   const folder = localeFolder();
-  try { fs.mkdirSync(folder, { recursive: true }); } catch { /* zaten var */ }
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {
+    /* zaten var */
+  }
   return folder;
 }

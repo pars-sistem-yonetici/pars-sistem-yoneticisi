@@ -53,9 +53,33 @@ export interface PackageDetails {
 }
 
 export const TAB_IDS = [
-  'home', 'updates', 'apps', 'packages', 'bloatware', 'startup', 'firewall', 'malware', 'disk', 'duplicates',
-  'analysis', 'repair', 'drivers', 'recommended', 'registry', 'schedule', 'search', 'autoruns', 'privacy',
-  'tweaks', 'profiles', 'dns', 'contextmenu', 'debugging', 'settings', 'processes', 'power',
+  'home',
+  'updates',
+  'apps',
+  'packages',
+  'bloatware',
+  'startup',
+  'firewall',
+  'malware',
+  'disk',
+  'duplicates',
+  'analysis',
+  'repair',
+  'drivers',
+  'recommended',
+  'registry',
+  'schedule',
+  'search',
+  'autoruns',
+  'privacy',
+  'tweaks',
+  'profiles',
+  'dns',
+  'contextmenu',
+  'debugging',
+  'settings',
+  'processes',
+  'power',
 ] as const;
 export type TabId = (typeof TAB_IDS)[number];
 
@@ -169,7 +193,15 @@ export interface CleanResult {
 }
 
 export const REG_SCAN_SCOPES = [
-  'uninstall', 'app-paths', 'com-shell', 'com-hijack', 'file-assoc', 'service', 'shared-dll', 'font', 'odbc',
+  'uninstall',
+  'app-paths',
+  'com-shell',
+  'com-hijack',
+  'file-assoc',
+  'service',
+  'shared-dll',
+  'font',
+  'odbc',
 ] as const;
 export type RegScanScope = (typeof REG_SCAN_SCOPES)[number];
 export type RegIssueCategory = RegScanScope;
@@ -406,7 +438,14 @@ export interface FirewallRule {
 }
 
 export const MALWARE_ENGINE_IDS = [
-  'signatures', 'heuristics', 'scripts', 'integrity', 'persistence', 'defender', 'hosts', 'browser',
+  'signatures',
+  'heuristics',
+  'scripts',
+  'integrity',
+  'persistence',
+  'defender',
+  'hosts',
+  'browser',
 ] as const;
 
 export type MalwareEngine = (typeof MALWARE_ENGINE_IDS)[number];
@@ -780,13 +819,32 @@ export interface DiskAnalysisResult {
 
 /**IPC şeması ile arayüz listesinin aynı kimlikleri kullanması için tek kaynak. */
 export const REPAIR_KINDS = [
-  'sfc', 'dism', 'restore-point',
-  'dism-check', 'dism-scan', 'dism-analyze', 'sfc-verify', 'chkdsk-scan',
-  'update-reset', 'network-reset',
-  'component-cleanup', 'store-cache', 'search-index', 'print-spooler',
-  'full-sequence', 'bcd-backup', 'advanced-restart',
-  'nic-latency', 'nic-latency-revert', 'prefetch-cleanup', 'counters-wmi', 'installer-perms', 'time-sync',
-  'safe-mode-status', 'safe-mode-on', 'safe-mode-off',
+  'sfc',
+  'dism',
+  'restore-point',
+  'dism-check',
+  'dism-scan',
+  'dism-analyze',
+  'sfc-verify',
+  'chkdsk-scan',
+  'update-reset',
+  'network-reset',
+  'component-cleanup',
+  'store-cache',
+  'search-index',
+  'print-spooler',
+  'full-sequence',
+  'bcd-backup',
+  'advanced-restart',
+  'nic-latency',
+  'nic-latency-revert',
+  'prefetch-cleanup',
+  'counters-wmi',
+  'installer-perms',
+  'time-sync',
+  'safe-mode-status',
+  'safe-mode-on',
+  'safe-mode-off',
 ] as const;
 
 export type RepairKind = (typeof REPAIR_KINDS)[number];

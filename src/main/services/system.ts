@@ -26,9 +26,10 @@ async function cpuPercent(): Promise<number> {
 
 export async function snapshot(requestedDrive?: string): Promise<SystemSnapshot> {
   const systemDrive = (process.env.SystemDrive || 'C:').replace(/\\$/, '').replace(/:$/, '');
-  const drive = requestedDrive && /^[A-Za-z]:\\?$/.test(requestedDrive.trim())
-    ? requestedDrive.trim()[0].toUpperCase()
-    : (systemDrive[0] || 'C').toUpperCase();
+  const drive =
+    requestedDrive && /^[A-Za-z]:\\?$/.test(requestedDrive.trim())
+      ? requestedDrive.trim()[0].toUpperCase()
+      : (systemDrive[0] || 'C').toUpperCase();
   const diskPath = `${drive}:\\`;
   let diskTotal = 0;
   let diskFree = 0;
@@ -60,7 +61,11 @@ export async function drives(): Promise<string[]> {
   const roots: string[] = [];
   for (let code = 65; code <= 90; code += 1) {
     const root = `${String.fromCharCode(code)}:\\`;
-    try { if (fs.existsSync(root)) roots.push(root); } catch { /* sürücü yok */ }
+    try {
+      if (fs.existsSync(root)) roots.push(root);
+    } catch {
+      /* sürücü yok */
+    }
   }
   return roots;
 }
@@ -79,13 +84,16 @@ $items = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Obj
 $items | ConvertTo-Json -Compress
 `;
   const result = await powershellJson<
-    Array<{ DeviceID?: string; VolumeName?: string; Caption?: string }> | Record<string, { DeviceID?: string; VolumeName?: string; Caption?: string }>
+    | Array<{ DeviceID?: string; VolumeName?: string; Caption?: string }>
+    | Record<string, { DeviceID?: string; VolumeName?: string; Caption?: string }>
   >(script, undefined, 20_000);
   const rows = Array.isArray(result) ? result : Object.values(result || {});
   const labels: Record<string, string> = {};
   const systemDrive = (process.env.SystemDrive || 'C:').toUpperCase();
   for (const row of rows) {
-    const letter = String(row.DeviceID || '').replace('\\', '').toUpperCase();
+    const letter = String(row.DeviceID || '')
+      .replace('\\', '')
+      .toUpperCase();
     if (!/^[A-Z]:$/.test(letter)) continue;
     const name = String(row.VolumeName || '').trim();
     const label = name || (letter === systemDrive ? 'Windows' : 'Yerel Disk');

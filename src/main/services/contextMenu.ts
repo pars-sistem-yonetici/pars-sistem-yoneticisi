@@ -24,15 +24,13 @@ async function restartExplorer(onLine?: LogFn): Promise<boolean> {
 }
 
 /** HKCU anahtarını değiştirir, ardından Gezgin'i yeniden başlatır. */
-export async function setContextMenuStyle(
-  style: ContextMenuStyle,
-  onLine?: LogFn,
-): Promise<ContextMenuActionResult> {
+export async function setContextMenuStyle(style: ContextMenuStyle, onLine?: LogFn): Promise<ContextMenuActionResult> {
   const command = style === 'windows10' ? REG_ADD_WIN10 : REG_DELETE_WIN11;
   onLine?.(mf('Komut çalıştırılıyor: {command}', 'Running command: {command}', { command }));
   const result = await runCommand('cmd.exe', ['/c', command], onLine, 30_000);
   const combined = `${result.text} ${result.stderr}`;
-  const alreadyAbsent = style === 'windows11' && /unable to find the specified registry key|belirtilen kayıt defteri anahtarı/i.test(combined);
+  const alreadyAbsent =
+    style === 'windows11' && /unable to find the specified registry key|belirtilen kayıt defteri anahtarı/i.test(combined);
 
   if (result.code !== 0 && !alreadyAbsent) {
     return {
@@ -53,8 +51,16 @@ export async function setContextMenuStyle(
     explorerRestarted,
     message: ok
       ? explorerRestarted
-        ? mf('{label} sağ tık menüsü etkin. Windows Gezgini yeniden başlatıldı.', '{label} right-click menu is active. Windows Explorer was restarted.', { label })
-        : mf('{label} sağ tık menüsü etkin. Windows Gezgini yeniden başlatılamadı; oturumu kapatıp açın.', '{label} right-click menu is active. Windows Explorer could not be restarted; sign out and back in.', { label })
+        ? mf(
+            '{label} sağ tık menüsü etkin. Windows Gezgini yeniden başlatıldı.',
+            '{label} right-click menu is active. Windows Explorer was restarted.',
+            { label },
+          )
+        : mf(
+            '{label} sağ tık menüsü etkin. Windows Gezgini yeniden başlatılamadı; oturumu kapatıp açın.',
+            '{label} right-click menu is active. Windows Explorer could not be restarted; sign out and back in.',
+            { label },
+          )
       : m('Kayıt defteri değişikliği doğrulanamadı.', 'The registry change could not be verified.'),
   };
 }

@@ -1,9 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
-import type {
-  DnsBenchmarkResult, DnsCurrentResult, DnsProvider, DnsProviderId, DnsSwitchResult,
-} from '../../shared/types';
+import type { DnsBenchmarkResult, DnsCurrentResult, DnsProvider, DnsProviderId, DnsSwitchResult } from '../../shared/types';
 import { m, mf } from '../i18n-main';
 import { LogFn, powershellJson, psLiteral, runCommand, runPowerShell } from '../util';
 
@@ -87,14 +85,20 @@ export async function dnsBenchmark(onLine?: LogFn): Promise<DnsBenchmarkResult> 
         samples.push(latency);
         ok = true;
       }
-      detail = result.code === 0 || latency > 0
-        ? `nslookup ${SAMPLE_HOST} → ${provider.primary}`
-        : (text.split(/\r?\n/).filter(Boolean).slice(-1)[0] || m('Yanıt alınamadı.', 'No response received.')).slice(0, 160);
+      detail =
+        result.code === 0 || latency > 0
+          ? `nslookup ${SAMPLE_HOST} → ${provider.primary}`
+          : (text.split(/\r?\n/).filter(Boolean).slice(-1)[0] || m('Yanıt alınamadı.', 'No response received.')).slice(0, 160);
     }
     rows.push({
-      id: provider.id, name: provider.name, primary: provider.primary, secondary: provider.secondary,
+      id: provider.id,
+      name: provider.name,
+      primary: provider.primary,
+      secondary: provider.secondary,
       latencyMs: samples.length ? Math.min(...samples) : null,
-      ok, detail, durationMs: 0,
+      ok,
+      detail,
+      durationMs: 0,
     });
   }
   return {
@@ -110,14 +114,17 @@ async function mandatoryBackup(stamp: string): Promise<string> {
   const regFile = path.join(folder, `interfaces_${stamp}.reg`);
   const result = await runCommand('reg.exe', ['export', BACKUP_KEY, regFile, '/y'], undefined, 30_000);
   if (result.code !== 0 || !fs.existsSync(regFile) || fs.statSync(regFile).size < 20) {
-    throw new Error(m('DNS arabirim kayıt defteri yedeği alınamadı; değişiklik yapılmadı.', 'Could not back up the DNS interface registry; no changes were made.'));
+    throw new Error(
+      m(
+        'DNS arabirim kayıt defteri yedeği alınamadı; değişiklik yapılmadı.',
+        'Could not back up the DNS interface registry; no changes were made.',
+      ),
+    );
   }
   return regFile;
 }
 
-async function changeDns(
-  provider: DnsProvider | null, label: string, onLine?: LogFn,
-): Promise<DnsSwitchResult> {
+async function changeDns(provider: DnsProvider | null, label: string, onLine?: LogFn): Promise<DnsSwitchResult> {
   const id: DnsProviderId = provider?.id ?? 'cloudflare';
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   let backupPath = '';
@@ -125,15 +132,21 @@ async function changeDns(
     const current = await dnsCurrent();
     backupPath = await mandatoryBackup(stamp);
     const meta = path.join(dnsBackupFolder(), `${label}_${stamp}.json`);
-    fs.writeFileSync(meta, JSON.stringify({
-      at: new Date().toISOString(),
-      adapters: current.adapters,
-      provider: provider ? { id, primary: provider.primary, secondary: provider.secondary } : null,
-    }, null, 2), 'utf8');
+    fs.writeFileSync(
+      meta,
+      JSON.stringify(
+        {
+          at: new Date().toISOString(),
+          adapters: current.adapters,
+          provider: provider ? { id, primary: provider.primary, secondary: provider.secondary } : null,
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
 
-    const addresses = provider
-      ? `@(${psLiteral(provider.primary)},${psLiteral(provider.secondary)})`
-      : '@()';
+    const addresses = provider ? `@(${psLiteral(provider.primary)},${psLiteral(provider.secondary)})` : '@()';
     const action = provider
       ? `Set-DnsClientServerAddress -InterfaceIndex $idx -ServerAddresses $addresses -ErrorAction Stop`
       : `Set-DnsClientServerAddress -InterfaceIndex $idx -ResetServerAddresses -ErrorAction Stop`;
@@ -155,17 +168,24 @@ foreach ($idx in $indexes) {
     }
     const previous = current.adapters.flatMap((adapter) => adapter.servers);
     return {
-      ok: true, id,
+      ok: true,
+      id,
       message: provider
         ? mf('{name} DNS sunucuları {count} bağdaştırıcıya uygulandı.', '{name} DNS servers applied to {count} adapter(s).', {
-          name: provider.name, count: current.adapters.length,
-        })
+            name: provider.name,
+            count: current.adapters.length,
+          })
         : m('DNS sunucuları DHCP’den alınacak şekilde sıfırlandı.', 'DNS servers were reset to be obtained from DHCP.'),
-      backupPath, previous,
+      backupPath,
+      previous,
     };
   } catch (error) {
     return {
-      ok: false, id, message: translatedDnsError((error as Error).message).slice(0, 300), backupPath, previous: [],
+      ok: false,
+      id,
+      message: translatedDnsError((error as Error).message).slice(0, 300),
+      backupPath,
+      previous: [],
     };
   }
 }
@@ -179,4 +199,3 @@ export async function dnsSwitch(id: DnsProviderId, onLine?: LogFn): Promise<DnsS
 export async function dnsReset(onLine?: LogFn): Promise<DnsSwitchResult> {
   return changeDns(null, 'reset', onLine);
 }
-

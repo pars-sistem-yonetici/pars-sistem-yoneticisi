@@ -37,14 +37,14 @@ export function runCommand(
     const isBatch = /\.(?:cmd|bat)$/i.test(command);
     const child = isBatch
       ? spawn('cmd.exe', ['/d', '/s', '/c', `"${[cmdArgument(command), ...args.map(cmdArgument)].join(' ')}"`], {
-        windowsHide: true,
-        windowsVerbatimArguments: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
+          windowsHide: true,
+          windowsVerbatimArguments: true,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
       : spawn(command, args, {
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
 
     // stdout ve stderr asla tek akışta birleştirilmez; aksi halde PowerShell
     // progress/CLIXML çıktısı JSON'un ortasına girebilir.
@@ -72,10 +72,14 @@ export function runCommand(
         settled = true;
         cleanup();
         child.kill();
-        reject(new Error(mf('{command} zaman aşımına uğradı: {args}', '{command} timed out: {args}', {
-          command,
-          args: args.join(' '),
-        })));
+        reject(
+          new Error(
+            mf('{command} zaman aşımına uğradı: {args}', '{command} timed out: {args}', {
+              command,
+              args: args.join(' '),
+            }),
+          ),
+        );
       }
     }, timeout);
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
@@ -102,10 +106,14 @@ export function runCommand(
       settled = true;
       clearTimeout(timer);
       cleanup();
-      reject(new Error(mf('{command} başlatılamadı: {message}', '{command} could not be started: {message}', {
-        command,
-        message: error.message,
-      })));
+      reject(
+        new Error(
+          mf('{command} başlatılamadı: {message}', '{command} could not be started: {message}', {
+            command,
+            message: error.message,
+          }),
+        ),
+      );
     });
     child.on('close', (code) => {
       if (settled) return;
@@ -166,7 +174,11 @@ export function runPowerShell(script: string, onLine?: LogFn, timeout?: number):
       onLine,
       timeout,
     ).finally(() => {
-      try { fs.unlinkSync(file); } catch { /* dosya zaten silinmiş olabilir */ }
+      try {
+        fs.unlinkSync(file);
+      } catch {
+        /* dosya zaten silinmiş olabilir */
+      }
     });
   }
   return runCommand(
@@ -180,7 +192,8 @@ export function runPowerShell(script: string, onLine?: LogFn, timeout?: number):
 /** Metindeki ilk JSON nesnesini/dizisini dengeli olarak bulur (kuyruk CLIXML'ini yok sayar). */
 function extractJson(text: string): string {
   const start = text.search(/[[{]/);
-  if (start < 0) throw new Error(mf('PowerShell JSON döndürmedi: {text}', 'PowerShell did not return JSON: {text}', { text: text.slice(0, 200) }));
+  if (start < 0)
+    throw new Error(mf('PowerShell JSON döndürmedi: {text}', 'PowerShell did not return JSON: {text}', { text: text.slice(0, 200) }));
 
   const stack: string[] = [];
   let inString = false;
@@ -193,8 +206,14 @@ function extractJson(text: string): string {
       else if (char === '"') inString = false;
       continue;
     }
-    if (char === '"') { inString = true; continue; }
-    if (char === '{' || char === '[') { stack.push(char); continue; }
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+    if (char === '{' || char === '[') {
+      stack.push(char);
+      continue;
+    }
     if (char === '}' || char === ']') {
       stack.pop();
       if (stack.length === 0) return text.slice(start, index + 1);
@@ -207,6 +226,7 @@ function extractJson(text: string): string {
 export function parsePowerShellJson<T>(text: string): T {
   const raw = extractJson(text);
   // Ham kontrol karakterleri JSON string'inde yasaktır; kaçışlı (\n) diziler etkilenmez.
+  // eslint-disable-next-line no-control-regex -- bilinçli: JSON dizesindeki ham kontrol karakterleri
   const cleaned = raw.replace(/[\u0000-\u001F]/g, ' ');
   return JSON.parse(cleaned) as T;
 }
@@ -253,7 +273,12 @@ export function isProtectedPath(target: string): boolean {
     path.join(home, 'Desktop'),
     env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'),
     env.APPDATA || path.join(home, 'AppData', 'Roaming'),
-  ].map((item) => path.resolve(item).toLowerCase().replace(/[\\/]+$/, ''));
+  ].map((item) =>
+    path
+      .resolve(item)
+      .toLowerCase()
+      .replace(/[\\/]+$/, ''),
+  );
 
   if (roots.includes(lower)) return true;
   return resolved.split(path.sep).filter(Boolean).length < 3;
@@ -265,7 +290,13 @@ export function isRuntimePath(target: string): boolean {
   const resolved = path.resolve(target).toLowerCase();
   const parts = process.execPath.split(path.sep);
   const appIndex = parts.findIndex((part) => part.endsWith('.app'));
-  const bundle = appIndex >= 0 ? parts.slice(0, appIndex + 1).join(path.sep).toLowerCase() : '';
+  const bundle =
+    appIndex >= 0
+      ? parts
+          .slice(0, appIndex + 1)
+          .join(path.sep)
+          .toLowerCase()
+      : '';
   return (
     resolved.startsWith(exeDir) ||
     Boolean(bundle && (resolved === bundle || resolved.startsWith(bundle + path.sep.toLowerCase()))) ||
@@ -364,7 +395,11 @@ export function removeTree(target: string, shouldSkip?: (target: string) => bool
     Boolean(shouldSkip?.(targetPath) || isProtectedPath(targetPath) || isRuntimePath(targetPath));
   const removeDir = (dir: string): void => {
     let entries: fs.Dirent[];
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
       if (blocked(full)) {
@@ -384,13 +419,20 @@ export function removeTree(target: string, shouldSkip?: (target: string) => bool
         // Kilitli dosyalar atlanır.
       }
     }
-    try { fs.rmdirSync(dir); } catch { /* içinde hariç tutulan öğe kalmış olabilir */ }
+    try {
+      fs.rmdirSync(dir);
+    } catch {
+      /* içinde hariç tutulan öğe kalmış olabilir */
+    }
   };
   try {
     const stat = fs.lstatSync(target);
     if (stat.isSymbolicLink() || blocked(target)) return 0;
     if (stat.isDirectory()) removeDir(target);
-    else { freed = stat.size; fs.rmSync(target, { force: true }); }
+    else {
+      freed = stat.size;
+      fs.rmSync(target, { force: true });
+    }
   } catch {
     return freed;
   }

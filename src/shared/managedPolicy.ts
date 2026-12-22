@@ -54,15 +54,18 @@ export const MANAGED_POLICY_FIXES: ManagedPolicyFixDefinition[] = [
     id: 'windows',
     title: 'Windows yönetim bildirimi',
     description: 'Windows ayarlarındaki "Kuruluşunuz tarafından yönetiliyor" uyarısına yol açan ilke (policy) anahtarlarını kaldırır.',
-    warning: 'Kurumsal bir cihazda bu ilkeler yönetici tarafından konulmuş olabilir. Uygulama öncesi tüm anahtarların .reg yedeği alınır; yedek başarısız olursa hiçbir değişiklik yapılmaz.',
+    warning:
+      'Kurumsal bir cihazda bu ilkeler yönetici tarafından konulmuş olabilir. Uygulama öncesi tüm anahtarların .reg yedeği alınır; yedek başarısız olursa hiçbir değişiklik yapılmaz.',
     fileName: 'windows-managed-by-organization.reg',
     keys: WINDOWS_KEYS,
   },
   {
     id: 'browsers',
     title: 'Tarayıcı yönetim bildirimi',
-    description: 'Chrome, Edge, Firefox, Brave, Opera, Vivaldi ve Yandex için "Kuruluşunuz tarafından yönetiliyor" uyarısına yol açan ilke anahtarlarını kaldırır.',
-    warning: 'Uyguladıktan sonra açık tarayıcıları kapatıp yeniden açın. Kurumsal ilkeler yeniden gelebilir; yedek dosyaları ile geri alınabilir.',
+    description:
+      'Chrome, Edge, Firefox, Brave, Opera, Vivaldi ve Yandex için "Kuruluşunuz tarafından yönetiliyor" uyarısına yol açan ilke anahtarlarını kaldırır.',
+    warning:
+      'Uyguladıktan sonra açık tarayıcıları kapatıp yeniden açın. Kurumsal ilkeler yeniden gelebilir; yedek dosyaları ile geri alınabilir.',
     fileName: 'browsers-managed-by-organization.reg',
     keys: BROWSER_KEYS,
   },

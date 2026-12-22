@@ -84,7 +84,9 @@ test('Chocolatey güncelleme satırları ayrıştırılır, sabitlenen atlanır'
 });
 
 test('npm güncelleme JSON çıktısı ayrıştırılır', () => {
-  const rows = updates.parseNpmUpdates('uyarı\n{"typescript":{"current":"5.6.0","latest":"5.7.0"},"guncel":{"current":"1.0.0","latest":"1.0.0"}}');
+  const rows = updates.parseNpmUpdates(
+    'uyarı\n{"typescript":{"current":"5.6.0","latest":"5.7.0"},"guncel":{"current":"1.0.0","latest":"1.0.0"}}',
+  );
   assert.equal(rows.length, 1);
   assert.equal(rows[0].ident, 'typescript');
 });
@@ -153,7 +155,20 @@ test('dosya taraması asenkron çalışır ve yinelenenleri bulur', async () => 
 test('disk hedef taraması async boyut hesaplar', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pars-clean-'));
   fs.writeFileSync(path.join(root, 'a.bin'), 'z'.repeat(512));
-  const targets = [{ key: 'test', name: 'Test', description: '', dirs: [root], files: [], action: '', needsAdmin: false, size: 0, count: 0, available: false }];
+  const targets = [
+    {
+      key: 'test',
+      name: 'Test',
+      description: '',
+      dirs: [root],
+      files: [],
+      action: '',
+      needsAdmin: false,
+      size: 0,
+      count: 0,
+      available: false,
+    },
+  ];
   const result = await disk.scan(targets, () => undefined);
   assert.equal(result[0].size, 512);
   assert.equal(result[0].count, 1);

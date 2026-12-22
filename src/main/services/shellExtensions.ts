@@ -148,7 +148,7 @@ export async function listShellExtensions(): Promise<ShellExtensionItem[]> {
   try {
     const rows = await powershellJson<ShellExtensionItem[] | ShellExtensionItem>(SCAN_SCRIPT, undefined, 90_000);
     const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
-    return list.filter((item) => item && typeof item.id === 'string' && ROOTS.includes(item.root as typeof ROOTS[number]));
+    return list.filter((item) => item && typeof item.id === 'string' && ROOTS.includes(item.root as (typeof ROOTS)[number]));
   } catch {
     return [];
   }
@@ -171,17 +171,15 @@ async function restartExplorer(onLine?: LogFn): Promise<boolean> {
  * Tarama sonucundan gelen id ile eklentiyi açar/kapatır. İstemci yalnızca id
  * gönderir; registry yolu, CLSID ve yöntem sunucu tarafındaki taramadan alınır.
  */
-export async function setShellExtension(
-  id: string,
-  enabled: boolean,
-  onLine?: LogFn,
-): Promise<ShellExtensionActionResult> {
+export async function setShellExtension(id: string, enabled: boolean, onLine?: LogFn): Promise<ShellExtensionActionResult> {
   const item = (await listShellExtensions()).find((candidate) => candidate.id === id);
   if (!item) {
     return {
-      ok: false, enabled: !enabled,
+      ok: false,
+      enabled: !enabled,
       message: m('Eklenti bulunamadı; liste yenilenmeli.', 'Extension not found; refresh the list.'),
-      backupPath: '', explorerRestarted: false,
+      backupPath: '',
+      explorerRestarted: false,
     };
   }
   if (item.strategy === 'unsupported') {
@@ -195,7 +193,10 @@ export async function setShellExtension(
   }
   if (item.enabled === enabled) {
     return {
-      ok: true, enabled: item.enabled, backupPath: '', explorerRestarted: false,
+      ok: true,
+      enabled: item.enabled,
+      backupPath: '',
+      explorerRestarted: false,
       message: m('Değişiklik gerekmedi.', 'No changes needed.'),
     };
   }
@@ -278,18 +279,29 @@ if ($strategy -eq 'blocked') {
   try {
     const result = await powershellJson<{ ok?: boolean; backupPath?: string }>(script, translatedShellLog(onLine), 90_000);
     let explorerRestarted = false;
-    try { explorerRestarted = await restartExplorer(onLine); } catch { /* Gezgin yeniden başlamazsa oturum kapatma gerekir. */ }
+    try {
+      explorerRestarted = await restartExplorer(onLine);
+    } catch {
+      /* Gezgin yeniden başlamazsa oturum kapatma gerekir. */
+    }
     const after = (await listShellExtensions()).find((candidate) => candidate.id === id);
     return {
       ok: Boolean(result.ok) && after?.enabled === enabled,
       enabled: after?.enabled ?? !enabled,
       backupPath: result.backupPath || '',
       explorerRestarted,
-      message: after?.enabled === enabled
-        ? enabled
-          ? m('Sağ tık eklentisi yeniden açıldı.', 'Right-click extension enabled again.')
-          : m('Sağ tık eklentisi kapatıldı; Gezgin menüsünde görünmez.', 'Right-click extension disabled; it no longer appears in the Explorer menu.')
-        : m('Değişiklik doğrulanamadı; yedek dosyasını içe aktararak geri alabilirsiniz.', 'The change could not be verified; you can restore it by importing the backup file.'),
+      message:
+        after?.enabled === enabled
+          ? enabled
+            ? m('Sağ tık eklentisi yeniden açıldı.', 'Right-click extension enabled again.')
+            : m(
+                'Sağ tık eklentisi kapatıldı; Gezgin menüsünde görünmez.',
+                'Right-click extension disabled; it no longer appears in the Explorer menu.',
+              )
+          : m(
+              'Değişiklik doğrulanamadı; yedek dosyasını içe aktararak geri alabilirsiniz.',
+              'The change could not be verified; you can restore it by importing the backup file.',
+            ),
     };
   } catch (error) {
     return {

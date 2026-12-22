@@ -25,6 +25,7 @@ interface Invocation {
 
 /** Kaldırma komutlarındaki satır sonu gibi kontrol karakterlerini temizler. */
 function clean(value: string | undefined): string {
+  // eslint-disable-next-line no-control-regex -- bilinçli: kontrol karakterlerini temizler
   return (value || '').replace(/[\u0000-\u001F]/g, ' ').trim();
 }
 
@@ -181,11 +182,7 @@ function codeHint(code: number): string {
   return '';
 }
 
-export async function uninstall(
-  app: InstalledAppRef,
-  silent: boolean,
-  onLine?: LogFn,
-): Promise<AppUninstallResult> {
+export async function uninstall(app: InstalledAppRef, silent: boolean, onLine?: LogFn): Promise<AppUninstallResult> {
   let candidates: UninstallCandidate[];
   try {
     candidates = await findCandidates(app);
@@ -287,10 +284,11 @@ try {
         code: raw.code,
         method: 'uninstaller',
         usedQuiet: useQuiet,
-        message: mf('{name} kaldırılamadı (kod {code}).', '{name} could not be removed (code {code}).', {
-          name: app.name,
-          code: raw.code,
-        }) + codeHint(raw.code),
+        message:
+          mf('{name} kaldırılamadı (kod {code}).', '{name} could not be removed (code {code}).', {
+            name: app.name,
+            code: raw.code,
+          }) + codeHint(raw.code),
       };
     }
     const reboot = isRebootCode(raw.code);
@@ -303,7 +301,11 @@ try {
       method: 'uninstaller',
       usedQuiet: useQuiet,
       message: reboot
-        ? mf('{name} kaldırıldı; değişikliklerin tamamlanması için yeniden başlatma gerekebilir.', '{name} was removed; a restart may be required to finish.', { name: app.name })
+        ? mf(
+            '{name} kaldırıldı; değişikliklerin tamamlanması için yeniden başlatma gerekebilir.',
+            '{name} was removed; a restart may be required to finish.',
+            { name: app.name },
+          )
         : mf('{name} kaldırıldı.', '{name} was removed.', { name: app.name }),
     };
   } catch (error) {
@@ -318,6 +320,10 @@ try {
       }),
     };
   } finally {
-    try { fs.rmSync(temp, { recursive: true, force: true }); } catch { /* geçici klasör kalabilir */ }
+    try {
+      fs.rmSync(temp, { recursive: true, force: true });
+    } catch {
+      /* geçici klasör kalabilir */
+    }
   }
 }

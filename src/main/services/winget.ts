@@ -44,21 +44,25 @@ export function hasUpdate(pkg: Package): boolean {
 function isNoticeRow(...cells: string[]): boolean {
   const text = cells.join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
   if (!text) return false;
-  return /package\(s\) have version numbers that cannot be determined/i.test(text)
-    || /include-unknown/i.test(text)
-    || /^\d+\s+upgrades? available\.?$/i.test(text)
-    || /^\d+\s+package\(s\)/i.test(text);
+  return (
+    /package\(s\) have version numbers that cannot be determined/i.test(text) ||
+    /include-unknown/i.test(text) ||
+    /^\d+\s+upgrades? available\.?$/i.test(text) ||
+    /^\d+\s+package\(s\)/i.test(text)
+  );
 }
 
 async function run(args: string[], onLine?: LogFn, timeout = 15 * 60 * 1000) {
   try {
     return await runCommand('winget', args, onLine, timeout);
   } catch (error) {
-    throw new WingetError(mf(
-      'winget.exe bulunamadı. Windows 10/11 ve App Installer gerekli. ({message})',
-      'winget.exe not found. Windows 10/11 and App Installer are required. ({message})',
-      { message: (error as Error).message },
-    ));
+    throw new WingetError(
+      mf(
+        'winget.exe bulunamadı. Windows 10/11 ve App Installer gerekli. ({message})',
+        'winget.exe not found. Windows 10/11 and App Installer are required. ({message})',
+        { message: (error as Error).message },
+      ),
+    );
   }
 }
 
@@ -67,7 +71,11 @@ export async function version(): Promise<{ available: boolean; version: string }
     const result = await run(['--version'], undefined, 30_000);
     return {
       available: result.code === 0,
-      version: result.lines.filter((line) => line.trim()).join(' ').trim() || m('bilinmiyor', 'unknown'),
+      version:
+        result.lines
+          .filter((line) => line.trim())
+          .join(' ')
+          .trim() || m('bilinmiyor', 'unknown'),
     };
   } catch (error) {
     return { available: false, version: (error as Error).message };
@@ -112,9 +120,7 @@ function parseTable(text: string): Package[] {
   for (const match of header.matchAll(/\S+/g)) {
     positions.set(match[0].toLowerCase(), match.index ?? 0);
   }
-  const starts = labels
-    .filter((label) => positions.has(label))
-    .map((label) => positions.get(label) as number);
+  const starts = labels.filter((label) => positions.has(label)).map((label) => positions.get(label) as number);
   if (!positions.has('name') || !positions.has('id') || !positions.has('version')) return [];
 
   const spans = starts.map((start, index) => ({
@@ -186,7 +192,20 @@ function silentFlag(silent: boolean): string[] {
 
 export async function install(ident: string, silent: boolean, onLine?: LogFn): Promise<number> {
   // Kaynak açıkça winget: taze kurulumlarda msstore kaynağının bayat sertifikası hatayı tetiklemesin.
-  const result = await run(['install', '--id', requireIdent(ident, m('Kurulum', 'Installation')), '--exact', '--source', 'winget', ...AGREEMENTS, ...QUIET, ...silentFlag(silent)], onLine);
+  const result = await run(
+    [
+      'install',
+      '--id',
+      requireIdent(ident, m('Kurulum', 'Installation')),
+      '--exact',
+      '--source',
+      'winget',
+      ...AGREEMENTS,
+      ...QUIET,
+      ...silentFlag(silent),
+    ],
+    onLine,
+  );
   return result.code;
 }
 
@@ -254,7 +273,12 @@ export async function show(pkg: Package, onLine?: LogFn): Promise<PackageDetails
   const result = await run(['show', ...targetArgs(pkg), '--accept-source-agreements', ...QUIET], onLine, 3 * 60 * 1000);
   const parsed = parseWingetShow(result.text);
   if (result.code !== 0 && !parsed.publisher && !parsed.description) {
-    throw new WingetError(mf('{name} için paket ayrıntıları alınamadı (kod {code}).', 'Could not get package details for {name} (code {code}).', { name: pkg.name, code: result.code }));
+    throw new WingetError(
+      mf('{name} için paket ayrıntıları alınamadı (kod {code}).', 'Could not get package details for {name} (code {code}).', {
+        name: pkg.name,
+        code: result.code,
+      }),
+    );
   }
   return {
     name: parsed.name || pkg.name,
@@ -348,11 +372,18 @@ export async function removePin(ident: string, onLine?: LogFn): Promise<number> 
 }
 
 export async function download(ident: string, onLine?: LogFn) {
-  const downloads = (process.env.USERPROFILE
-    ? `${process.env.USERPROFILE}\\Downloads`
-    : process.cwd());
+  const downloads = process.env.USERPROFILE ? `${process.env.USERPROFILE}\\Downloads` : process.cwd();
   const result = await run(
-    ['download', '--id', requireIdent(ident, m('İndirme', 'Download')), '--exact', ...AGREEMENTS, ...QUIET, '--download-directory', downloads],
+    [
+      'download',
+      '--id',
+      requireIdent(ident, m('İndirme', 'Download')),
+      '--exact',
+      ...AGREEMENTS,
+      ...QUIET,
+      '--download-directory',
+      downloads,
+    ],
     onLine,
     10 * 60 * 1000,
   );
@@ -365,7 +396,14 @@ export async function download(ident: string, onLine?: LogFn) {
   }
   return {
     ok: false,
-    message: result.text.split(/\r?\n/).filter((line) => /error|failed|hata|not support/i.test(line)).slice(-1)[0]
-      || m('winget download bu sürümde desteklenmiyor. Kurulum sekmesinden yükleyebilirsiniz.', 'winget download is not supported in this version. You can install from the Install tab.'),
+    message:
+      result.text
+        .split(/\r?\n/)
+        .filter((line) => /error|failed|hata|not support/i.test(line))
+        .slice(-1)[0] ||
+      m(
+        'winget download bu sürümde desteklenmiyor. Kurulum sekmesinden yükleyebilirsiniz.',
+        'winget download is not supported in this version. You can install from the Install tab.',
+      ),
   };
 }

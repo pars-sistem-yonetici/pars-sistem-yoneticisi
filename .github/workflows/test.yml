@@ -22,5 +22,9 @@ jobs:
           cache: npm
       - name: Bağımlılıkları kur
         run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Biçim kontrolü
+        run: npm run format:check
       - name: Testleri çalıştır
         run: npm test

@@ -70,7 +70,11 @@ function isOfficialSource(source: string): boolean {
 
 export function updateFolder(): string {
   const folder = path.join(app.getPath('userData'), 'updates');
-  try { fs.mkdirSync(folder, { recursive: true }); } catch { /* sonraki indirmede tekrar denenir */ }
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {
+    /* sonraki indirmede tekrar denenir */
+  }
   return folder;
 }
 
@@ -86,16 +90,27 @@ function freeSpaceBytes(folder: string): number {
 function downloadErrorMessage(error: unknown): string {
   const raw = (error as Error)?.message || 'bilinmeyen hata';
   const code = (error as NodeJS.ErrnoException)?.code;
-  if (code === 'ENOSPC') return m('Diskte yeterli alan kalmadı; güncelleme indirilemedi. Lütfen alan açıp yeniden deneyin.', 'Not enough free disk space; the update could not be downloaded. Please free space and try again.');
+  if (code === 'ENOSPC')
+    return m(
+      'Diskte yeterli alan kalmadı; güncelleme indirilemedi. Lütfen alan açıp yeniden deneyin.',
+      'Not enough free disk space; the update could not be downloaded. Please free space and try again.',
+    );
   if (/terminated|aborted|socket hang up|network|timeout/i.test(raw)) {
-    return mf('Bağlantı kesildi; güncelleme indirilemedi. Lütfen yeniden deneyin. ({raw})', 'Connection lost; the update could not be downloaded. Please try again. ({raw})', { raw });
+    return mf(
+      'Bağlantı kesildi; güncelleme indirilemedi. Lütfen yeniden deneyin. ({raw})',
+      'Connection lost; the update could not be downloaded. Please try again. ({raw})',
+      { raw },
+    );
   }
   return mf('Güncelleme indirilemedi: {raw}', 'Update could not be downloaded: {raw}', { raw });
 }
 
 function normalizeHash(value: unknown): string {
   if (typeof value !== 'string') return '';
-  const text = value.trim().replace(/^sha512[-:]?/i, '').replace(/\s/g, '');
+  const text = value
+    .trim()
+    .replace(/^sha512[-:]?/i, '')
+    .replace(/\s/g, '');
   if (/^[0-9a-f]{128}$/i.test(text)) return text.toLowerCase();
   try {
     const hex = Buffer.from(text, 'base64').toString('hex');
@@ -113,7 +128,9 @@ function cleanVersion(value: unknown): string {
 
 function compareVersions(left: string, right: string): number {
   const parts = (value: string): number[] => {
-    const result = cleanVersion(value).split('.').map((item) => Number.parseInt(item, 10) || 0);
+    const result = cleanVersion(value)
+      .split('.')
+      .map((item) => Number.parseInt(item, 10) || 0);
     while (result.length < 3) result.push(0);
     return result.slice(0, 3);
   };
@@ -153,11 +170,7 @@ function hostAllowed(host: string, origin: string, allowCustomHost: boolean): bo
  * Resmi kaynakta yalnızca bilinen host'lar; özel kaynakta kullanıcının
  * seçtiği host (veya GitHub indirme alanları) kabul edilir.
  */
-async function fetchChecked(
-  url: URL,
-  timeoutMs: number,
-  allowCustomHost: boolean,
-): Promise<Response> {
+async function fetchChecked(url: URL, timeoutMs: number, allowCustomHost: boolean): Promise<Response> {
   let current = url;
   for (let hop = 0; hop < 5; hop += 1) {
     assertHttps(current);
@@ -177,7 +190,9 @@ async function fetchChecked(
       continue;
     }
     if (!response.ok) {
-      throw new Error(mf('Güncelleme isteği başarısız (HTTP {status}).', 'Update request failed (HTTP {status}).', { status: response.status }));
+      throw new Error(
+        mf('Güncelleme isteği başarısız (HTTP {status}).', 'Update request failed (HTTP {status}).', { status: response.status }),
+      );
     }
     return response;
   }
@@ -199,14 +214,17 @@ async function readManifest(sourceOverride?: string): Promise<ResolvedManifest> 
     ];
     const found = candidates.find((item) => fs.existsSync(item));
     if (!found) {
-      throw new Error(m('Güncelleme kaynağı tanımlı değil ve varsayılan latest.json bulunamadı.', 'No update source is configured and the default latest.json was not found.'));
+      throw new Error(
+        m(
+          'Güncelleme kaynağı tanımlı değil ve varsayılan latest.json bulunamadı.',
+          'No update source is configured and the default latest.json was not found.',
+        ),
+      );
     }
     manifestFile = found;
     source = found;
   } else if (isHttps(configured)) {
-    manifestUrl = parseUrl(configured.toLowerCase().endsWith('.json')
-      ? configured
-      : `${configured.replace(/\/+$/, '')}/latest.json`);
+    manifestUrl = parseUrl(configured.toLowerCase().endsWith('.json') ? configured : `${configured.replace(/\/+$/, '')}/latest.json`);
     assertHttps(manifestUrl);
     source = manifestUrl.href;
   } else if (/^http:\/\//i.test(configured)) {
@@ -238,17 +256,28 @@ async function readManifest(sourceOverride?: string): Promise<ResolvedManifest> 
   const version = cleanVersion(manifest.version);
   const fileName = typeof manifest.fileName === 'string' ? path.basename(manifest.fileName.trim()) : '';
   const expectedHash = normalizeHash(manifest.sha512);
-  const size = typeof manifest.size === 'number' && Number.isFinite(manifest.size) && manifest.size > 0
-    ? Math.floor(manifest.size)
-    : 0;
+  const size = typeof manifest.size === 'number' && Number.isFinite(manifest.size) && manifest.size > 0 ? Math.floor(manifest.size) : 0;
 
   if (!version) throw new Error(m('Güncelleme bildiriminde geçerli bir sürüm yok.', 'The update manifest has no valid version.'));
   if (!fileName || !/\.exe$/i.test(fileName) || /[\\/]/.test(manifest.fileName as string)) {
     throw new Error(m('Güncelleme bildiriminde geçerli bir exe dosya adı yok.', 'The update manifest has no valid exe file name.'));
   }
-  if (!expectedHash) throw new Error(m('Güncelleme bildiriminde geçerli bir SHA-512 özeti yok; indirme engellendi.', 'The update manifest has no valid SHA-512 hash; download blocked.'));
-  if (!size) throw new Error(m('Güncelleme bildiriminde geçerli bir dosya boyutu yok; indirme engellendi.', 'The update manifest has no valid file size; download blocked.'));
-  if (size > MAX_UPDATE_SIZE) throw new Error(m('Güncelleme dosyası izin verilen boyutu aşıyor.', 'The update file exceeds the allowed size.'));
+  if (!expectedHash)
+    throw new Error(
+      m(
+        'Güncelleme bildiriminde geçerli bir SHA-512 özeti yok; indirme engellendi.',
+        'The update manifest has no valid SHA-512 hash; download blocked.',
+      ),
+    );
+  if (!size)
+    throw new Error(
+      m(
+        'Güncelleme bildiriminde geçerli bir dosya boyutu yok; indirme engellendi.',
+        'The update manifest has no valid file size; download blocked.',
+      ),
+    );
+  if (size > MAX_UPDATE_SIZE)
+    throw new Error(m('Güncelleme dosyası izin verilen boyutu aşıyor.', 'The update file exceeds the allowed size.'));
 
   const rawTarget = typeof manifest.url === 'string' && manifest.url.trim() ? manifest.url.trim() : fileName;
   let target: string;
@@ -273,7 +302,13 @@ async function readManifest(sourceOverride?: string): Promise<ResolvedManifest> 
   if (tag) {
     const tagVersion = cleanVersion(tag[1]);
     if (tagVersion && tagVersion !== version) {
-      throw new Error(mf('Güncelleme bildirimi tutarsız: sürüm {version}, indirme etiketi {tag}.', 'The update manifest is inconsistent: version {version}, download tag {tag}.', { version, tag: tag[1] }));
+      throw new Error(
+        mf(
+          'Güncelleme bildirimi tutarsız: sürüm {version}, indirme etiketi {tag}.',
+          'The update manifest is inconsistent: version {version}, download tag {tag}.',
+          { version, tag: tag[1] },
+        ),
+      );
     }
   }
 
@@ -343,10 +378,12 @@ export async function checkForUpdate(_logger?: LogFn): Promise<AppUpdateInfo> {
 
   // Varsayılan kaynak zaten kullanılıyorsa tek seferlik deneme yeterli.
   if (isOfficialSource(configured)) {
-    return primary ?? {
-      ...emptyInfo(primaryError || m('Güncelleme kontrolü başarısız.', 'Update check failed.')),
-      error: true,
-    };
+    return (
+      primary ?? {
+        ...emptyInfo(primaryError || m('Güncelleme kontrolü başarısız.', 'Update check failed.')),
+        error: true,
+      }
+    );
   }
 
   // Eski/bozuk özel kaynak (veya gömülü manifest) yüzünden güncelleme kaçırılmasın:
@@ -390,7 +427,10 @@ export async function downloadUpdate(info: AppUpdateInfo, onProgress: ProgressFn
     return { ok: false, message: (error as Error).message };
   }
   if (resolved.version !== info.latestVersion || resolved.fileName !== info.fileName) {
-    return { ok: false, message: m('Güncelleme bildirimi değişti. Lütfen yeniden kontrol edin.', 'The update manifest changed. Please check again.') };
+    return {
+      ok: false,
+      message: m('Güncelleme bildirimi değişti. Lütfen yeniden kontrol edin.', 'The update manifest changed. Please check again.'),
+    };
   }
   if (resolved.expectedHash !== info.sha512) {
     return { ok: false, message: m('Güncelleme özeti değişti; indirme iptal edildi.', 'The update hash changed; download cancelled.') };
@@ -416,11 +456,15 @@ export async function downloadUpdate(info: AppUpdateInfo, onProgress: ProgressFn
   if (free && free < needed) {
     return {
       ok: false,
-      message: mf('Güncelleme için yeterli disk alanı yok ({free} MB boş, yaklaşık {needed} MB gerekli). Lütfen {folder} sürücüsünde alan açın.', 'Not enough disk space for the update ({free} MB free, about {needed} MB required). Please free space on {folder}.', {
-        free: Math.round(free / 1024 / 1024),
-        needed: Math.round(needed / 1024 / 1024),
-        folder: path.dirname(destination),
-      }),
+      message: mf(
+        'Güncelleme için yeterli disk alanı yok ({free} MB boş, yaklaşık {needed} MB gerekli). Lütfen {folder} sürücüsünde alan açın.',
+        'Not enough disk space for the update ({free} MB free, about {needed} MB required). Please free space on {folder}.',
+        {
+          free: Math.round(free / 1024 / 1024),
+          needed: Math.round(needed / 1024 / 1024),
+          folder: path.dirname(destination),
+        },
+      ),
     };
   }
 
@@ -439,7 +483,8 @@ export async function downloadUpdate(info: AppUpdateInfo, onProgress: ProgressFn
     for await (const chunk of source) {
       hash.update(chunk);
       downloaded += chunk.length;
-      if (downloaded > MAX_UPDATE_SIZE) throw new Error(m('Güncelleme dosyası izin verilen boyutu aşıyor.', 'The update file exceeds the allowed size.'));
+      if (downloaded > MAX_UPDATE_SIZE)
+        throw new Error(m('Güncelleme dosyası izin verilen boyutu aşıyor.', 'The update file exceeds the allowed size.'));
       if (!out.write(chunk)) await once(out, 'drain');
       reportProgress(Math.min(99, Math.round((downloaded / total) * 100)), downloaded, total);
     }
@@ -449,11 +494,17 @@ export async function downloadUpdate(info: AppUpdateInfo, onProgress: ProgressFn
     const actual = hash.digest('hex');
     if (actual !== resolved.expectedHash) {
       fs.rmSync(destination, { force: true });
-      return { ok: false, message: m('SHA-512 doğrulaması başarısız; dosya silindi.', 'SHA-512 verification failed; the file was deleted.') };
+      return {
+        ok: false,
+        message: m('SHA-512 doğrulaması başarısız; dosya silindi.', 'SHA-512 verification failed; the file was deleted.'),
+      };
     }
     if (downloaded !== total) {
       fs.rmSync(destination, { force: true });
-      return { ok: false, message: m('İndirilen dosya boyutu bildirimle uyuşmuyor.', 'The downloaded file size does not match the manifest.') };
+      return {
+        ok: false,
+        message: m('İndirilen dosya boyutu bildirimle uyuşmuyor.', 'The downloaded file size does not match the manifest.'),
+      };
     }
     const stats = fs.lstatSync(destination);
     if (!stats.isFile() || stats.isSymbolicLink()) {
@@ -464,7 +515,11 @@ export async function downloadUpdate(info: AppUpdateInfo, onProgress: ProgressFn
     verifiedUpdate = { path: destination, realPath, sha512: actual };
     reportProgress(100, downloaded, total);
     logger?.(mf('Güncelleme doğrulandı: {file}', 'Update verified: {file}', { file: resolved.fileName }));
-    return { ok: true, message: mf('{file} indirildi ve doğrulandı.', '{file} downloaded and verified.', { file: resolved.fileName }), path: destination };
+    return {
+      ok: true,
+      message: mf('{file} indirildi ve doğrulandı.', '{file} downloaded and verified.', { file: resolved.fileName }),
+      path: destination,
+    };
   } catch (error) {
     fs.rmSync(destination, { force: true });
     return { ok: false, message: downloadErrorMessage(error) };
@@ -475,10 +530,21 @@ export async function installUpdate(filePath: string, logger?: LogFn): Promise<U
   const target = path.resolve(filePath);
   const folder = path.resolve(updateFolder());
   if (path.dirname(target).toLowerCase() !== folder.toLowerCase() || !/\.exe$/i.test(target) || !fs.existsSync(target)) {
-    return { ok: false, message: m('Kurulum için doğrulanmış güncelleme dosyası bulunamadı.', 'No verified update file was found for installation.'), restarting: false };
+    return {
+      ok: false,
+      message: m('Kurulum için doğrulanmış güncelleme dosyası bulunamadı.', 'No verified update file was found for installation.'),
+      restarting: false,
+    };
   }
   if (!verifiedUpdate || verifiedUpdate.path !== target) {
-    return { ok: false, message: m('Doğrulanmış güncelleme bu oturumda bulunamadı. Lütfen güncellemeyi yeniden indirin.', 'The verified update was not found in this session. Please download the update again.'), restarting: false };
+    return {
+      ok: false,
+      message: m(
+        'Doğrulanmış güncelleme bu oturumda bulunamadı. Lütfen güncellemeyi yeniden indirin.',
+        'The verified update was not found in this session. Please download the update again.',
+      ),
+      restarting: false,
+    };
   }
 
   try {
@@ -493,14 +559,21 @@ export async function installUpdate(filePath: string, logger?: LogFn): Promise<U
     }
   } catch (error) {
     verifiedUpdate = null;
-    return { ok: false, message: mf('Kurulum engellendi: {message}', 'Installation blocked: {message}', { message: (error as Error).message }), restarting: false };
+    return {
+      ok: false,
+      message: mf('Kurulum engellendi: {message}', 'Installation blocked: {message}', { message: (error as Error).message }),
+      restarting: false,
+    };
   }
 
   if (isPortable()) {
     shell.showItemInFolder(target);
     return {
       ok: true,
-      message: m('Portable sürümde dosya değiştirilemez. İndirilen exe’nin üzerine kopyalayıp uygulamayı yeniden başlatın.', 'In portable mode the file cannot be replaced. Copy the downloaded exe over the old one and restart the app.'),
+      message: m(
+        'Portable sürümde dosya değiştirilemez. İndirilen exe’nin üzerine kopyalayıp uygulamayı yeniden başlatın.',
+        'In portable mode the file cannot be replaced. Copy the downloaded exe over the old one and restart the app.',
+      ),
       restarting: false,
     };
   }
@@ -522,8 +595,21 @@ export async function installUpdate(filePath: string, logger?: LogFn): Promise<U
     verifiedUpdate = null;
     const timer = setTimeout(() => app.exit(0), 1500);
     timer.unref();
-    return { ok: true, message: m('Kurulum başlatıldı. Uygulama güncellendikten sonra yeniden başlayacak...', 'Installation started. The app will restart after the update...'), restarting: true };
+    return {
+      ok: true,
+      message: m(
+        'Kurulum başlatıldı. Uygulama güncellendikten sonra yeniden başlayacak...',
+        'Installation started. The app will restart after the update...',
+      ),
+      restarting: true,
+    };
   } catch (error) {
-    return { ok: false, message: mf('Kurulum başlatılamadı: {message}', 'Installation could not be started: {message}', { message: (error as Error).message }), restarting: false };
+    return {
+      ok: false,
+      message: mf('Kurulum başlatılamadı: {message}', 'Installation could not be started: {message}', {
+        message: (error as Error).message,
+      }),
+      restarting: false,
+    };
   }
 }

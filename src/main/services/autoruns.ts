@@ -152,7 +152,7 @@ export async function scanAutoruns(onLine?: LogFn): Promise<AutorunScanResult> {
       .map((item) => ({
         ...item,
         category: String(item.category) as AutorunItem['category'],
-        risk: item.risk === 'elevated' ? 'elevated' as const : 'normal' as const,
+        risk: item.risk === 'elevated' ? ('elevated' as const) : ('normal' as const),
         command: String(item.command || '').slice(0, 1000),
       }));
     return { items: clean, errors: [], durationMs: Date.now() - started };
@@ -175,9 +175,7 @@ ${action} -TaskName ${psLiteral(item.name)} -TaskPath ${psLiteral(item.location 
 }
 
 function serviceScript(item: AutorunItem, enabled: boolean): string {
-  const mode = enabled
-    ? ['Automatic', 'Manual', 'AutomaticDelayedStart'].includes(item.state) ? item.state : 'Automatic'
-    : 'Disabled';
+  const mode = enabled ? (['Automatic', 'Manual', 'AutomaticDelayedStart'].includes(item.state) ? item.state : 'Automatic') : 'Disabled';
   return `
 $ErrorActionPreference = 'Stop'
 Set-Service -Name ${psLiteral(item.name)} -StartupType ${mode} -ErrorAction Stop
@@ -213,7 +211,11 @@ Set-ItemProperty -Path 'Registry::HKEY_LOCAL_MACHINE\\${target.key.replace(/^HKL
 /** Görev, servis veya AppInit/IFEO girdisini yedekleyerek açar/kapatır. */
 export async function setAutorun(item: AutorunItem, enabled: boolean, onLine?: LogFn): Promise<AutorunActionResult> {
   const folder = backupFolder();
-  try { fs.mkdirSync(folder, { recursive: true }); } catch { /* ignore */ }
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {
+    /* ignore */
+  }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const safe = item.id.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 100);
   const backup = path.join(folder, `${safe}_${stamp}.${item.category === 'task' || item.category === 'service' ? 'json' : 'reg'}`);
@@ -221,23 +223,46 @@ export async function setAutorun(item: AutorunItem, enabled: boolean, onLine?: L
     if (item.category === 'task' || item.category === 'service') {
       // Mevcut durum geri alınabilsin diye yedeklenir.
       fs.writeFileSync(backup, JSON.stringify(item, null, 2), 'utf8');
-      const result = await runPowerShell(item.category === 'task' ? taskScript(item, enabled) : serviceScript(item, enabled), onLine, 120_000);
+      const result = await runPowerShell(
+        item.category === 'task' ? taskScript(item, enabled) : serviceScript(item, enabled),
+        onLine,
+        120_000,
+      );
       if (result.code !== 0) throw new Error((result.stderr || result.text || m('Komut başarısız.', 'Command failed.')).slice(-300));
-      return { ok: true, enabled, backupPath: backup, message: enabled ? m('Etkinleştirildi.', 'Enabled.') : m('Devre dışı bırakıldı.', 'Disabled.') };
+      return {
+        ok: true,
+        enabled,
+        backupPath: backup,
+        message: enabled ? m('Etkinleştirildi.', 'Enabled.') : m('Devre dışı bırakıldı.', 'Disabled.'),
+      };
     }
     if (item.category === 'winlogon' || item.category === 'wmi') {
       return {
         ok: false,
         enabled: item.enabled,
         backupPath: '',
-        message: m('Bu girdi sistem açılışı için kritik olduğundan otomatik değiştirilmez. İnceleyip elle müdahale edin.', 'This entry is critical to system startup and is not changed automatically. Review it and make any changes manually.'),
+        message: m(
+          'Bu girdi sistem açılışı için kritik olduğundan otomatik değiştirilmez. İnceleyip elle müdahale edin.',
+          'This entry is critical to system startup and is not changed automatically. Review it and make any changes manually.',
+        ),
       };
     }
     const result = await runPowerShell(registryScript(item, enabled, backup), onLine, 120_000);
     if (result.code !== 0) throw new Error((result.stderr || result.text || m('Komut başarısız.', 'Command failed.')).slice(-300));
-    return { ok: true, enabled, backupPath: backup, message: enabled ? m('Özgün değer geri yazıldı.', 'Original value restored.') : m('Değer boşaltıldı; kayıt yedeği alındı.', 'Value cleared; a registry backup was created.') };
+    return {
+      ok: true,
+      enabled,
+      backupPath: backup,
+      message: enabled
+        ? m('Özgün değer geri yazıldı.', 'Original value restored.')
+        : m('Değer boşaltıldı; kayıt yedeği alındı.', 'Value cleared; a registry backup was created.'),
+    };
   } catch (error) {
-    try { if (fs.existsSync(backup)) fs.unlinkSync(backup); } catch { /* ignore */ }
+    try {
+      if (fs.existsSync(backup)) fs.unlinkSync(backup);
+    } catch {
+      /* ignore */
+    }
     return { ok: false, enabled: item.enabled, backupPath: '', message: (error as Error).message.slice(0, 300) };
   }
 }

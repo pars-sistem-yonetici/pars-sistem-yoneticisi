@@ -1,5 +1,13 @@
 import { getCapabilities } from '../../shared/platform';
-import type { InstallItem, InstallProgress, InstallResult, Package, PackageManagerStatus, PackageSource, PendingRestart } from '../../shared/types';
+import type {
+  InstallItem,
+  InstallProgress,
+  InstallResult,
+  Package,
+  PackageManagerStatus,
+  PackageSource,
+  PendingRestart,
+} from '../../shared/types';
 import { m, mf } from '../i18n-main';
 import { LogFn, runCommand } from '../util';
 import * as pip from './pip';
@@ -30,8 +38,15 @@ const IDENT_PATTERNS: Record<PackageSource, RegExp> = {
 };
 
 const LABELS: Record<PackageSource, string> = {
-  winget: 'winget', choco: 'Chocolatey', npm: 'npm', scoop: 'Scoop',
-  pip: 'pip', uv: 'uv', bun: 'Bun', dotnet: '.NET Tool', psgallery: 'PSGallery',
+  winget: 'winget',
+  choco: 'Chocolatey',
+  npm: 'npm',
+  scoop: 'Scoop',
+  pip: 'pip',
+  uv: 'uv',
+  bun: 'Bun',
+  dotnet: '.NET Tool',
+  psgallery: 'PSGallery',
 };
 
 /** Kaynağa göre paket kimliğini doğrular; komut satırına yalnızca geçerli değer gider. */
@@ -83,7 +98,7 @@ function phasePercent(line: string, current: number): number {
 /** Kurulum çıkış kodunu okunabilir nedene çevirir; bilinmeyen kodlar onaltılıkla gösterilir. */
 function installCodeMessage(code: number): string {
   const unsigned = code >>> 0;
-  if (unsigned === 0x8A15005E) {
+  if (unsigned === 0x8a15005e) {
     return m(
       'winget kaynak sertifikası doğrulanamadı. winget/App Installer güncelleyin, sonra "winget source reset --force" ve "winget source update" çalıştırın.',
       'winget source certificate could not be verified. Update App Installer, then run "winget source reset --force" and "winget source update".',
@@ -101,9 +116,14 @@ function commandFor(source: PackageSource, ident: string, silent: boolean): { co
       return {
         command: 'winget',
         args: [
-          'install', '--id', ident, '--exact',
-          '--accept-source-agreements', '--accept-package-agreements',
-          '--disable-interactivity', '--nowarn',
+          'install',
+          '--id',
+          ident,
+          '--exact',
+          '--accept-source-agreements',
+          '--accept-package-agreements',
+          '--disable-interactivity',
+          '--nowarn',
           ...(silent ? ['--silent'] : []),
         ],
       };
@@ -120,7 +140,9 @@ function commandFor(source: PackageSource, ident: string, silent: boolean): { co
     case 'scoop':
       return { command: 'scoop.cmd', args: ['install', ident] };
     default:
-      throw new Error(mf('{label}: yazma işlemleri desteklenmiyor.', '{label}: write actions are not supported.', { label: LABELS[source] }));
+      throw new Error(
+        mf('{label}: yazma işlemleri desteklenmiyor.', '{label}: write actions are not supported.', { label: LABELS[source] }),
+      );
   }
 }
 
@@ -132,9 +154,13 @@ async function installOne(item: InstallItem, silent: boolean, onLine?: LogFn): P
     const result = await runCommand(command, args, onLine, 20 * 60 * 1000);
     return result.code;
   } catch (error) {
-    throw new Error(mf('{label} başlatılamadı: {message}', 'Could not start {label}: {message}', {
-      label: LABELS[safe.source], message: (error as Error).message,
-    }));
+    throw new Error(
+      mf('{label} başlatılamadı: {message}', 'Could not start {label}: {message}', {
+        label: LABELS[safe.source],
+        message: (error as Error).message,
+      }),
+      { cause: error },
+    );
   }
 }
 
@@ -152,10 +178,12 @@ export async function managerStatus(): Promise<PackageManagerStatus[]> {
     dotnet: () => dotnet.status(),
     psgallery: () => psgallery.status(),
   };
-  const rows = await Promise.all(sources.map(async (source) => ({
-    source,
-    ...await probes[source]().catch(() => ({ available: false, version: '' })),
-  })));
+  const rows = await Promise.all(
+    sources.map(async (source) => ({
+      source,
+      ...(await probes[source]().catch(() => ({ available: false, version: '' }))),
+    })),
+  );
   return rows.map((row) => ({
     source: row.source,
     label: LABELS[row.source],
@@ -165,11 +193,7 @@ export async function managerStatus(): Promise<PackageManagerStatus[]> {
 }
 
 /** Çoklu kaynak araması: winget, pip, uv, Bun, .NET Tool ve PSGallery. */
-export async function crossPlatformSearch(
-  sources: readonly PackageSource[],
-  query: string,
-  onLine?: LogFn,
-): Promise<Package[]> {
+export async function crossPlatformSearch(sources: readonly PackageSource[], query: string, onLine?: LogFn): Promise<Package[]> {
   const caps = getCapabilities();
   const results: Package[] = [];
   const seen = new Set<string>();
@@ -242,10 +266,16 @@ async function runQueue(
     let speed = '';
     const emit = (phase: InstallProgress['phase'], line = '', ok?: boolean) => {
       onProgress({
-        requestId, index, total, name: task.name, source: task.source,
+        requestId,
+        index,
+        total,
+        name: task.name,
+        source: task.source,
         percent: phase === 'done' ? 100 : percent,
         speed: phase === 'done' ? '' : speed,
-        line: line.slice(0, 200), phase, ok,
+        line: line.slice(0, 200),
+        phase,
+        ok,
       });
     };
     emit('start', `${LABELS[task.source]}: ${task.ident}`);
@@ -273,8 +303,12 @@ async function runQueue(
       const message = ok ? task.doneText : installCodeMessage(code);
       emit('done', message, ok);
       results.push({
-        name: task.name, ident: task.ident, source: task.source,
-        ok, code, message,
+        name: task.name,
+        ident: task.ident,
+        source: task.source,
+        ok,
+        code,
+        message,
       });
     } catch (error) {
       const message = (error as Error).message.slice(0, 250);
@@ -294,13 +328,19 @@ export async function installQueue(
 ): Promise<InstallResult[]> {
   // Hiçbir kurulum başlamadan tüm kimlikleri doğrula.
   const safe = items.map(requireInstallItem);
-  return runQueue(safe.map((item) => ({
-    name: item.name,
-    ident: item.ident,
-    source: item.source,
-    run: (onLine) => installOne(item, silent, onLine),
-    doneText: m('Kurulum tamamlandı.', 'Installation completed.'),
-  })), requestId, onProgress, cancelled, 'install');
+  return runQueue(
+    safe.map((item) => ({
+      name: item.name,
+      ident: item.ident,
+      source: item.source,
+      run: (onLine) => installOne(item, silent, onLine),
+      doneText: m('Kurulum tamamlandı.', 'Installation completed.'),
+    })),
+    requestId,
+    onProgress,
+    cancelled,
+    'install',
+  );
 }
 
 function requireUpgradeItem(pkg: Package): Package {
@@ -314,7 +354,8 @@ function requireUpgradeItem(pkg: Package): Package {
   }
   const ident = requireIdent(source, String(pkg?.ident || ''));
   return {
-    name, ident,
+    name,
+    ident,
     version: String(pkg.version || '').slice(0, 80),
     available: String(pkg.available || '').slice(0, 80),
     source,
@@ -349,9 +390,12 @@ function upgradeOne(pkg: Package, silent: boolean, onLine?: LogFn): Promise<numb
   return runCommand(command, args, onLine, 20 * 60 * 1000)
     .then((result) => result.code)
     .catch((error) => {
-      throw new Error(mf('{label} güncellemesi başlatılamadı: {message}', 'Could not start the {label} update: {message}', {
-        label: LABELS[pkg.source as PackageSource], message: (error as Error).message,
-      }));
+      throw new Error(
+        mf('{label} güncellemesi başlatılamadı: {message}', 'Could not start the {label} update: {message}', {
+          label: LABELS[pkg.source as PackageSource],
+          message: (error as Error).message,
+        }),
+      );
     });
 }
 
@@ -364,11 +408,17 @@ export async function upgradeQueue(
   cancelled: () => boolean,
 ): Promise<InstallResult[]> {
   const safe = items.map(requireUpgradeItem);
-  return runQueue(safe.map((pkg) => ({
-    name: pkg.name,
-    ident: pkg.ident,
-    source: pkg.source as PackageSource,
-    run: (onLine) => upgradeOne(pkg, silent, onLine),
-    doneText: m('Güncelleme tamamlandı.', 'Update completed.'),
-  })), requestId, onProgress, cancelled, 'update');
+  return runQueue(
+    safe.map((pkg) => ({
+      name: pkg.name,
+      ident: pkg.ident,
+      source: pkg.source as PackageSource,
+      run: (onLine) => upgradeOne(pkg, silent, onLine),
+      doneText: m('Güncelleme tamamlandı.', 'Update completed.'),
+    })),
+    requestId,
+    onProgress,
+    cancelled,
+    'update',
+  );
 }

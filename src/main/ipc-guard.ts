@@ -124,18 +124,24 @@ export const wingetPkg: Validator = shape({
   source: { validate: str({ allowEmpty: true, max: 128 }) },
 });
 
-export const updateIgnoreRule: Validator = shape({
-  name: { validate: str({ max: 512, pattern: /^[^\r\n]+$/ }) },
-  ident: { validate: str({ max: 256, pattern: /^[^\r\n]+$/ }) },
-  source: { validate: str({ max: 64, pattern: /^[^\r\n]+$/ }) },
-  available: { validate: str({ allowEmpty: true, max: 80 }), optional: true },
-}, true);
+export const updateIgnoreRule: Validator = shape(
+  {
+    name: { validate: str({ max: 512, pattern: /^[^\r\n]+$/ }) },
+    ident: { validate: str({ max: 256, pattern: /^[^\r\n]+$/ }) },
+    source: { validate: str({ max: 64, pattern: /^[^\r\n]+$/ }) },
+    available: { validate: str({ allowEmpty: true, max: 80 }), optional: true },
+  },
+  true,
+);
 
-export const updateIgnoreRef: Validator = shape({
-  ident: { validate: str({ max: 256, pattern: /^[^\r\n]+$/ }) },
-  source: { validate: str({ max: 64, pattern: /^[^\r\n]+$/ }) },
-  available: { validate: str({ allowEmpty: true, max: 80 }), optional: true },
-}, true);
+export const updateIgnoreRef: Validator = shape(
+  {
+    ident: { validate: str({ max: 256, pattern: /^[^\r\n]+$/ }) },
+    source: { validate: str({ max: 64, pattern: /^[^\r\n]+$/ }) },
+    available: { validate: str({ allowEmpty: true, max: 80 }), optional: true },
+  },
+  true,
+);
 
 export const trayUpdateCount: Validator = (value, field) => {
   num(value, field);
@@ -200,39 +206,51 @@ export const leftover: Validator = shape({
   reason: { validate: str({ allowEmpty: true, max: 512 }) },
 });
 
-export const leftoverScanTarget: Validator = shape({
-  name: { validate: str({ max: 512 }) },
-  ident: { validate: str({ allowEmpty: true, max: 256 }) },
-  installLocation: { validate: str({ allowEmpty: true, max: 2048 }), optional: true },
-}, true);
+export const leftoverScanTarget: Validator = shape(
+  {
+    name: { validate: str({ max: 512 }) },
+    ident: { validate: str({ allowEmpty: true, max: 256 }) },
+    installLocation: { validate: str({ allowEmpty: true, max: 2048 }), optional: true },
+  },
+  true,
+);
 
-export const installItem: Validator = shape({
-  name: { validate: str({ max: 256 }) },
-  ident: { validate: str({ max: 128 }) },
-  source: { validate: oneOf(['winget', 'choco', 'npm', 'scoop', 'brew', 'apt', 'dnf', 'pacman', 'flatpak', 'snap'] as const) },
-}, true);
+export const installItem: Validator = shape(
+  {
+    name: { validate: str({ max: 256 }) },
+    ident: { validate: str({ max: 128 }) },
+    source: { validate: oneOf(['winget', 'choco', 'npm', 'scoop', 'brew', 'apt', 'dnf', 'pacman', 'flatpak', 'snap'] as const) },
+  },
+  true,
+);
 
 /** Kurulu uygulama kaldırma isteği: kaldırma komutu renderer'dan değil, kayıt defterinden okunur. */
-export const installedAppRef: Validator = shape({
-  name: { validate: str({ max: 512, pattern: /^[^\r\n]+$/ }) },
-  ident: { validate: str({ allowEmpty: true, max: 128 }) },
-  version: { validate: str({ allowEmpty: true, max: 128 }) },
-  installLocation: { validate: str({ allowEmpty: true, max: 2048 }) },
-}, true);
+export const installedAppRef: Validator = shape(
+  {
+    name: { validate: str({ max: 512, pattern: /^[^\r\n]+$/ }) },
+    ident: { validate: str({ allowEmpty: true, max: 128 }) },
+    version: { validate: str({ allowEmpty: true, max: 128 }) },
+    installLocation: { validate: str({ allowEmpty: true, max: 2048 }) },
+  },
+  true,
+);
 
-export const bloatwareItem: Validator = shape({
-  id: { validate: str({ max: 512 }) },
-  name: { validate: str({ max: 512 }) },
-  publisher: { validate: str({ allowEmpty: true, max: 512 }) },
-  version: { validate: str({ allowEmpty: true, max: 128 }) },
-  kind: { validate: oneOf(['windows-app', 'oem-app'] as const) },
-  ident: { validate: str({ allowEmpty: true, max: 256 }) },
-  packageName: { validate: str({ allowEmpty: true, max: 256 }) },
-  packageFullName: { validate: str({ allowEmpty: true, max: 512 }) },
-  provisioned: { validate: bool },
-  detail: { validate: str({ allowEmpty: true, max: 2048 }) },
-  reason: { validate: str({ allowEmpty: true, max: 512 }) },
-}, true);
+export const bloatwareItem: Validator = shape(
+  {
+    id: { validate: str({ max: 512 }) },
+    name: { validate: str({ max: 512 }) },
+    publisher: { validate: str({ allowEmpty: true, max: 512 }) },
+    version: { validate: str({ allowEmpty: true, max: 128 }) },
+    kind: { validate: oneOf(['windows-app', 'oem-app'] as const) },
+    ident: { validate: str({ allowEmpty: true, max: 256 }) },
+    packageName: { validate: str({ allowEmpty: true, max: 256 }) },
+    packageFullName: { validate: str({ allowEmpty: true, max: 512 }) },
+    provisioned: { validate: bool },
+    detail: { validate: str({ allowEmpty: true, max: 2048 }) },
+    reason: { validate: str({ allowEmpty: true, max: 512 }) },
+  },
+  true,
+);
 
 export const updateInfo: Validator = shape({
   available: { validate: bool },
@@ -247,71 +265,86 @@ export const updateInfo: Validator = shape({
   message: { validate: str({ allowEmpty: true, max: 2000 }) },
 });
 
-export const settingsPatch: Validator = shape({
-  language: { validate: str({ max: 64 }), optional: true },
-  theme: { validate: oneOf(['windows11', 'fluent', 'system'] as const), optional: true },
-  accent: { validate: oneOf(ACCENT_IDS), optional: true },
-  wingetVersion: { validate: str({ allowEmpty: true, max: 128 }), optional: true },
-  wingetAvailable: { validate: bool, optional: true },
-  autoUpdateScan: { validate: bool, optional: true },
-  autoLeftoverScan: { validate: bool, optional: true },
-  silentInstall: { validate: bool, optional: true },
-  enterpriseSilentPrereqs: { validate: bool, optional: true },
-  drive: { validate: str({ allowEmpty: true, max: 4096 }), optional: true },
-  startWithWindows: { validate: bool, optional: true },
-  startMinimizedToTray: { validate: bool, optional: true },
-  closeBehavior: { validate: oneOf(['ask', 'tray', 'quit'] as const), optional: true },
-  updateSource: { validate: str({ allowEmpty: true, max: 2048 }), optional: true },
-  updateCheckOnStartup: { validate: bool, optional: true },
-  backupRetention: { validate: num, optional: true },
-  restorePointBeforeChanges: { validate: bool, optional: true },
-  excludedFolders: { validate: arr(str({ max: 4096 }), 500), optional: true },
-  excludedExtensions: { validate: arr(str({ min: 1, max: 32 }), 500), optional: true },
-}, true);
+export const settingsPatch: Validator = shape(
+  {
+    language: { validate: str({ max: 64 }), optional: true },
+    theme: { validate: oneOf(['windows11', 'fluent', 'system'] as const), optional: true },
+    accent: { validate: oneOf(ACCENT_IDS), optional: true },
+    wingetVersion: { validate: str({ allowEmpty: true, max: 128 }), optional: true },
+    wingetAvailable: { validate: bool, optional: true },
+    autoUpdateScan: { validate: bool, optional: true },
+    autoLeftoverScan: { validate: bool, optional: true },
+    silentInstall: { validate: bool, optional: true },
+    enterpriseSilentPrereqs: { validate: bool, optional: true },
+    drive: { validate: str({ allowEmpty: true, max: 4096 }), optional: true },
+    startWithWindows: { validate: bool, optional: true },
+    startMinimizedToTray: { validate: bool, optional: true },
+    closeBehavior: { validate: oneOf(['ask', 'tray', 'quit'] as const), optional: true },
+    updateSource: { validate: str({ allowEmpty: true, max: 2048 }), optional: true },
+    updateCheckOnStartup: { validate: bool, optional: true },
+    backupRetention: { validate: num, optional: true },
+    restorePointBeforeChanges: { validate: bool, optional: true },
+    excludedFolders: { validate: arr(str({ max: 4096 }), 500), optional: true },
+    excludedExtensions: { validate: arr(str({ min: 1, max: 32 }), 500), optional: true },
+  },
+  true,
+);
 
 export const filePath: Validator = str({ min: 2, max: 4096 });
 export const pathList: Validator = arr(filePath, 2000);
 
-export const malwareTarget: Validator = shape({
-  id: { validate: str({ max: 256 }) },
-  path: { validate: filePath },
-  engine: { validate: oneOf(MALWARE_ENGINE_IDS) },
-  title: { validate: str({ allowEmpty: true, max: 1000 }) },
-}, true);
+export const malwareTarget: Validator = shape(
+  {
+    id: { validate: str({ max: 256 }) },
+    path: { validate: filePath },
+    engine: { validate: oneOf(MALWARE_ENGINE_IDS) },
+    title: { validate: str({ allowEmpty: true, max: 1000 }) },
+  },
+  true,
+);
 
-export const fileScanOptions: Validator = shape({
-  roots: { validate: pathList },
-  referenceRoots: { validate: pathList },
-  minSize: { validate: num },
-  maxResults: { validate: num },
-}, true);
+export const fileScanOptions: Validator = shape(
+  {
+    roots: { validate: pathList },
+    referenceRoots: { validate: pathList },
+    minSize: { validate: num },
+    maxResults: { validate: num },
+  },
+  true,
+);
 
-export const autorunItem: Validator = shape({
-  id: { validate: str({ max: 1024 }) },
-  category: { validate: oneOf(['task', 'service', 'winlogon', 'appinit', 'ifeo', 'wmi'] as const) },
-  name: { validate: str({ max: 512 }) },
-  location: { validate: str({ allowEmpty: true, max: 1024 }) },
-  command: { validate: str({ allowEmpty: true, max: 4096 }) },
-  enabled: { validate: bool },
-  publisher: { validate: str({ allowEmpty: true, max: 512 }) },
-  sourcePath: { validate: str({ allowEmpty: true, max: 2048 }) },
-  risk: { validate: oneOf(['normal', 'elevated'] as const) },
-  state: { validate: str({ allowEmpty: true, max: 128 }) },
-}, true);
+export const autorunItem: Validator = shape(
+  {
+    id: { validate: str({ max: 1024 }) },
+    category: { validate: oneOf(['task', 'service', 'winlogon', 'appinit', 'ifeo', 'wmi'] as const) },
+    name: { validate: str({ max: 512 }) },
+    location: { validate: str({ allowEmpty: true, max: 1024 }) },
+    command: { validate: str({ allowEmpty: true, max: 4096 }) },
+    enabled: { validate: bool },
+    publisher: { validate: str({ allowEmpty: true, max: 512 }) },
+    sourcePath: { validate: str({ allowEmpty: true, max: 2048 }) },
+    risk: { validate: oneOf(['normal', 'elevated'] as const) },
+    state: { validate: str({ allowEmpty: true, max: 128 }) },
+  },
+  true,
+);
 
-export const privacyTweak: Validator = shape({
-  id: { validate: str({ max: 64 }) },
-  title: { validate: str({ max: 256 }) },
-  description: { validate: str({ allowEmpty: true, max: 1024 }) },
-  category: { validate: oneOf(['telemetry', 'privacy', 'interface'] as const) },
-  hive: { validate: oneOf(['HKCU', 'HKLM'] as const) },
-  location: { validate: str({ max: 1024 }) },
-  name: { validate: str({ max: 256 }) },
-  value: { validate: str({ max: 256 }) },
-  applied: { validate: bool },
-  current: { validate: str({ allowEmpty: true, max: 256 }) },
-  admin: { validate: bool },
-}, true);
+export const privacyTweak: Validator = shape(
+  {
+    id: { validate: str({ max: 64 }) },
+    title: { validate: str({ max: 256 }) },
+    description: { validate: str({ allowEmpty: true, max: 1024 }) },
+    category: { validate: oneOf(['telemetry', 'privacy', 'interface'] as const) },
+    hive: { validate: oneOf(['HKCU', 'HKLM'] as const) },
+    location: { validate: str({ max: 1024 }) },
+    name: { validate: str({ max: 256 }) },
+    value: { validate: str({ max: 256 }) },
+    applied: { validate: bool },
+    current: { validate: str({ allowEmpty: true, max: 256 }) },
+    admin: { validate: bool },
+  },
+  true,
+);
 
 /** child, parent klasörünün içinde mi? (sembolik bağlantılar çözülmüş yollarla karşılaştırılır) */
 export function isInside(child: string, parent: string): boolean {
