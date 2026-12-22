@@ -1168,7 +1168,7 @@ export const EN: Record<string, string> = {
   "Windows güç planlarını listeler ve aktif güç planını değiştirebilirsiniz.": "Lists Windows power plans and lets you change the active one.",
   "GUID": "GUID",
   "Aktif": "Active",
-  "Aktifleştir": "Activate",
+  "Etkinleştir": "Activate",
   "Güç planı bulunamadı.": "No power plans found.",
   "Güç planları yükleniyor…": "Loading power plans…",
   "Yazı boyutu": "Font size",

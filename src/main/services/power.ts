@@ -1,5 +1,6 @@
 import { execFile } from 'child_process';
 import type { PowerPlan } from '../../shared/types';
+import { powershellJson } from '../util';
 
 const POWER_GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -33,7 +34,44 @@ export function parsePowerPlans(output: string): PowerPlan[] {
   return plans;
 }
 
+/**
+ * Yerelleştirilmiş plan adlarını bozmadan okur: powercfg çıktısı konsol kod
+ * sayfasında yazılabiliyor, CIM ise Unicode JSON döner.
+ */
+const PLANS_SCRIPT = `
+$ErrorActionPreference = 'SilentlyContinue'
+Get-CimInstance -Namespace 'root\\cimv2\\power' -ClassName Win32_PowerPlan | ForEach-Object {
+  [pscustomobject]@{
+    guid = ([string]$_.InstanceID).Split('{')[-1].TrimEnd('}')
+    name = [string]$_.ElementName
+    active = [bool]$_.IsActive
+  }
+} | ConvertTo-Json -Compress
+`;
+
+interface PlanRow { guid?: string; name?: string; active?: boolean }
+
+async function listPlansFromCim(): Promise<PowerPlan[]> {
+  const result = await powershellJson<PlanRow | PlanRow[]>(PLANS_SCRIPT, undefined, 20_000);
+  const rows = Array.isArray(result) ? result : result ? [result] : [];
+  const seen = new Set<string>();
+  const plans: PowerPlan[] = [];
+  for (const row of rows) {
+    const guid = String(row.guid || '').trim().toLowerCase();
+    if (!POWER_GUID.test(guid) || seen.has(guid)) continue;
+    seen.add(guid);
+    plans.push({ guid, name: String(row.name || '').trim() || guid, active: row.active === true });
+  }
+  return plans;
+}
+
 export async function listPowerPlans(): Promise<PowerPlan[]> {
+  try {
+    const plans = await listPlansFromCim();
+    if (plans.length) return plans;
+  } catch {
+    // CIM okunamazsa powercfg çıktısına düşülür (adlar ASCII olmayabilir).
+  }
   try {
     return parsePowerPlans(await powercfg(['/list']));
   } catch {

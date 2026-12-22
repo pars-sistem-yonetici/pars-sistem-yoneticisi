@@ -1351,13 +1351,15 @@ export default function App() {
   }, []);
 
   const setPowerPlan = useCallback(async (guid: string) => {
+    // Anında geri bildirim: seçilen plan aktif görünür, ardından gerçek durum tazelenir.
+    setPowerPlans((prev) => prev.map((plan) => ({ ...plan, active: plan.guid === guid })));
     const result = await api.powerSet(guid);
     if (result.ok) {
       notify('ok', result.message);
-      await refreshPowerPlans();
     } else {
       notify('error', result.message);
     }
+    await refreshPowerPlans();
   }, [notify, refreshPowerPlans]);
 
   useEffect(() => {
@@ -1905,6 +1907,11 @@ export default function App() {
     if (tab !== 'schedule' || schedules.length) return;
     void api.scheduleList().then(setSchedules).catch(() => undefined);
   }, [tab, schedules.length]);
+
+  useEffect(() => {
+    if (tab !== 'power' || powerPlans.length) return;
+    void refreshPowerPlans();
+  }, [tab, powerPlans.length, refreshPowerPlans]);
 
   useEffect(() => {
     if (tab !== 'malware') return;
@@ -4571,7 +4578,7 @@ export default function App() {
                           {plan.active ? (
                             <span className="badge badge-green">{t('Aktif')}</span>
                           ) : (
-                            <button className="btn btn-small" onClick={() => void setPowerPlan(plan.guid)}>{t('Aktifleştir')}</button>
+                            <button className="btn btn-small" onClick={() => void setPowerPlan(plan.guid)}>{t('Etkinleştir')}</button>
                           )}
                         </td>
                         <td></td>
