@@ -195,6 +195,9 @@ export const EN: Record<string, string> = {
   Güncelleme: 'Update',
   Kaldırma: 'Uninstall',
   'Yeniden dene': 'Retry',
+  'Bu bölüm yüklenemedi': 'This section could not be loaded',
+  'Beklenmeyen bir arayüz hatası oluştu; uygulamanın kalanı çalışmaya devam eder.':
+    'An unexpected interface error occurred; the rest of the app keeps working.',
   'Başarısızları yeniden dene ({count})': 'Retry failed items ({count})',
   'Başarısızları yeniden kur ({count})': 'Reinstall failed items ({count})',
   'Aktif kuyruklar iptal ediliyor…': 'Cancelling active queues…',

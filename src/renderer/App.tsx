@@ -1,5 +1,12 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { categoryIcon, Glyph, UiIcon } from './uiIcons';
+import { Avatar } from './components/Avatar';
+import { ConfirmDialog, type ConfirmState } from './components/ConfirmDialog';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Meter } from './components/Meter';
+import { ProcessRow } from './components/ProcessRow';
+import { Toggle } from './components/Toggle';
+import { sizeText } from './lib/format';
 import { CATALOG, CATEGORIES, KITS, favicon, kitItems, recKey, type RecommendedSoftware } from '../shared/catalog';
 import { catalogText } from '../shared/catalogI18n';
 import { APP_LINKS, DEFAULT_UPDATE_SOURCE, UPDATABLE_SOURCES } from '../shared/constants';
@@ -460,22 +467,6 @@ interface NotificationEntry {
   read: boolean;
 }
 
-interface ConfirmOption {
-  label: string;
-  value: string;
-  kind?: 'danger' | 'primary' | 'ghost';
-}
-
-type MeterIconKind = 'cpu' | 'ram' | 'disk';
-
-interface ConfirmState {
-  title: string;
-  message: string;
-  warning?: string;
-  options: ConfirmOption[];
-  onChoose: (value: string) => void | Promise<void>;
-}
-
 interface LeftoverTarget {
   label: string;
   apps: InstalledApp[];
@@ -534,17 +525,6 @@ const TAB_GROUPS = TAB_GROUPS_ALL.map((group) => ({ ...group, tabs: group.tabs.f
 function groupForTab(id: Tab): string {
   if (id === 'home') return '';
   return TAB_GROUPS.find((group) => group.tabs.includes(id))?.id ?? '';
-}
-
-function sizeText(size: number): string {
-  if (!size) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = size;
-  for (const unit of units) {
-    if (value < 1024 || unit === 'TB') return unit === 'B' ? `${Math.round(value)} B` : `${value.toFixed(1)} ${unit}`;
-    value /= 1024;
-  }
-  return `${value.toFixed(1)} TB`;
 }
 
 interface TreemapCell {
@@ -723,34 +703,6 @@ function localeName(code: string, lang: string): string {
   }
 }
 
-const Avatar = memo(function Avatar({ name, src, color = '#2c2c31' }: { name: string; src?: string; color?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (src && !failed) {
-    return <img className="avatar" src={src} alt="" onError={() => setFailed(true)} />;
-  }
-  return (
-    <div className="avatar avatar-letter" style={{ background: color }}>
-      {name.trim().charAt(0).toLocaleUpperCase('tr-TR')}
-    </div>
-  );
-});
-
-/** İşlem satırı: liste değişmediğinde ilgisiz durum güncellemelerinde yeniden çizilmez. */
-const ProcessRow = memo(function ProcessRow({ proc }: { proc: ProcessInfo }) {
-  return (
-    <tr>
-      <td className="mono">{proc.pid}</td>
-      <td>{proc.name}</td>
-      <td className="mono">{proc.cpu.toFixed(1)}%</td>
-      <td className="mono">{sizeText(proc.memory)}</td>
-      <td className="mono small" title={proc.commandLine}>
-        {proc.commandLine.length > 60 ? proc.commandLine.slice(0, 60) + '…' : proc.commandLine}
-      </td>
-      <td className="mono small">{proc.userName}</td>
-    </tr>
-  );
-});
-
 /** Paket yöneticisi ve kategori filtreleri için yatay dock seçici. */
 function SourceDock({
   value,
@@ -877,153 +829,6 @@ function appIconForName(name: string, installed: InstalledApp[]): string | undef
   const key = name.toLocaleLowerCase('tr-TR').trim();
   if (!key) return undefined;
   return installed.find((app) => app.name.toLocaleLowerCase('tr-TR').trim() === key)?.icon;
-}
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-  hint,
-}: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  label: string;
-  hint?: string;
-}) {
-  const id = `toggle-${label.replace(/\s+/g, '-').toLowerCase()}-${Math.random().toString(36).slice(2, 8)}`;
-  return (
-    <label className="toggle-row">
-      <span>
-        <strong id={`${id}-label`}>{label}</strong>
-        {hint && <small id={`${id}-hint`}>{hint}</small>}
-      </span>
-      <input
-        type="checkbox"
-        id={id}
-        aria-labelledby={`${id}-label${hint ? ` ${id}-hint` : ''}`}
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span className="switch" aria-hidden="true" />
-    </label>
-  );
-}
-
-function MeterIcon({ kind }: { kind: MeterIconKind }) {
-  if (kind === 'cpu') {
-    return (
-      <>
-        <rect x="7" y="7" width="10" height="10" rx="2" />
-        <rect x="10" y="10" width="4" height="4" rx="1" />
-        <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />
-      </>
-    );
-  }
-  if (kind === 'ram') {
-    return (
-      <>
-        <rect x="3" y="6" width="18" height="12" rx="2" />
-        <path d="M7 10v4M11 10v4M15 10v4M19 10v4M7 18v2M17 18v2" />
-      </>
-    );
-  }
-  return (
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="12" cy="12" r="1" />
-      <path d="M16 8h.01" />
-    </>
-  );
-}
-
-function Meter({ label, value, text, tone, icon }: { label: string; value: number; text: string; tone: string; icon: MeterIconKind }) {
-  return (
-    <div className="card meter-card">
-      <div className="card-top meter-top">
-        <span className="meter-label-wrap">
-          <span className="meter-icon-box" style={{ color: tone }}>
-            <svg
-              className="meter-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <MeterIcon kind={icon} />
-            </svg>
-          </span>
-          <span className="card-label">{label}</span>
-        </span>
-        <span className="card-value">{text}</span>
-      </div>
-      <div className="meter-track">
-        <div className="meter-fill" style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: tone }} />
-      </div>
-    </div>
-  );
-}
-
-function ConfirmDialog({ state, onClose, lang }: { state: ConfirmState; onClose: () => void; lang: Language }) {
-  const modalRef = useRef<HTMLDivElement>(null);
-  const dialogId = `confirm-dialog-${Math.random().toString(36).slice(2, 8)}`;
-
-  useEffect(() => {
-    const el = modalRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-
-    const onEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onEsc);
-    return () => document.removeEventListener('keydown', onEsc);
-  }, [onClose]);
-
-  return (
-    <div
-      className="modal-backdrop modal-front"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div ref={modalRef} className="modal" role="dialog" aria-modal="true" aria-labelledby={`${dialogId}-title`} tabIndex={-1}>
-        <div className="modal-icon">
-          <Glyph name="TriangleAlert" size={14} />
-        </div>
-        <h2 id={`${dialogId}-title`}>
-          <UiIcon icon="TriangleAlert" />
-          {state.title}
-        </h2>
-        <p>{state.message}</p>
-        {state.warning && (
-          <div className="danger-zone">
-            <b>{translate('DİKKAT', lang)}</b>
-            <p>{state.warning}</p>
-          </div>
-        )}
-        <div className="modal-actions">
-          {state.options.map((option) => (
-            <button
-              key={option.value}
-              className={`btn ${option.kind === 'danger' ? 'btn-danger' : option.kind === 'primary' ? 'btn-primary' : ''}`}
-              onClick={async () => {
-                await state.onChoose(option.value);
-                onClose();
-              }}
-            >
-              <UiIcon icon={option.kind === 'danger' ? 'TriangleAlert' : option.kind === 'primary' ? 'Check' : 'Undo2'} />
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export default function App() {
@@ -3813,445 +3618,328 @@ export default function App() {
           </header>
 
           <div className="content" id="main-content" ref={contentRef}>
-            {tab === 'home' && (
-              <section className="page page-home">
-                <header className="page-head">
-                  <div>
-                    <h2>
-                      <UiIcon label="Anasayfa" />
-                      {t('Anasayfa')}
-                    </h2>
-                    <p className="muted">{t('Sistem durumu ve hızlı işlemler')}</p>
-                  </div>
-                  <div className="page-actions">
-                    <button className="btn" onClick={() => void run(t('Bilgiler yenileniyor'), refreshSnapshot)}>
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() => void api.openMonitorWindow().catch((error: Error) => notify('error', error.message))}
-                    >
-                      <UiIcon label="Sistem izleyici" />
-                      {t('Sistem izleyici')}
-                    </button>
-                    <button className="btn" disabled={reportBusy} onClick={() => void generateHtmlReport()}>
-                      <UiIcon label="Rapor dışa aktar" />
-                      {reportBusy ? t('Oluşturuluyor…') : t('Rapor indir')}
-                    </button>
-                  </div>
-                </header>
-
-                <div className="card health-card">
-                  <div
-                    className="health-ring"
-                    style={{
-                      background: `conic-gradient(${healthScore >= 80 ? 'var(--green)' : healthScore >= 50 ? 'var(--warn)' : 'var(--danger)'} ${Math.max(0, Math.min(100, healthScore)) * 3.6}deg, var(--track) 0deg)`,
-                    }}
-                  >
-                    <div className="health-ring-inner">
-                      <b>{healthScore}</b>
-                      <small>/100</small>
+            <ErrorBoundary lang={lang}>
+              {tab === 'home' && (
+                <section className="page page-home">
+                  <header className="page-head">
+                    <div>
+                      <h2>
+                        <UiIcon label="Anasayfa" />
+                        {t('Anasayfa')}
+                      </h2>
+                      <p className="muted">{t('Sistem durumu ve hızlı işlemler')}</p>
                     </div>
-                  </div>
-                  <div className="health-body">
-                    <h3>
-                      <UiIcon label="Sistem sağlığı" />
-                      {t('Sistem Sağlık Skoru')}
-                    </h3>
-                    <p className="muted small">{t('Güncelleme, güvenlik, disk ve kayıt defteri durumlarına göre hesaplanır.')}</p>
-                    <div className="health-factors">
-                      <span className="health-factor">
-                        <b>{updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length}</b>
-                        {t('güncelleme')}
-                      </span>
-                      <span className="health-factor">
-                        <b>{malwareFindings.filter((f) => f.severity === 'critical').length}</b>
-                        {t('kritik bulgu')}
-                      </span>
-                      <span className="health-factor">
-                        <b>{driveSnapshots.filter((s) => s.diskPercent > 85).length}</b>
-                        {t('dolu disk')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid-3">
-                  <Meter
-                    icon="cpu"
-                    label={t('CPU Kullanımı')}
-                    value={snapshot?.cpuPercent ?? 0}
-                    text={`${snapshot?.cpuPercent.toFixed(0) ?? '—'}%`}
-                    tone="var(--meter-cpu)"
-                  />
-                  <Meter
-                    icon="ram"
-                    label={t('RAM Kullanımı')}
-                    value={snapshot?.memoryPercent ?? 0}
-                    text={`${snapshot?.memoryPercent.toFixed(0) ?? '—'}% · ${sizeText(snapshot?.memoryAvailable ?? 0)} ${t('Boş')}`}
-                    tone="var(--meter-ram)"
-                  />
-                  <Meter
-                    icon="disk"
-                    label={`${t('Boş Depolama')} (${snapshot?.diskPath || 'C:\\'})`}
-                    value={snapshot?.diskPercent ?? 0}
-                    text={`${sizeText(snapshot?.diskFree ?? 0)} / ${sizeText(snapshot?.diskTotal ?? 0)}`}
-                    tone="var(--meter-disk)"
-                  />
-                </div>
-                {pendingRestarts.length > 0 && (
-                  <div className="card pending-restart-card">
-                    <div className="card-top">
-                      <h3 style={{ margin: 0 }}>
-                        <UiIcon label="Yeniden başlatma gerekiyor" />
-                        {t('Yeniden başlatma gerekiyor')}
-                      </h3>
-                      <span className="badge badge-warn">{pendingRestarts.length}</span>
-                    </div>
-                    <p className="muted small">
-                      {t(
-                        'Aşağıdaki paket işlemleri tamamlandı; değişikliklerin etkinleşmesi için bilgisayarı yeniden başlatın. Kayıtlar gerçek yeniden başlatmaya kadar korunur.',
-                      )}
-                    </p>
-                    <div className="mini-list">
-                      {pendingRestarts.slice(0, 6).map((item) => (
-                        <div className="setting-row" key={`${item.source}:${item.ident}:${item.operation}`}>
-                          <div>
-                            <strong>{item.name}</strong>
-                            <small>
-                              {item.ident || item.source} ·{' '}
-                              {t(item.operation === 'install' ? 'Kurulum' : item.operation === 'update' ? 'Güncelleme' : 'Kaldırma')}
-                            </small>
-                          </div>
-                          <span className="mono small">
-                            {t('kod')} {item.code}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div className="home-columns">
-                  <div className="card">
-                    <div className="card-head">
-                      <h3>
-                        <UiIcon label="Tüm diskler" />
-                        {t('Tüm diskler')}
-                      </h3>
-                      <button className="btn btn-small" onClick={() => void run(t('Disk bilgileri yenileniyor'), refreshSnapshot)}>
+                    <div className="page-actions">
+                      <button className="btn" onClick={() => void run(t('Bilgiler yenileniyor'), refreshSnapshot)}>
                         <UiIcon label="Yenile" />
                         {t('Yenile')}
                       </button>
-                    </div>
-                    <div className="drive-grid">
-                      {driveSnapshots.map((drive) => (
-                        <div className="drive-card" key={drive.diskPath}>
-                          <div className="drive-card-head">
-                            <div className="drive-card-name">
-                              <b>{drive.diskPath}</b>
-                              <small>{driveLabels[drive.diskPath] || driveLabels[drive.diskPath.slice(0, 2)] || t('Yerel Disk')}</small>
-                            </div>
-                            <span className="muted small">{drive.diskPercent.toFixed(0)}%</span>
-                          </div>
-                          <div className="meter-track">
-                            <div className="meter-fill" style={{ width: `${drive.diskPercent}%`, background: 'var(--meter-disk)' }} />
-                          </div>
-                          <div className="muted small mono">
-                            {sizeText(drive.diskFree)} / {sizeText(drive.diskTotal)}
-                          </div>
-                        </div>
-                      ))}
-                      {!driveSnapshots.length && (
-                        <div className="disk-loading" role="status" aria-live="polite">
-                          <span className="disk-spin" aria-hidden="true" />
-                          <span>{t(drivesLoading ? 'Disk bilgileri alınıyor…' : 'Disk bilgisi alınamadı.')}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="card">
-                    <h3>
-                      <UiIcon label="Sistem özeti" />
-                      {t('Sistem özeti')}
-                    </h3>
-                    <dl className="summary">
-                      <div>
-                        <dt>{t('Kurulu uygulama')}</dt>
-                        <dd>{apps.length}</dd>
-                      </div>
-                      <div>
-                        <dt>{t('Güncelleme bekleyen')}</dt>
-                        <dd>{updates.length}</dd>
-                      </div>
-                      <div>
-                        <dt>{t('Önerilen yazılım')}</dt>
-                        <dd>{CATALOG.length}</dd>
-                      </div>
-                    </dl>
-                  </div>
-                </div>
-                <div className="card welcome">
-                  <h2>
-                    <UiIcon label="Hoş geldiniz" />
-                    {t('Hoş geldiniz')}
-                  </h2>
-                  <p>
-                    {t(
-                      'Bu panel winget tabanlı güncelleme ve kurulum, uygulamaların kendi kaldırıcılarıyla kaldırma; disk temizleme; bozuk kayıt defteri girdisi tarama ve güvenli temizleme işlemlerini tek arayüzde toplar. Tüm silme işlemleri onay gerektirir; kayıt defteri silmeden önce .reg yedeği alınır.',
-                    )}
-                  </p>
-                  <div className="quick-actions">
-                    <button className="btn btn-primary" onClick={() => setTab('updates')}>
-                      <UiIcon label="Güncellemeleri göster" />
-                      {t('Güncellemeleri göster')}
-                    </button>
-                    <button className="btn" onClick={() => setTab('disk')}>
-                      <UiIcon label="Diski temizle" />
-                      {t('Diski temizle')}
-                    </button>
-                    <button className="btn" onClick={() => setTab('registry')}>
-                      <UiIcon label="Kayıt defterini tara" />
-                      {t('Kayıt defterini tara')}
-                    </button>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {tab === 'updates' && (
-              <section className="page">
-                <header className="page-head">
-                  <div>
-                    <h2>
-                      <UiIcon label="Güncellemeler" />
-                      {t('Güncellemeler')}
-                    </h2>
-                    <p className="muted">
-                      {updates.length ? tf('{count} uygulama için güncelleme var', { count: updates.length }) : t('Tüm programlar güncel')}
-                    </p>
-                  </div>
-                  <div className="page-actions">
-                    <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}>
-                      <UiIcon label="Yeniden tara" />
-                      {t('Yeniden tara')}
-                    </button>
-                    <button
-                      className="btn btn-primary"
-                      disabled={!updates.length}
-                      onClick={() =>
-                        void upgradePackages(selectedUpdates.size ? updates.filter((pkg) => selectedUpdates.has(pkgKey(pkg))) : updates)
-                      }
-                    >
-                      <UiIcon label="Seçilenleri güncelle" />
-                      {selectedUpdates.size ? t('Seçilenleri güncelle') : t('Tümünü güncelle')}
-                    </button>
-                    {failedUpdateItems.length > 0 && (
-                      <button className="btn" disabled={updatingQueue} onClick={() => void upgradePackages(failedUpdateItems)}>
-                        <UiIcon label="Yeniden dene" />
-                        {tf('Başarısızları yeniden dene ({count})', { count: failedUpdateItems.length })}
+                      <button
+                        className="btn"
+                        onClick={() => void api.openMonitorWindow().catch((error: Error) => notify('error', error.message))}
+                      >
+                        <UiIcon label="Sistem izleyici" />
+                        {t('Sistem izleyici')}
                       </button>
-                    )}
-                  </div>
-                </header>
-                <SourceDock
-                  value={updateSource}
-                  onChange={(source) => {
-                    setUpdateSource(source);
-                    void run(t('Güncellemeler taranıyor'), () => refreshUpdates(source)).catch(() => undefined);
-                  }}
-                  statuses={managerStatus}
-                  t={t}
-                  title={t('Güncelleme kaynağı')}
-                  titleIcon="RefreshCw"
-                  sources={UPDATE_DOCK_SOURCES}
-                />
-                {updates.length ? (
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th className="col-check">
-                            <input
-                              type="checkbox"
-                              checked={selectedUpdates.size === updates.length}
-                              onChange={() => toggleAll(updates, pkgKey, selectedUpdates, setSelectedUpdates)}
-                            />
-                          </th>
-                          <th>{t('Uygulama')}</th>
-                          <th>{t('Kimlik')}</th>
-                          <th>{t('Mevcut')}</th>
-                          <th>{t('Yeni')}</th>
-                          <th>{t('Kaynak')}</th>
-                          <th className="col-actions">{t('İşlem')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {updates.map((pkg) => (
-                          <tr key={pkgKey(pkg)}>
-                            <td>
-                              <input
-                                type="checkbox"
-                                checked={selectedUpdates.has(pkgKey(pkg))}
-                                onChange={() => toggle(setSelectedUpdates, pkgKey(pkg))}
-                              />
-                            </td>
-                            <td>
-                              <div className="cell-app">
-                                <Avatar name={pkg.name} src={updateIcon(pkg, apps)} />
-                                <b>{pkg.name}</b>
-                              </div>
-                            </td>
-                            <td className="mono">{pkg.ident}</td>
-                            <td>
-                              <span className="version-current" title={t('Mevcut sürüm')}>
-                                {pkg.version}
-                              </span>
-                            </td>
-                            <td>
-                              <span className="badge badge-green">{pkg.available}</span>
-                            </td>
-                            <td>{sourceLabel(pkg.source)}</td>
-                            <td className="col-actions">
-                              <div className="row-actions">
-                                <button className="link-btn" onClick={() => void openPackageDetails(pkg)}>
-                                  {t('Detay')}
-                                </button>
-                                <button
-                                  className="link-btn"
-                                  title={t('Yalnızca bu hedef sürümü atla')}
-                                  onClick={() => void ignoreUpdate(pkg, true)}
-                                >
-                                  {t('Sürümü atla')}
-                                </button>
-                                <button
-                                  className="link-btn danger"
-                                  title={t('Paketin tüm güncellemelerini yok say')}
-                                  onClick={() => void ignoreUpdate(pkg, false)}
-                                >
-                                  {t('Yok say')}
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="all-updated">
-                    <div className="all-updated-icon" aria-hidden="true">
-                      <Glyph name="Check" size={14} />
+                      <button className="btn" disabled={reportBusy} onClick={() => void generateHtmlReport()}>
+                        <UiIcon label="Rapor dışa aktar" />
+                        {reportBusy ? t('Oluşturuluyor…') : t('Rapor indir')}
+                      </button>
                     </div>
-                    <h3>
-                      <UiIcon label="Tüm programlar güncel" />
-                      {t('Tüm programlar güncel')}
-                    </h3>
-                    <p className="muted">
-                      {t('Kurulu uygulamalarınızın tamamı güncel görünüyor. Yeni sürümler çıktığında burada görebilirsiniz.')}
-                    </p>
-                    <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}>
-                      <UiIcon label="Yeniden tara" />
-                      {t('Yeniden tara')}
-                    </button>
-                  </div>
-                )}
-                {ignoredUpdates.length > 0 && (
-                  <div className="card">
-                    <div className="card-top">
-                      <h3 style={{ margin: 0 }}>
-                        <UiIcon label="Yok sayılan güncellemeler" />
-                        {t('Yok sayılan güncellemeler')}
+                  </header>
+
+                  <div className="card health-card">
+                    <div
+                      className="health-ring"
+                      style={{
+                        background: `conic-gradient(${healthScore >= 80 ? 'var(--green)' : healthScore >= 50 ? 'var(--warn)' : 'var(--danger)'} ${Math.max(0, Math.min(100, healthScore)) * 3.6}deg, var(--track) 0deg)`,
+                      }}
+                    >
+                      <div className="health-ring-inner">
+                        <b>{healthScore}</b>
+                        <small>/100</small>
+                      </div>
+                    </div>
+                    <div className="health-body">
+                      <h3>
+                        <UiIcon label="Sistem sağlığı" />
+                        {t('Sistem Sağlık Skoru')}
                       </h3>
-                      <div className="toolbar-actions">
-                        <span className="badge">{ignoredUpdates.length}</span>
-                        <button className="btn btn-small" onClick={() => setShowIgnoredUpdates((value) => !value)}>
-                          {showIgnoredUpdates ? t('Gizle') : t('Göster')}
+                      <p className="muted small">{t('Güncelleme, güvenlik, disk ve kayıt defteri durumlarına göre hesaplanır.')}</p>
+                      <div className="health-factors">
+                        <span className="health-factor">
+                          <b>{updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length}</b>
+                          {t('güncelleme')}
+                        </span>
+                        <span className="health-factor">
+                          <b>{malwareFindings.filter((f) => f.severity === 'critical').length}</b>
+                          {t('kritik bulgu')}
+                        </span>
+                        <span className="health-factor">
+                          <b>{driveSnapshots.filter((s) => s.diskPercent > 85).length}</b>
+                          {t('dolu disk')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid-3">
+                    <Meter
+                      icon="cpu"
+                      label={t('CPU Kullanımı')}
+                      value={snapshot?.cpuPercent ?? 0}
+                      text={`${snapshot?.cpuPercent.toFixed(0) ?? '—'}%`}
+                      tone="var(--meter-cpu)"
+                    />
+                    <Meter
+                      icon="ram"
+                      label={t('RAM Kullanımı')}
+                      value={snapshot?.memoryPercent ?? 0}
+                      text={`${snapshot?.memoryPercent.toFixed(0) ?? '—'}% · ${sizeText(snapshot?.memoryAvailable ?? 0)} ${t('Boş')}`}
+                      tone="var(--meter-ram)"
+                    />
+                    <Meter
+                      icon="disk"
+                      label={`${t('Boş Depolama')} (${snapshot?.diskPath || 'C:\\'})`}
+                      value={snapshot?.diskPercent ?? 0}
+                      text={`${sizeText(snapshot?.diskFree ?? 0)} / ${sizeText(snapshot?.diskTotal ?? 0)}`}
+                      tone="var(--meter-disk)"
+                    />
+                  </div>
+                  {pendingRestarts.length > 0 && (
+                    <div className="card pending-restart-card">
+                      <div className="card-top">
+                        <h3 style={{ margin: 0 }}>
+                          <UiIcon label="Yeniden başlatma gerekiyor" />
+                          {t('Yeniden başlatma gerekiyor')}
+                        </h3>
+                        <span className="badge badge-warn">{pendingRestarts.length}</span>
+                      </div>
+                      <p className="muted small">
+                        {t(
+                          'Aşağıdaki paket işlemleri tamamlandı; değişikliklerin etkinleşmesi için bilgisayarı yeniden başlatın. Kayıtlar gerçek yeniden başlatmaya kadar korunur.',
+                        )}
+                      </p>
+                      <div className="mini-list">
+                        {pendingRestarts.slice(0, 6).map((item) => (
+                          <div className="setting-row" key={`${item.source}:${item.ident}:${item.operation}`}>
+                            <div>
+                              <strong>{item.name}</strong>
+                              <small>
+                                {item.ident || item.source} ·{' '}
+                                {t(item.operation === 'install' ? 'Kurulum' : item.operation === 'update' ? 'Güncelleme' : 'Kaldırma')}
+                              </small>
+                            </div>
+                            <span className="mono small">
+                              {t('kod')} {item.code}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="home-columns">
+                    <div className="card">
+                      <div className="card-head">
+                        <h3>
+                          <UiIcon label="Tüm diskler" />
+                          {t('Tüm diskler')}
+                        </h3>
+                        <button className="btn btn-small" onClick={() => void run(t('Disk bilgileri yenileniyor'), refreshSnapshot)}>
+                          <UiIcon label="Yenile" />
+                          {t('Yenile')}
                         </button>
                       </div>
-                    </div>
-                    {showIgnoredUpdates && (
-                      <div className="table-wrap">
-                        <table>
-                          <thead>
-                            <tr>
-                              <th>{t('Uygulama')}</th>
-                              <th>{t('Kimlik')}</th>
-                              <th>{t('Sürüm')}</th>
-                              <th>{t('Kaynak')}</th>
-                              <th className="col-actions">{t('İşlem')}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {ignoredUpdates.map((rule) => (
-                              <tr key={`${rule.source}:${rule.ident}:${rule.available}`}>
-                                <td>{rule.name}</td>
-                                <td className="mono">{rule.ident}</td>
-                                <td>{rule.available || t('Tüm sürümler')}</td>
-                                <td>{rule.source}</td>
-                                <td>
-                                  <button className="link-btn" onClick={() => void unignoreUpdate(rule)}>
-                                    {t('Geri ekle')}
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                      <div className="drive-grid">
+                        {driveSnapshots.map((drive) => (
+                          <div className="drive-card" key={drive.diskPath}>
+                            <div className="drive-card-head">
+                              <div className="drive-card-name">
+                                <b>{drive.diskPath}</b>
+                                <small>{driveLabels[drive.diskPath] || driveLabels[drive.diskPath.slice(0, 2)] || t('Yerel Disk')}</small>
+                              </div>
+                              <span className="muted small">{drive.diskPercent.toFixed(0)}%</span>
+                            </div>
+                            <div className="meter-track">
+                              <div className="meter-fill" style={{ width: `${drive.diskPercent}%`, background: 'var(--meter-disk)' }} />
+                            </div>
+                            <div className="muted small mono">
+                              {sizeText(drive.diskFree)} / {sizeText(drive.diskTotal)}
+                            </div>
+                          </div>
+                        ))}
+                        {!driveSnapshots.length && (
+                          <div className="disk-loading" role="status" aria-live="polite">
+                            <span className="disk-spin" aria-hidden="true" />
+                            <span>{t(drivesLoading ? 'Disk bilgileri alınıyor…' : 'Disk bilgisi alınamadı.')}</span>
+                          </div>
+                        )}
                       </div>
-                    )}
+                    </div>
+                    <div className="card">
+                      <h3>
+                        <UiIcon label="Sistem özeti" />
+                        {t('Sistem özeti')}
+                      </h3>
+                      <dl className="summary">
+                        <div>
+                          <dt>{t('Kurulu uygulama')}</dt>
+                          <dd>{apps.length}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('Güncelleme bekleyen')}</dt>
+                          <dd>{updates.length}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('Önerilen yazılım')}</dt>
+                          <dd>{CATALOG.length}</dd>
+                        </div>
+                      </dl>
+                    </div>
                   </div>
-                )}
-                <div className="card">
-                  <div className="card-top">
-                    <h3 style={{ margin: 0 }}>
-                      <UiIcon label="Sürüm sabitleme" />
-                      {t('Sürüm sabitleme')}
-                    </h3>
-                    <span className="badge">{pins.length}</span>
+                  <div className="card welcome">
+                    <h2>
+                      <UiIcon label="Hoş geldiniz" />
+                      {t('Hoş geldiniz')}
+                    </h2>
+                    <p>
+                      {t(
+                        'Bu panel winget tabanlı güncelleme ve kurulum, uygulamaların kendi kaldırıcılarıyla kaldırma; disk temizleme; bozuk kayıt defteri girdisi tarama ve güvenli temizleme işlemlerini tek arayüzde toplar. Tüm silme işlemleri onay gerektirir; kayıt defteri silmeden önce .reg yedeği alınır.',
+                      )}
+                    </p>
+                    <div className="quick-actions">
+                      <button className="btn btn-primary" onClick={() => setTab('updates')}>
+                        <UiIcon label="Güncellemeleri göster" />
+                        {t('Güncellemeleri göster')}
+                      </button>
+                      <button className="btn" onClick={() => setTab('disk')}>
+                        <UiIcon label="Diski temizle" />
+                        {t('Diski temizle')}
+                      </button>
+                      <button className="btn" onClick={() => setTab('registry')}>
+                        <UiIcon label="Kayıt defterini tara" />
+                        {t('Kayıt defterini tara')}
+                      </button>
+                    </div>
                   </div>
-                  <p className="muted small">
-                    {t('Sabitlenen paketler winget güncellemelerinde atlanır. Kimlik winget kataloğundaki biçimde olmalıdır.')}
-                  </p>
-                  <div className="toolbar-actions">
-                    <input
-                      className="search"
-                      placeholder={t('Paket kimliği (örn. Microsoft.Edge)')}
-                      value={pinIdent}
-                      onChange={(event) => setPinIdent(event.target.value)}
-                    />
-                    <button className="btn" disabled={!pinIdent.trim()} onClick={requestPin}>
-                      <UiIcon label="Sabitle" />
-                      {t('Sabitle')}
-                    </button>
-                    <button className="btn" onClick={() => void run(t('Sabitlemeler yenileniyor'), refreshPins)}>
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                  </div>
-                  {pins.length ? (
+                </section>
+              )}
+
+              {tab === 'updates' && (
+                <section className="page">
+                  <header className="page-head">
+                    <div>
+                      <h2>
+                        <UiIcon label="Güncellemeler" />
+                        {t('Güncellemeler')}
+                      </h2>
+                      <p className="muted">
+                        {updates.length
+                          ? tf('{count} uygulama için güncelleme var', { count: updates.length })
+                          : t('Tüm programlar güncel')}
+                      </p>
+                    </div>
+                    <div className="page-actions">
+                      <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}>
+                        <UiIcon label="Yeniden tara" />
+                        {t('Yeniden tara')}
+                      </button>
+                      <button
+                        className="btn btn-primary"
+                        disabled={!updates.length}
+                        onClick={() =>
+                          void upgradePackages(selectedUpdates.size ? updates.filter((pkg) => selectedUpdates.has(pkgKey(pkg))) : updates)
+                        }
+                      >
+                        <UiIcon label="Seçilenleri güncelle" />
+                        {selectedUpdates.size ? t('Seçilenleri güncelle') : t('Tümünü güncelle')}
+                      </button>
+                      {failedUpdateItems.length > 0 && (
+                        <button className="btn" disabled={updatingQueue} onClick={() => void upgradePackages(failedUpdateItems)}>
+                          <UiIcon label="Yeniden dene" />
+                          {tf('Başarısızları yeniden dene ({count})', { count: failedUpdateItems.length })}
+                        </button>
+                      )}
+                    </div>
+                  </header>
+                  <SourceDock
+                    value={updateSource}
+                    onChange={(source) => {
+                      setUpdateSource(source);
+                      void run(t('Güncellemeler taranıyor'), () => refreshUpdates(source)).catch(() => undefined);
+                    }}
+                    statuses={managerStatus}
+                    t={t}
+                    title={t('Güncelleme kaynağı')}
+                    titleIcon="RefreshCw"
+                    sources={UPDATE_DOCK_SOURCES}
+                  />
+                  {updates.length ? (
                     <div className="table-wrap">
                       <table>
                         <thead>
                           <tr>
+                            <th className="col-check">
+                              <input
+                                type="checkbox"
+                                checked={selectedUpdates.size === updates.length}
+                                onChange={() => toggleAll(updates, pkgKey, selectedUpdates, setSelectedUpdates)}
+                              />
+                            </th>
                             <th>{t('Uygulama')}</th>
                             <th>{t('Kimlik')}</th>
-                            <th>{t('Sabitlenen sürüm')}</th>
-                            <th>{t('Tür')}</th>
+                            <th>{t('Mevcut')}</th>
+                            <th>{t('Yeni')}</th>
+                            <th>{t('Kaynak')}</th>
                             <th className="col-actions">{t('İşlem')}</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {pins.map((pin) => (
-                            <tr key={pin.ident}>
-                              <td>{pin.name}</td>
-                              <td className="mono">{pin.ident}</td>
-                              <td className="mono">{pin.pinnedVersion || pin.version || '—'}</td>
-                              <td>{t(pin.blocking ? 'Güncellemeyi engelle' : 'Sürümü koru')}</td>
+                          {updates.map((pkg) => (
+                            <tr key={pkgKey(pkg)}>
                               <td>
-                                <button className="btn btn-danger-ghost" onClick={() => requestUnpin(pin)}>
-                                  {t('Kaldır')}
-                                </button>
+                                <input
+                                  type="checkbox"
+                                  checked={selectedUpdates.has(pkgKey(pkg))}
+                                  onChange={() => toggle(setSelectedUpdates, pkgKey(pkg))}
+                                />
+                              </td>
+                              <td>
+                                <div className="cell-app">
+                                  <Avatar name={pkg.name} src={updateIcon(pkg, apps)} />
+                                  <b>{pkg.name}</b>
+                                </div>
+                              </td>
+                              <td className="mono">{pkg.ident}</td>
+                              <td>
+                                <span className="version-current" title={t('Mevcut sürüm')}>
+                                  {pkg.version}
+                                </span>
+                              </td>
+                              <td>
+                                <span className="badge badge-green">{pkg.available}</span>
+                              </td>
+                              <td>{sourceLabel(pkg.source)}</td>
+                              <td className="col-actions">
+                                <div className="row-actions">
+                                  <button className="link-btn" onClick={() => void openPackageDetails(pkg)}>
+                                    {t('Detay')}
+                                  </button>
+                                  <button
+                                    className="link-btn"
+                                    title={t('Yalnızca bu hedef sürümü atla')}
+                                    onClick={() => void ignoreUpdate(pkg, true)}
+                                  >
+                                    {t('Sürümü atla')}
+                                  </button>
+                                  <button
+                                    className="link-btn danger"
+                                    title={t('Paketin tüm güncellemelerini yok say')}
+                                    onClick={() => void ignoreUpdate(pkg, false)}
+                                  >
+                                    {t('Yok say')}
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -4259,1095 +3947,200 @@ export default function App() {
                       </table>
                     </div>
                   ) : (
-                    <p className="muted small">{t('Sabitlenmiş paket yok.')}</p>
-                  )}
-                </div>
-              </section>
-            )}
-
-            {tab === 'apps' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Kurulu uygulamalar" />
-                      {t('Kurulu uygulamalar')}
-                    </h2>
-                    <p className="muted">
-                      {t('Kaldırma tamamlanınca dosya ve kayıt defteri kalıntıları otomatik taranır; silme için seçim ve onay gerekir.')}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <input
-                      className="search"
-                      placeholder={t('Uygulama ara…')}
-                      value={appQuery}
-                      onChange={(event) => setAppQuery(event.target.value)}
-                    />
-                    <button className="btn" onClick={() => void run(t('Liste yenileniyor'), refreshApps)}>
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                    <button
-                      className="btn btn-danger-ghost"
-                      disabled={!selectedApps.size}
-                      onClick={() => {
-                        const chosen = apps.filter((app) => selectedApps.has(appKey(app)));
-                        setConfirm({
-                          title: t('Uygulamaları kaldır'),
-                          message: tf(
-                            '{count} uygulama kendi kaldırıcılarıyla kaldırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırıcı pencereleri açılabilir; kalıntılar otomatik taranır ve silme için ayrıca onay istenir.',
-                            { count: chosen.length },
-                          ),
-                          options: [
-                            { label: t('İptal'), value: 'cancel' },
-                            { label: t('Kaldır'), value: 'remove', kind: 'danger' },
-                          ],
-                          onChoose: (value) => {
-                            if (value !== 'remove') return;
-                            void run(tf('{count} uygulama kaldırılıyor', { count: chosen.length }), async () => {
-                              if (
-                                !(await ensureRestorePoint()) &&
-                                !window.confirm(
-                                  t(
-                                    'Geri yükleme noktası oluşturulamadı. Seçilen uygulamaların kaldırılmasına yine de devam etmek istiyor musunuz?',
-                                  ),
-                                )
-                              ) {
-                                return;
-                              }
-                              const removed: InstalledApp[] = [];
-                              for (const app of chosen) {
-                                if (await uninstallOne(app)) removed.push(app);
-                              }
-                              await refreshAfterUninstall(removed);
-                              // Tarama yalnızca tüm kaldırma işlemleri bittikten sonra başlatılır.
-                              if (removed.length) scanLeftoversAfterRemoval(removed);
-                            });
-                          },
-                        });
-                      }}
-                    >
-                      <UiIcon label="Seçilenleri kaldır" />
-                      {t('Seçilenleri kaldır')}
-                    </button>
-                  </div>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th className="col-check">
-                          <input
-                            type="checkbox"
-                            checked={filteredApps.length > 0 && selectedApps.size >= filteredApps.length}
-                            onChange={() => toggleAll(filteredApps, appKey, selectedApps, setSelectedApps)}
-                          />
-                        </th>
-                        <th>{t('Uygulama')}</th>
-                        <th>{t('Yayıncı')}</th>
-                        <th>{t('Sürüm')}</th>
-                        <th>{t('Boyut')}</th>
-                        <th className="col-actions">{t('İşlem')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredApps.map((app) => (
-                        <tr key={appKey(app)}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              checked={selectedApps.has(appKey(app))}
-                              onChange={() => toggle(setSelectedApps, appKey(app))}
-                            />
-                          </td>
-                          <td>
-                            <div className="cell-app">
-                              <Avatar name={app.name} src={app.icon} />
-                              <b>{app.name}</b>
-                            </div>
-                          </td>
-                          <td>{app.publisher || '—'}</td>
-                          <td>{app.version || '—'}</td>
-                          <td className="mono">{app.size ? sizeText(app.size) : '—'}</td>
-                          <td className="col-actions">
-                            <div className="row-actions">
-                              <button className="link-btn danger" onClick={() => void uninstallApp(app)}>
-                                <span className="trash-icon" aria-hidden="true">
-                                  <Glyph name="Trash2" size={14} />
-                                </span>
-                                {t('Kaldır')}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {!filteredApps.length && (
-                        <tr>
-                          <td colSpan={6} className="empty">
-                            {t('Uygulama bulunamadı.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="muted small">
-                  {tf(
-                    'Toplam {count} uygulama listeleniyor. İkonlar kayıt defterinden; boyutlar EstimatedSize veya kurulum klasörü ölçümünden alınır.',
-                    { count: apps.length },
-                  )}
-                </p>
-              </section>
-            )}
-
-            {tab === 'bloatware' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Gereksiz Yazılım Temizleyici" />
-                      {t('Gereksiz Yazılım Temizleyici')}
-                    </h2>
-                    <p className="muted">{t('Windows ile birlikte gelen uygulamalar ve üretici (OEM) yazılımları listelenir.')}</p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button className="btn" onClick={() => void run(t('Liste yenileniyor'), refreshBloatware)}>
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                    <button className="btn btn-danger-ghost" disabled={!selectedBloatware.size} onClick={removeSelectedBloatware}>
-                      <UiIcon label="Seçilenleri kaldır" />
-                      {t('Seçilenleri kaldır')}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="danger-zone danger-zone-page">
-                  <b>{t('DİKKAT — BU İŞLEM GERİ ALINAMAZ')}</b>
-                  <p>{t('Kaldırılan uygulamalar için yedek veya geri yükleme noktası oluşturulmaz.')}</p>
-                  <p>
-                    {t(
-                      'Kaldırılan Windows uygulamaları ve OEM yazılımları Microsoft Store veya üretici web sitesi üzerinden yeniden yüklenebilir.',
-                    )}
-                  </p>
-                </div>
-
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th className="col-check">
-                          <input
-                            type="checkbox"
-                            checked={bloatware.length > 0 && selectedBloatware.size >= bloatware.length}
-                            onChange={() => toggleAll(bloatware, (item) => item.id, selectedBloatware, setSelectedBloatware)}
-                          />
-                        </th>
-                        <th>{t('Uygulama')}</th>
-                        <th>{t('Tür')}</th>
-                        <th>{t('Yayıncı')}</th>
-                        <th>{t('Açıklama')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {bloatware.map((item) => (
-                        <tr key={item.id}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              checked={selectedBloatware.has(item.id)}
-                              onChange={() => toggle(setSelectedBloatware, item.id)}
-                            />
-                          </td>
-                          <td>
-                            <div className="cell-app">
-                              <Avatar name={item.name} src={appIconForName(item.name, apps)} />
-                              <b>{item.name}</b>
-                            </div>
-                            {item.version && <div className="muted small">{item.version}</div>}
-                          </td>
-                          <td>
-                            <span className={`badge ${item.kind === 'oem-app' ? 'badge-warn' : ''}`}>
-                              {item.kind === 'windows-app' ? t('Windows uygulaması') : t('OEM yazılımı')}
-                            </span>
-                          </td>
-                          <td>{item.publisher || '—'}</td>
-                          <td className="small">
-                            {item.reason}
-                            {item.provisioned && <div className="muted">{t('Yeni kullanıcılar için de kaldırılır.')}</div>}
-                          </td>
-                        </tr>
-                      ))}
-                      {!bloatware.length && (
-                        <tr>
-                          <td colSpan={5} className="empty">
-                            {t('Ön yüklü yazılım bulunamadı.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="muted small">
-                  {tf('{count} yazılım listeleniyor. Kaldırma PowerShell ve winget ile yapılır.', { count: bloatware.length })}
-                </p>
-              </section>
-            )}
-
-            {tab === 'startup' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Başlangıç uygulamaları" />
-                      {t('Başlangıç uygulamaları')}
-                    </h2>
-                    <p className="muted">
-                      {t('Windows başlarken çalışan uygulamaları kapatıp açabilirsiniz. Değişiklikler anında geçerlidir.')}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      onClick={() => void run(t('Başlangıç listesi yenileniyor'), async () => setStartupItems(await api.startupList()))}
-                    >
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                  </div>
-                </div>
-                <div className="stat-strip">
-                  <span>
-                    {t('Toplam')}: <b>{startupItems.length}</b>
-                  </span>
-                  <span>
-                    {t('Etkin')}: <b>{startupItems.filter((item) => item.enabled).length}</b>
-                  </span>
-                  <span>
-                    {t('Devre dışı')}: <b>{startupItems.filter((item) => !item.enabled).length}</b>
-                  </span>
-                </div>
-                <div className="card">
-                  <div className="card-head">
-                    <div>
+                    <div className="all-updated">
+                      <div className="all-updated-icon" aria-hidden="true">
+                        <Glyph name="Check" size={14} />
+                      </div>
                       <h3>
-                        <UiIcon label="İlk 10 başlangıç uygulaması" />
-                        {t('İlk 10 başlangıç uygulaması')}
+                        <UiIcon label="Tüm programlar güncel" />
+                        {t('Tüm programlar güncel')}
                       </h3>
-                      <p className="muted small">{t('Önyükleme sonrası işlem başlangıç zamanı (yaklaşık).')}</p>
+                      <p className="muted">
+                        {t('Kurulu uygulamalarınızın tamamı güncel görünüyor. Yeni sürümler çıktığında burada görebilirsiniz.')}
+                      </p>
+                      <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}>
+                        <UiIcon label="Yeniden tara" />
+                        {t('Yeniden tara')}
+                      </button>
                     </div>
-                    <button
-                      className="btn btn-small"
-                      onClick={() =>
-                        void run(t('Başlangıç zamanları yenileniyor'), async () => setStartupTimings(await api.startupTimings()))
-                      }
-                    >
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                  </div>
-                  <div className="timing-chart">
-                    {startupTimings.map((timing) => {
-                      const max = Math.max(1, startupTimings[startupTimings.length - 1]?.seconds ?? 1);
-                      return (
-                        <div className="timing-row" key={`${timing.processName}-${timing.seconds}`}>
-                          <span className="timing-label" title={timing.command}>
-                            {timing.name}
-                          </span>
-                          <div className="timing-track">
-                            <div className="timing-fill" style={{ width: `${Math.max(2, (timing.seconds / max) * 100)}%` }} />
-                          </div>
-                          <span className="mono small">{timing.seconds.toFixed(1)} sn</span>
-                        </div>
-                      );
-                    })}
-                    {!startupTimings.length && <p className="empty">{t('Başlangıç zamanı ölçülemedi.')}</p>}
-                  </div>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t('Uygulama')}</th>
-                        <th>{t('Komut')}</th>
-                        <th>{t('Konum')}</th>
-                        <th>{t('Kapsam')}</th>
-                        <th className="col-actions">{t('Durum')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {startupItems.map((item) => (
-                        <tr key={item.id} className={item.enabled ? undefined : 'muted'}>
-                          <td>
-                            <div className="cell-app">
-                              <Avatar name={item.name} src={appIconForName(item.name, apps)} />
-                              <b>{item.name}</b>
-                            </div>
-                          </td>
-                          <td className="mono small" title={item.command}>
-                            {item.command}
-                          </td>
-                          <td className="small">{t(item.location)}</td>
-                          <td>
-                            <span className="badge">{t(item.scope === 'user' ? 'Kullanıcı' : 'Sistem')}</span>
-                          </td>
-                          <td className="col-actions">
-                            <div className="row-actions">
-                              <button
-                                className={`btn btn-small ${item.enabled ? 'btn-danger-ghost' : 'btn-primary'}`}
-                                onClick={() =>
-                                  void run(t('Başlangıç ayarı güncelleniyor'), async () => {
-                                    const message = await api.startupSet(item, !item.enabled);
-                                    setStartupItems((prev) =>
-                                      prev.map((current) => (current.id === item.id ? { ...current, enabled: !item.enabled } : current)),
-                                    );
-                                    notify('ok', t(message));
-                                  })
-                                }
-                              >
-                                <UiIcon label="Kapat" />
-                                {item.enabled ? t('Kapat') : t('Aç')}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {!startupItems.length && (
-                        <tr>
-                          <td colSpan={5} className="empty">
-                            {t('Henüz tarama yapılmadı veya başlangıç öğesi bulunamadı.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="muted small">{t('Devre dışı bırakılan girdiler yedeklenir; istediğiniz zaman geri açabilirsiniz.')}</p>
-              </section>
-            )}
-
-            {tab === 'firewall' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Güvenlik duvarı denetimi" />
-                      {t('Güvenlik duvarı denetimi')}
-                    </h2>
-                    <p className="muted">
-                      {t('Etkin gelen kurallar denetlenir; kapsamı geniş, programı eksik veya imzasız ikili dosyaları olanlar listelenir.')}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void run(t('Güvenlik duvarı kuralları denetleniyor'), async () => setFirewallRules(await api.firewallScan()))
-                      }
-                    >
-                      <UiIcon label="Tara" />
-                      {t('Tara')}
-                    </button>
-                  </div>
-                </div>
-                <div className="stat-strip">
-                  <span>
-                    {t('Kritik')}: <b className="danger-text">{firewallCritical}</b>
-                  </span>
-                  <span>
-                    {t('Orta')}: <b className="warn-text">{firewallMedium}</b>
-                  </span>
-                  <span>
-                    {t('Toplam')}: <b>{firewallRules.length}</b>
-                  </span>
-                </div>
-                <div className="filter-row">
-                  {(
-                    [
-                      ['all', 'Tümü'],
-                      ['critical', 'Kritik'],
-                      ['medium', 'Orta'],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      className={`chip ${firewallFilter === value ? 'chip-active' : ''}`}
-                      onClick={() => setFirewallFilter(value)}
-                    >
-                      <UiIcon icon={value === 'all' ? 'SquareCheck' : value === 'critical' ? 'OctagonX' : 'TriangleAlert'} />
-                      {t(label)}
-                    </button>
-                  ))}
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t('Kural')}</th>
-                        <th>{t('Program')}</th>
-                        <th>{t('Kapsam')}</th>
-                        <th>{t('İmza')}</th>
-                        <th>{t('Önem')}</th>
-                        <th>{t('Gerekçe')}</th>
-                        <th className="col-actions">{t('İşlem')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleFirewall.map((rule) => (
-                        <tr key={rule.id}>
-                          <td>
-                            <b>{rule.name}</b>
-                            <div className="muted small mono">{rule.id}</div>
-                          </td>
-                          <td className="small mono" title={rule.program}>
-                            {rule.program || '—'}
-                          </td>
-                          <td className="small">
-                            <div>
-                              {t('Uzak')}: {rule.remoteAddress || 'Any'}
-                            </div>
-                            <div>
-                              {t('Yerel port')}: {rule.localPort || 'Any'}
-                            </div>
-                            <div>
-                              {t('Uzak port')}: {rule.remotePort || 'Any'}
-                            </div>
-                          </td>
-                          <td className="small">{t(rule.signature)}</td>
-                          <td>
-                            <span className={`badge ${rule.severity === 'critical' ? 'badge-danger' : 'badge-warn'}`}>
-                              {t(rule.severity === 'critical' ? 'KRİTİK' : 'ORTA')}
-                            </span>
-                          </td>
-                          <td className="small">{rule.reasons.map((reason) => t(reason)).join(', ')}</td>
-                          <td className="col-actions">
-                            <div className="row-actions">
-                              <button
-                                className="link-btn"
-                                onClick={() =>
-                                  setConfirm({
-                                    title: t('Kuralı devre dışı bırak'),
-                                    message: tf(
-                                      '"{name}" adlı güvenlik duvarı kuralı devre dışı bırakılacak. Değişiklik anında geçerlidir.',
-                                      { name: rule.name },
-                                    ),
-                                    options: [
-                                      { label: t('Vazgeç'), value: 'cancel' },
-                                      { label: t('Devre dışı bırak'), value: 'disable', kind: 'danger' },
-                                    ],
-                                    onChoose: (value) => {
-                                      if (value !== 'disable') return;
-                                      void run(t('Kural güncelleniyor'), async () => {
-                                        notify('ok', t(await api.firewallSet(rule.id, false)));
-                                        setFirewallRules((prev) => prev.filter((item) => item.id !== rule.id));
-                                      });
-                                    },
-                                  })
-                                }
-                              >
-                                <UiIcon label="Devre dışı bırak" />
-                                {t('Devre dışı bırak')}
-                              </button>
-                              <button
-                                className="link-btn danger"
-                                onClick={() =>
-                                  setConfirm({
-                                    title: t('Kuralı sil'),
-                                    message: tf('"{name}" adlı kural silinecek. Silmeden önce JSON yedeği alınacak.\nYedekler: {path}', {
-                                      name: rule.name,
-                                      path: firewallBackupPath || '%LOCALAPPDATA%\\ParsSistemYoneticisi\\firewall_backups',
-                                    }),
-                                    options: [
-                                      { label: t('Vazgeç'), value: 'cancel' },
-                                      { label: t('Yedekle ve sil'), value: 'delete', kind: 'danger' },
-                                    ],
-                                    onChoose: (value) => {
-                                      if (value !== 'delete') return;
-                                      void run(t('Kural siliniyor'), async () => {
-                                        notify('ok', t(await api.firewallDelete(rule.id)));
-                                        setFirewallRules((prev) => prev.filter((item) => item.id !== rule.id));
-                                      });
-                                    },
-                                  })
-                                }
-                              >
-                                <UiIcon label="Sil" />
-                                {t('Sil')}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {!visibleFirewall.length && (
-                        <tr>
-                          <td colSpan={7} className="empty">
-                            {t('Henüz tarama yapılmadı veya bu filtreye uygun kural bulunamadı.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="muted small">
-                  {t('Devre dışı bırakılan kurallar listeden kalkar; yeniden açmak için Windows Güvenlik Duvarı konsolunu kullanın.')}
-                </p>
-              </section>
-            )}
-
-            {tab === 'malware' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Kötü amaçlı yazılım taraması" />
-                      {t('Kötü amaçlı yazılım taraması')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Çoklu motorlu yerel denetim: imzalar, sezgisel analiz, betik analizi, sistem bütünlüğü, kalıcılık, Defender, HOSTS/DNS ve tarayıcı eklentileri.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button className="btn btn-primary" disabled={!malwareEngines.length || !!busy} onClick={startMalwareScan}>
-                      <UiIcon label="Taramayı başlat" />
-                      {t('Taramayı başlat')}
-                    </button>
-                    <button
-                      className="btn"
-                      disabled={!busy || !malwareProgress || malwareProgress.status === 'cancelled'}
-                      onClick={() => {
-                        api.cancelMalwareScan(malwareRequestId.current);
-                        setMalwareProgress((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
-                      }}
-                    >
-                      <UiIcon label="Taramayı iptal et" />
-                      {t(malwareProgress?.status === 'cancelled' ? 'İptal ediliyor…' : 'Taramayı iptal et')}
-                    </button>
-                  </div>
-                </div>
-                <div className="filter-row">
-                  {MALWARE_ENGINES.map((engine) => (
-                    <button
-                      key={engine.id}
-                      className={`chip ${malwareEngines.includes(engine.id) ? 'chip-active' : ''}`}
-                      onClick={() =>
-                        setMalwareEngines((prev) =>
-                          prev.includes(engine.id) ? prev.filter((id) => id !== engine.id) : [...prev, engine.id],
-                        )
-                      }
-                    >
-                      <UiIcon icon="Shield" />
-                      {t(engine.label)}
-                    </button>
-                  ))}
-                </div>
-                <p className="muted small">
-                  {t(
-                    'Tarama salt okunurdur; karantina ve silme yalnızca seçtiğiniz dosyalara, açık onayla ve Windows’ta uygulanır. İşlem sonlandırma ve kayıt defteri yazma yapılmaz. Antivirüs yerine geçmez.',
                   )}
-                </p>
-                {malwareProgress && busy && (
-                  <div className="scan-progress">
-                    <div className="scan-progress-head">
-                      <span>
-                        {t(MALWARE_ENGINES.find((engine) => engine.id === malwareProgress.engine)?.label ?? malwareProgress.engine)} ·{' '}
-                        {t(
-                          malwareProgress.status === 'running'
-                            ? 'Tehdit taraması sürüyor'
-                            : malwareProgress.status === 'cancelled'
-                              ? 'İptal ediliyor…'
-                              : 'Tarama tamamlandı.',
-                        )}
-                      </span>
-                      <span>
-                        {malwareProgress.index}/{malwareProgress.total} · {t('Taranan')}: {malwareProgress.scanned} · {t('Toplam bulgu')}:{' '}
-                        {malwareProgress.findings}
-                      </span>
+                  {ignoredUpdates.length > 0 && (
+                    <div className="card">
+                      <div className="card-top">
+                        <h3 style={{ margin: 0 }}>
+                          <UiIcon label="Yok sayılan güncellemeler" />
+                          {t('Yok sayılan güncellemeler')}
+                        </h3>
+                        <div className="toolbar-actions">
+                          <span className="badge">{ignoredUpdates.length}</span>
+                          <button className="btn btn-small" onClick={() => setShowIgnoredUpdates((value) => !value)}>
+                            {showIgnoredUpdates ? t('Gizle') : t('Göster')}
+                          </button>
+                        </div>
+                      </div>
+                      {showIgnoredUpdates && (
+                        <div className="table-wrap">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>{t('Uygulama')}</th>
+                                <th>{t('Kimlik')}</th>
+                                <th>{t('Sürüm')}</th>
+                                <th>{t('Kaynak')}</th>
+                                <th className="col-actions">{t('İşlem')}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {ignoredUpdates.map((rule) => (
+                                <tr key={`${rule.source}:${rule.ident}:${rule.available}`}>
+                                  <td>{rule.name}</td>
+                                  <td className="mono">{rule.ident}</td>
+                                  <td>{rule.available || t('Tüm sürümler')}</td>
+                                  <td>{rule.source}</td>
+                                  <td>
+                                    <button className="link-btn" onClick={() => void unignoreUpdate(rule)}>
+                                      {t('Geri ekle')}
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
-                    <div className="progress-track">
-                      <div
-                        className="progress-fill"
-                        style={{ width: `${Math.round((malwareProgress.index / Math.max(1, malwareProgress.total)) * 100)}%` }}
-                      />
+                  )}
+                  <div className="card">
+                    <div className="card-top">
+                      <h3 style={{ margin: 0 }}>
+                        <UiIcon label="Sürüm sabitleme" />
+                        {t('Sürüm sabitleme')}
+                      </h3>
+                      <span className="badge">{pins.length}</span>
                     </div>
-                  </div>
-                )}
-                {malwareResult && (
-                  <>
-                    <div className="stat-strip">
-                      <span>
-                        {t('Toplam bulgu')}: <b>{malwareFindings.length}</b>
-                      </span>
-                      <span>
-                        {t('Kritik')}:{' '}
-                        <b className="danger-text">{malwareFindings.filter((item) => item.severity === 'critical').length}</b>
-                      </span>
-                      <span>
-                        {t('Orta')}: <b className="warn-text">{malwareFindings.filter((item) => item.severity === 'medium').length}</b>
-                      </span>
-                      <span>
-                        {t('Taranan')}: <b>{malwareInspected}</b>
-                      </span>
-                      <span>
-                        {t('Gösterilen')}: <b>{visibleMalware.length}</b>
-                      </span>
-                      <span>
-                        {t('Süre')}: <b>{(malwareResult.durationMs / 1000).toFixed(1)} sn</b>
-                      </span>
-                    </div>
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>{t('Motor sonuçları')}</th>
-                            <th>{t('Taranan')}</th>
-                            <th>{t('Bulgu sayısı')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {malwareEngines.map((id) => (
-                            <tr key={id}>
-                              <td>{t(MALWARE_ENGINES.find((engine) => engine.id === id)?.label ?? id)}</td>
-                              <td>{malwareResult.scanned[id] ?? 0}</td>
-                              <td>{malwareFindings.filter((finding) => finding.engine === id).length}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="filter-row">
-                      <span className="muted small">{t('Bulgu filtresi')}:</span>
-                      {MALWARE_SEVERITY_FILTERS.map((filter) => (
-                        <button
-                          key={filter.id}
-                          className={`chip ${malwareFilter === filter.id ? 'chip-active' : ''}`}
-                          onClick={() => setMalwareFilter(filter.id)}
-                        >
-                          {t(filter.label)}
-                        </button>
-                      ))}
+                    <p className="muted small">
+                      {t('Sabitlenen paketler winget güncellemelerinde atlanır. Kimlik winget kataloğundaki biçimde olmalıdır.')}
+                    </p>
+                    <div className="toolbar-actions">
                       <input
                         className="search"
-                        placeholder={t('Bulgu ara…')}
-                        value={malwareQuery}
-                        onChange={(event) => setMalwareQuery(event.target.value)}
+                        placeholder={t('Paket kimliği (örn. Microsoft.Edge)')}
+                        value={pinIdent}
+                        onChange={(event) => setPinIdent(event.target.value)}
                       />
-                      <button className="btn btn-small" disabled={!visibleMalware.length} onClick={() => exportMalwareReport('json')}>
-                        <UiIcon label="Rapor dışa aktar" />
-                        {t('JSON raporu')}
+                      <button className="btn" disabled={!pinIdent.trim()} onClick={requestPin}>
+                        <UiIcon label="Sabitle" />
+                        {t('Sabitle')}
                       </button>
-                      <button className="btn btn-small" disabled={!visibleMalware.length} onClick={() => exportMalwareReport('txt')}>
-                        <UiIcon label="Rapor dışa aktar" />
-                        {t('TXT raporu')}
+                      <button className="btn" onClick={() => void run(t('Sabitlemeler yenileniyor'), refreshPins)}>
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
                       </button>
                     </div>
-                    <div className="filter-row">
-                      <button className="btn btn-small" disabled={!selectedMalware.size || !!busy} onClick={quarantineSelected}>
-                        <UiIcon label="Karantinaya al" />
-                        {t('Karantinaya al')}
-                      </button>
-                      <button
-                        className="btn btn-small btn-danger-ghost"
-                        disabled={!selectedMalware.size || !!busy}
-                        onClick={deleteSelectedFindings}
-                      >
-                        <UiIcon label="Kalıcı sil" />
-                        {t('Kalıcı sil')}
-                      </button>
-                      <span className="muted small">{t('Dosya yolu olmayan bulgular işleme alınmaz.')}</span>
-                    </div>
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th className="col-check">
-                              <input
-                                type="checkbox"
-                                checked={
-                                  visibleMalware.some((item) => item.path) &&
-                                  malwareTargets(selectedMalware).length === visibleMalware.filter((item) => item.path).length
-                                }
-                                onChange={() =>
-                                  setSelectedMalware(new Set(visibleMalware.filter((item) => item.path).map((item) => item.id)))
-                                }
-                              />
-                            </th>
-                            <th>{t('Önem')}</th>
-                            <th>{t('Motor')}</th>
-                            <th>{t('Bulgu')}</th>
-                            <th>{t('Detay')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {visibleMalware.map((finding) => (
-                            <tr key={finding.id}>
-                              <td>
-                                <input
-                                  type="checkbox"
-                                  disabled={!finding.path}
-                                  checked={selectedMalware.has(finding.id)}
-                                  onChange={() => toggle(setSelectedMalware, finding.id)}
-                                />
-                              </td>
-                              <td>
-                                <span
-                                  className={`badge ${finding.severity === 'critical' ? 'badge-danger' : finding.severity === 'medium' ? 'badge-warn' : ''}`}
-                                >
-                                  {t(
-                                    finding.severity === 'critical'
-                                      ? 'KRİTİK'
-                                      : finding.severity === 'medium'
-                                        ? 'ORTA'
-                                        : finding.severity === 'low'
-                                          ? 'Düşük'
-                                          : 'Bilgi',
-                                  )}
-                                </span>
-                              </td>
-                              <td className="small">
-                                {t(MALWARE_ENGINES.find((engine) => engine.id === finding.engine)?.label ?? finding.engine)}
-                              </td>
-                              <td>
-                                <b>{translateMalwareTitle(finding.title, lang)}</b>
-                                {finding.path && <div className="muted small mono">{finding.path}</div>}
-                              </td>
-                              <td className="small">{translateMalwareDetail(finding.detail, lang)}</td>
-                            </tr>
-                          ))}
-                          {!visibleMalware.length && (
+                    {pins.length ? (
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
                             <tr>
-                              <td colSpan={5} className="empty">
-                                {t(malwareFindings.length ? 'Filtrelenmiş bulgu yok.' : 'Seçilen motorlarda şüpheli bulgu bulunamadı.')}
-                              </td>
+                              <th>{t('Uygulama')}</th>
+                              <th>{t('Kimlik')}</th>
+                              <th>{t('Sabitlenen sürüm')}</th>
+                              <th>{t('Tür')}</th>
+                              <th className="col-actions">{t('İşlem')}</th>
                             </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="filter-row">
-                      <b>{t('Karantina')}</b>
-                      <span className="muted small">{t('Karantinadaki dosyalar geri yüklenebilir veya kalıcı silinebilir.')}</span>
-                      <button className="btn btn-small" disabled={!selectedQuarantine.size || !!busy} onClick={restoreSelectedQuarantine}>
-                        <UiIcon label="Geri yükle" />
-                        {t('Geri yükle')}
-                      </button>
-                      <button
-                        className="btn btn-small btn-danger-ghost"
-                        disabled={!selectedQuarantine.size || !!busy}
-                        onClick={deleteSelectedQuarantine}
-                      >
-                        <UiIcon label="Karantinayı temizle" />
-                        {t('Karantinayı temizle')}
-                      </button>
-                    </div>
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th className="col-check">
-                              <input
-                                type="checkbox"
-                                checked={quarantineItems.length > 0 && selectedQuarantine.size === quarantineItems.length}
-                                onChange={() => toggleAll(quarantineItems, (item) => item.id, selectedQuarantine, setSelectedQuarantine)}
-                              />
-                            </th>
-                            <th>{t('Dosya')}</th>
-                            <th>{t('Özgün konum')}</th>
-                            <th>{t('Motor')}</th>
-                            <th>{t('Karantina tarihi')}</th>
-                            <th>{t('Boyut')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {quarantineItems.map((item) => (
-                            <tr key={item.id}>
-                              <td>
-                                <input
-                                  type="checkbox"
-                                  checked={selectedQuarantine.has(item.id)}
-                                  onChange={() => toggle(setSelectedQuarantine, item.id)}
-                                />
-                              </td>
-                              <td className="small">{item.name}</td>
-                              <td className="small mono">{item.path}</td>
-                              <td className="small">
-                                {t(MALWARE_ENGINES.find((engine) => engine.id === item.engine)?.label ?? item.engine)}
-                              </td>
-                              <td className="small">{new Date(item.quarantinedAt).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US')}</td>
-                              <td className="mono small">{sizeText(item.size)}</td>
-                            </tr>
-                          ))}
-                          {!quarantineItems.length && (
-                            <tr>
-                              <td colSpan={6} className="empty">
-                                {t('Karantinada dosya yok.')}
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
+                          </thead>
+                          <tbody>
+                            {pins.map((pin) => (
+                              <tr key={pin.ident}>
+                                <td>{pin.name}</td>
+                                <td className="mono">{pin.ident}</td>
+                                <td className="mono">{pin.pinnedVersion || pin.version || '—'}</td>
+                                <td>{t(pin.blocking ? 'Güncellemeyi engelle' : 'Sürümü koru')}</td>
+                                <td>
+                                  <button className="btn btn-danger-ghost" onClick={() => requestUnpin(pin)}>
+                                    {t('Kaldır')}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="muted small">{t('Sabitlenmiş paket yok.')}</p>
+                    )}
+                  </div>
+                </section>
+              )}
 
-            {tab === 'disk' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Disk temizleme" />
-                      {t('Disk temizleme')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Kategoriler sabittir; Tara yalnızca boyutları günceller. Seçtiklerinizi temizleyin; kilitli dosyalar atlanır ve klasörlerin kendisi silinmez.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void run(t('Disk taranıyor'), async () => {
-                          setDiskTargets(await api.diskScan());
-                          setDiskScanned(true);
-                        })
-                      }
-                    >
-                      <UiIcon label="Tara" />
-                      {t('Tara')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void api
-                          .diskCleanupLogPath()
-                          .then((file) => api.openPath(file))
-                          .catch((error: Error) => notify('error', error.message))
-                      }
-                    >
-                      <UiIcon label="Temizlik kaydını aç" />
-                      {t('Temizlik kaydını aç')}
-                    </button>
-                    <button
-                      className="btn btn-danger-ghost"
-                      disabled={!selectedDisk.size}
-                      onClick={() => {
-                        const names = diskTargets.filter((item) => selectedDisk.has(item.key)).map((item) => item.name);
-                        setConfirm({
-                          title: t('Disk temizleme onayı'),
-                          message: tf(
-                            '{names} kategorisi temizlenecek.\n\nBu işlem kalıcıdır. Geri Dönüşüm Kutusu seçiliyse şu sürücülerin kutusu boşaltılacaktır: {drives}',
-                            {
-                              names: names.join(', '),
-                              drives: [...recycleDrives].join(', ') || t('sistem sürücüsü'),
-                            },
-                          ),
-                          options: [
-                            { label: t('Vazgeç'), value: 'cancel' },
-                            { label: t('Temizle'), value: 'clean', kind: 'danger' },
-                          ],
-                          onChoose: (value) => {
-                            if (value === 'clean')
-                              void run(t('Disk temizleniyor'), async () => {
-                                const results = await api.diskClean([...selectedDisk], [...recycleDrives]);
-                                const ok = results.filter((result) => result.ok).length;
-                                notify(ok ? 'ok' : 'error', tf('{ok}/{total} kategori temizlendi.', { ok, total: results.length }));
-                                setDiskTargets(await api.diskScan());
-                                setDiskScanned(true);
-                                setSelectedDisk(new Set());
-                              });
-                          },
-                        });
-                      }}
-                    >
-                      <UiIcon label="Seçilenleri temizle" />
-                      {t('Seçilenleri temizle')}
-                    </button>
-                  </div>
-                </div>
-                {diskScanned && (
-                  <div className="notice disk-scan-summary" aria-live="polite">
+              {tab === 'apps' && (
+                <section className="page">
+                  <div className="toolbar">
                     <div>
-                      <b>{tf('Tarama tamamlandı: toplam {size} temizlenebilir alan bulundu.', { size: sizeText(diskTotalSize) })}</b>
+                      <h2>
+                        <UiIcon label="Kurulu uygulamalar" />
+                        {t('Kurulu uygulamalar')}
+                      </h2>
                       <p className="muted">
-                        {tf('Seçili {count} kategori: {size}', { count: selectedDisk.size, size: sizeText(selectedDiskSize) })}
+                        {t('Kaldırma tamamlanınca dosya ve kayıt defteri kalıntıları otomatik taranır; silme için seçim ve onay gerekir.')}
                       </p>
                     </div>
-                  </div>
-                )}
-                <div className="notice recycle-drives">
-                  <div>
-                    <b>{t('Geri Dönüşüm Kutusu sürücüleri')}</b>
-                    <p className="muted">{t('Kutu boşaltma işlemi yalnızca işaretli sürücülerde uygulanır.')}</p>
-                  </div>
-                  <div className="chips">
-                    {drives.map((drive) => (
-                      <button
-                        key={drive}
-                        className={`chip ${recycleDrives.has(drive) ? 'active' : ''}`}
-                        onClick={() => toggle(setRecycleDrives, drive)}
-                      >
-                        <UiIcon icon="HardDrive" />
-                        {drive}
+                    <div className="toolbar-actions">
+                      <input
+                        className="search"
+                        placeholder={t('Uygulama ara…')}
+                        value={appQuery}
+                        onChange={(event) => setAppQuery(event.target.value)}
+                      />
+                      <button className="btn" onClick={() => void run(t('Liste yenileniyor'), refreshApps)}>
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
                       </button>
-                    ))}
+                      <button
+                        className="btn btn-danger-ghost"
+                        disabled={!selectedApps.size}
+                        onClick={() => {
+                          const chosen = apps.filter((app) => selectedApps.has(appKey(app)));
+                          setConfirm({
+                            title: t('Uygulamaları kaldır'),
+                            message: tf(
+                              '{count} uygulama kendi kaldırıcılarıyla kaldırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırıcı pencereleri açılabilir; kalıntılar otomatik taranır ve silme için ayrıca onay istenir.',
+                              { count: chosen.length },
+                            ),
+                            options: [
+                              { label: t('İptal'), value: 'cancel' },
+                              { label: t('Kaldır'), value: 'remove', kind: 'danger' },
+                            ],
+                            onChoose: (value) => {
+                              if (value !== 'remove') return;
+                              void run(tf('{count} uygulama kaldırılıyor', { count: chosen.length }), async () => {
+                                if (
+                                  !(await ensureRestorePoint()) &&
+                                  !window.confirm(
+                                    t(
+                                      'Geri yükleme noktası oluşturulamadı. Seçilen uygulamaların kaldırılmasına yine de devam etmek istiyor musunuz?',
+                                    ),
+                                  )
+                                ) {
+                                  return;
+                                }
+                                const removed: InstalledApp[] = [];
+                                for (const app of chosen) {
+                                  if (await uninstallOne(app)) removed.push(app);
+                                }
+                                await refreshAfterUninstall(removed);
+                                // Tarama yalnızca tüm kaldırma işlemleri bittikten sonra başlatılır.
+                                if (removed.length) scanLeftoversAfterRemoval(removed);
+                              });
+                            },
+                          });
+                        }}
+                      >
+                        <UiIcon label="Seçilenleri kaldır" />
+                        {t('Seçilenleri kaldır')}
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th className="col-check">
-                          <input
-                            type="checkbox"
-                            checked={diskTargets.length > 0 && selectedDisk.size === diskTargets.length}
-                            onChange={() => toggleAll(diskTargets, (item) => item.key, selectedDisk, setSelectedDisk)}
-                          />
-                        </th>
-                        <th>{t('Kategori')}</th>
-                        <th>{t('Açıklama')}</th>
-                        <th>{t('Durum')}</th>
-                        <th>{t('Boyut')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {diskTargets.map((item) => (
-                        <tr key={item.key}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              checked={selectedDisk.has(item.key)}
-                              onChange={() => toggle(setSelectedDisk, item.key)}
-                            />
-                          </td>
-                          <td>
-                            <b>{item.name}</b>
-                            {item.needsAdmin && <span className="badge badge-warn">{t('yönetici')}</span>}
-                          </td>
-                          <td className="muted">{item.description}</td>
-                          <td>
-                            {item.available ? (
-                              <span className="badge badge-green">
-                                {item.count ? tf('{count} öğe', { count: item.count }) : t('hazır')}
-                              </span>
-                            ) : (
-                              <span className="badge">{t('yok')}</span>
-                            )}
-                          </td>
-                          <td className="mono">{item.available ? sizeText(item.size) : '—'}</td>
-                        </tr>
-                      ))}
-                      {!diskTargets.length && (
-                        <tr>
-                          <td colSpan={5} className="empty">
-                            {t('Kategoriler yükleniyor…')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
-
-            {tab === 'drivers' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Sürücü yönetimi" />
-                      {t('Sürücü yönetimi')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Kurulu sürücüler listelenir; Windows Update üzerinden sürücü güncellemeleri taranır. Kurulumdan önce yedek alınabilir.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button className="btn" onClick={() => void run(t('Sürücüler taranıyor'), refreshDrivers)}>
-                      <UiIcon label="Tara" />
-                      {t('Tara')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void run(t('Sürücüler yedekleniyor'), async () => {
-                          const result = await api.driversBackup();
-                          notify(result.ok ? 'ok' : 'error', result.message);
-                        })
-                      }
-                    >
-                      <UiIcon label="Yedek al" />
-                      {t('Yedek al')}
-                    </button>
-                    <button
-                      className="btn btn-primary"
-                      disabled={!driverScan?.updates.length || !selectedDrivers.size}
-                      onClick={() => {
-                        const chosen = driverScan?.updates.filter((item) => selectedDrivers.has(item.id)) ?? [];
-                        void run(tf('{count} sürücü güncelleniyor', { count: chosen.length }), async () => {
-                          if (
-                            !(await ensureRestorePoint()) &&
-                            !window.confirm(
-                              t('Geri yükleme noktası oluşturulamadı. Sürücü güncellemelerine yine de devam etmek istiyor musunuz?'),
-                            )
-                          ) {
-                            return;
-                          }
-                          const results = await api.driversInstall(
-                            chosen.map((item) => item.id),
-                            driverBackupBefore,
-                          );
-                          const ok = results.filter((result) => result.ok).length;
-                          notify(ok ? 'ok' : 'error', tf('{ok}/{total} güncelleme tamamlandı.', { ok, total: results.length }));
-                          if (results.some((result) => result.rebootRequired))
-                            notify('info', t('Değişikliklerin tamamlanması için yeniden başlatma gerekiyor.'));
-                          await refreshDrivers();
-                        });
-                      }}
-                    >
-                      <UiIcon label="Seçilenleri kur" />
-                      {t('Seçilenleri kur')}
-                    </button>
-                  </div>
-                </div>
-                {driverScan && (
-                  <div className="stat-strip">
-                    <span>
-                      {t('Kurulu sürücü')}: <b>{driverScan.installed.length}</b>
-                    </span>
-                    <span className="danger-text">
-                      {t('Güncellemeler')}: <b>{driverScan.updates.length}</b>
-                    </span>
-                    <span>
-                      {t('Yönetici')}: <b>{t(driverScan.isAdmin ? 'evet' : 'hayır')}</b>
-                    </span>
-                  </div>
-                )}
-                <div className="card">
-                  <div className="card-top">
-                    <span className="card-label">{t('Kurulum seçenekleri')}</span>
-                  </div>
-                  <label className="toggle-row" style={{ borderBottom: 'none', padding: '4px 0' }}>
-                    <span>
-                      <strong>{t('Kurulumdan önce sürücü yedeği al')}</strong>
-                      <small>{t('Windows DISM ile tüm sürücüler yedeklenir; yedek alınamazsa kurulum yine devam eder.')}</small>
-                    </span>
-                    <input type="checkbox" checked={driverBackupBefore} onChange={(event) => setDriverBackupBefore(event.target.checked)} />
-                    <span className="switch" aria-hidden="true" />
-                  </label>
-                </div>
-                <div className="card">
-                  <h3>
-                    <UiIcon label="Güncellemeler" />
-                    {t('Güncellemeler')}
-                  </h3>
                   <div className="table-wrap">
                     <table>
                       <thead>
@@ -5355,1636 +4148,783 @@ export default function App() {
                           <th className="col-check">
                             <input
                               type="checkbox"
-                              checked={(driverScan?.updates.length ?? 0) > 0 && selectedDrivers.size === driverScan?.updates.length}
-                              onChange={() => toggleAll(driverScan?.updates ?? [], (item) => item.id, selectedDrivers, setSelectedDrivers)}
+                              checked={filteredApps.length > 0 && selectedApps.size >= filteredApps.length}
+                              onChange={() => toggleAll(filteredApps, appKey, selectedApps, setSelectedApps)}
                             />
                           </th>
-                          <th>{t('Başlık')}</th>
-                          <th>{t('Üretici / Model')}</th>
+                          <th>{t('Uygulama')}</th>
+                          <th>{t('Yayıncı')}</th>
                           <th>{t('Sürüm')}</th>
                           <th>{t('Boyut')}</th>
-                          <th>{t('Yeniden başlatma')}</th>
                           <th className="col-actions">{t('İşlem')}</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {(driverScan?.updates ?? []).map((item) => (
-                          <tr key={item.id}>
+                        {filteredApps.map((app) => (
+                          <tr key={appKey(app)}>
                             <td>
                               <input
                                 type="checkbox"
-                                checked={selectedDrivers.has(item.id)}
-                                onChange={() => toggle(setSelectedDrivers, item.id)}
+                                checked={selectedApps.has(appKey(app))}
+                                onChange={() => toggle(setSelectedApps, appKey(app))}
                               />
                             </td>
                             <td>
-                              <b>{item.title}</b>
-                              {item.mandatory && <span className="badge badge-warn">{t('zorunlu')}</span>}
-                              {item.downloaded && <span className="badge badge-green">{t('indirildi')}</span>}
-                            </td>
-                            <td>{[item.manufacturer, item.model].filter(Boolean).join(' / ') || '—'}</td>
-                            <td className="mono">{item.version || '—'}</td>
-                            <td className="mono">{sizeText(item.size)}</td>
-                            <td>{item.reboot}</td>
-                            <td className="col-actions">
-                              <button
-                                className="link-btn"
-                                onClick={() =>
-                                  void run(t('Sürücü indiriliyor'), async () => {
-                                    const results = await api.driversDownload([item.id]);
-                                    notify(results[0]?.ok ? 'ok' : 'error', results[0]?.message ?? t('İndirme sonucu alınamadı.'));
-                                    await refreshDrivers();
-                                  })
-                                }
-                              >
-                                <UiIcon label="İndir" />
-                                {t('İndir')}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                        {!driverScan?.updates.length && (
-                          <tr>
-                            <td colSpan={7} className="empty">
-                              {t('Sürücü güncellemesi bulunamadı. Yeniden taramak için “Tara” düğmesine basın.')}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-                <div className="card">
-                  <div className="toolbar">
-                    <h3>
-                      <UiIcon label="Kurulu sürücüler" />
-                      {t('Kurulu sürücüler')}
-                    </h3>
-                    <input
-                      className="search"
-                      placeholder={t('Sürücü ara…')}
-                      value={driverQuery}
-                      onChange={(event) => setDriverQuery(event.target.value)}
-                    />
-                  </div>
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t('Cihaz')}</th>
-                          <th>{t('Üretici')}</th>
-                          <th>{t('Sağlayıcı')}</th>
-                          <th>{t('Sürüm')}</th>
-                          <th>{t('Tarih')}</th>
-                          <th>{t('Sınıf')}</th>
-                          <th>{t('İmza')}</th>
-                          <th>{t('Durum')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredDrivers.map((item, index) => (
-                          <tr key={`${item.inf}-${item.device}-${index}`}>
-                            <td>
-                              <b>{item.device}</b>
-                            </td>
-                            <td>{item.manufacturer || '—'}</td>
-                            <td>{item.provider || '—'}</td>
-                            <td className="mono">{item.version || '—'}</td>
-                            <td className="mono">{item.date || '—'}</td>
-                            <td>{item.deviceClass || '—'}</td>
-                            <td>
-                              {item.signed ? (
-                                <span className="badge badge-green">{t('imzalı')}</span>
-                              ) : (
-                                <span className="badge badge-warn">{t('imzasız')}</span>
-                              )}
-                            </td>
-                            <td>{item.status || '—'}</td>
-                          </tr>
-                        ))}
-                        {!filteredDrivers.length && (
-                          <tr>
-                            <td colSpan={8} className="empty">
-                              {t('Kurulu sürücü bulunamadı veya henüz taranmadı.')}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {tab === 'recommended' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Uygulama Kütüphanesi" />
-                      {t('Uygulama Kütüphanesi')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Hazır kitlerle toplu seçim yapabilir veya kutucuğa tıklayarak uygulamayı seçebilirsiniz; sağdaki listeden kurulumu yönetin.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <input
-                      className="search"
-                      placeholder={t('Yazılım ara…')}
-                      value={recQuery}
-                      onChange={(event) => setRecQuery(event.target.value)}
-                    />
-                  </div>
-                </div>
-                <SourceDock
-                  value={recSource}
-                  onChange={setRecSource}
-                  statuses={managerStatus}
-                  t={t}
-                  title={t('Paket yöneticisi')}
-                  titleIcon="Settings"
-                  compact
-                />
-                <CategoryDock
-                  value={recCategory}
-                  onChange={setRecCategory}
-                  categories={['Tümü', ...CATEGORIES]}
-                  t={(text) => catalogText(t(text), lang)}
-                  compact
-                />
-                <section className="kit-section" aria-labelledby="kit-heading">
-                  <div className="kit-head">
-                    <h3 id="kit-heading">
-                      <UiIcon icon="Boxes" />
-                      {t('Hazır kitler')}
-                    </h3>
-                    <p className="muted">{t('Bir kit seçildiğinde uygulamaları sağdaki listeye ekler; kurulum için onayınız istenir.')}</p>
-                  </div>
-                  <div className="kit-grid">
-                    {KITS.map((kit) => {
-                      const items = kitItems(kit).filter((item) => !installedCatalog.has(recKey(item)));
-                      const added = items.length > 0 && items.every((item) => selectedRec.has(recKey(item)));
-                      return (
-                        <button
-                          key={kit.id}
-                          type="button"
-                          className={`kit-card ${added ? 'added' : ''}`}
-                          aria-pressed={added}
-                          disabled={added || !items.length}
-                          aria-label={added ? t('Eklendi') : tf('{kit} kitini seçime ekle', { kit: t(kit.name) })}
-                          onClick={() => addKitToSelection(kit)}
-                        >
-                          <span className="kit-icon">
-                            <UiIcon icon={kit.icon} size={22} />
-                          </span>
-                          <span className="kit-copy">
-                            <b>{t(kit.name)}</b>
-                            <small>{t(kit.description)}</small>
-                            <em>{tf('{count} uygulama', { count: items.length })}</em>
-                          </span>
-                          <span className="kit-action">
-                            <UiIcon icon={added ? 'Check' : 'Plus'} />
-                            {added ? t('Eklendi') : t('Ekle')}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-                <div className="library-layout">
-                  <div className="software-grid library-grid">
-                    {groupedRecommended.map(({ category, items }) => (
-                      <Fragment key={category}>
-                        <div className="library-group-head">
-                          <UiIcon icon={categoryIcon(category)} />
-                          <h3>{catalogText(t(category), lang)}</h3>
-                          <span className="library-group-count">{tf('{count} uygulama', { count: items.length })}</span>
-                          {recSource !== 'all' && <span className="library-group-source">{sourceLabel(recSource)}</span>}
-                        </div>
-                        {items.map((item) => {
-                          const installed = installedCatalog.has(recKey(item));
-                          const key = recKey(item);
-                          return (
-                            <div
-                              key={key}
-                              role="button"
-                              tabIndex={0}
-                              className={`software-card library-card ${installed ? 'installed' : ''} ${selectedRec.has(key) ? 'selected' : ''}`}
-                              onClick={() => toggle(setSelectedRec, key)}
-                              onKeyDown={(event) => {
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                  event.preventDefault();
-                                  toggle(setSelectedRec, key);
-                                }
-                              }}
-                              aria-pressed={selectedRec.has(key)}
-                            >
-                              <div className="software-head">
-                                <Avatar name={catalogText(item.name, lang)} src={favicon(item)} />
-                                <div className="software-title">
-                                  <b>{catalogText(item.name, lang)}</b>
-                                  <small>
-                                    {catalogText(item.category, lang)} · {sourceLabel(item.source)}
-                                  </small>
-                                </div>
-                                <input
-                                  type="checkbox"
-                                  checked={selectedRec.has(key)}
-                                  onChange={() => toggle(setSelectedRec, key)}
-                                  onClick={(event) => event.stopPropagation()}
-                                />
+                              <div className="cell-app">
+                                <Avatar name={app.name} src={app.icon} />
+                                <b>{app.name}</b>
                               </div>
-                              <p>{catalogText(item.description, lang)}</p>
-                              <div className="software-foot">
-                                <code>{item.ident}</code>
-                                {installed && <span className="badge badge-green">{t('kurulu')}</span>}
-                                <button
-                                  type="button"
-                                  className="link-btn software-detail"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    void openPackageDetails({
-                                      name: item.name,
-                                      ident: item.ident,
-                                      version: '',
-                                      available: '',
-                                      source: item.source ?? 'winget',
-                                    });
-                                  }}
-                                  onKeyDown={(event) => event.stopPropagation()}
-                                >
-                                  {t('Detay')}
+                            </td>
+                            <td>{app.publisher || '—'}</td>
+                            <td>{app.version || '—'}</td>
+                            <td className="mono">{app.size ? sizeText(app.size) : '—'}</td>
+                            <td className="col-actions">
+                              <div className="row-actions">
+                                <button className="link-btn danger" onClick={() => void uninstallApp(app)}>
+                                  <span className="trash-icon" aria-hidden="true">
+                                    <Glyph name="Trash2" size={14} />
+                                  </span>
+                                  {t('Kaldır')}
                                 </button>
                               </div>
-                            </div>
-                          );
-                        })}
-                      </Fragment>
-                    ))}
-                    {!filteredRecommended.length && <p className="empty">{t('Kriterlere uygun yazılım yok.')}</p>}
-                  </div>
-                  <aside className={`library-selection${selectedRecommended.length ? ' has-selection' : ''}`}>
-                    <h3>
-                      <UiIcon label="Seçilen uygulamalar" />
-                      {t('Seçilen uygulamalar')}
-                    </h3>
-                    <p className="muted">{t('Kurulum için aşağıdaki uygulamalar seçildi.')}</p>
-                    {selectedRecommended.length ? (
-                      <ul className="selected-list">
-                        {selectedRecommended.map((item) => (
-                          <li key={recKey(item)}>
-                            <span className="selected-item">
-                              <Avatar name={catalogText(item.name, lang)} src={favicon(item)} />
-                              <span className="selected-name">{catalogText(item.name, lang)}</span>
-                            </span>
-                            <button className="btn btn-small" onClick={() => toggle(setSelectedRec, recKey(item))}>
-                              {t('Kaldır')}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="empty">{t('Henüz uygulama seçilmedi.')}</p>
-                    )}
-                    <button
-                      className="btn btn-primary library-install"
-                      disabled={installing || !selectedRecommended.length}
-                      onClick={() => void installSoftware(selectedRecommended)}
-                    >
-                      <UiIcon label="Yükle" />
-                      {installing ? t('Kuruluyor…') : t('Yükle')}
-                    </button>
-                    {failedInstallItems.length > 0 && (
-                      <button className="btn library-retry" disabled={installing} onClick={() => void installSoftware(failedInstallItems)}>
-                        <UiIcon label="Yeniden dene" />
-                        {tf('Başarısızları yeniden kur ({count})', { count: failedInstallItems.length })}
-                      </button>
-                    )}
-                  </aside>
-                </div>
-              </section>
-            )}
-
-            {tab === 'registry' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Kayıt defteri taraması" />
-                      {t('Kayıt defteri taraması')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Dokuz kapsam salt okunur taranır. Yalnızca kanıtlanmış bozuk Uninstall/App Paths girdileri zorunlu .reg yedek ve açık onayla silinebilir; UserChoice, COM, servis ve referans kayıtlarına dokunulmaz.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void run(t('Kayıt defteri taranıyor'), async () => {
-                          const result = await api.registryScan(regScopes);
-                          setRegIssues(result.issues);
-                          setRegStats(result.stats);
-                          setSelectedReg(new Set());
-                        })
-                      }
-                    >
-                      <UiIcon label="Tara" />
-                      {t('Tara')}
-                    </button>
-                    <button
-                      className="btn btn-small"
-                      onClick={() => {
-                        void api
-                          .registryBackupPath()
-                          .then((folder) => api.openPath(folder))
-                          .catch((error: Error) => notify('error', error.message));
-                      }}
-                    >
-                      <UiIcon label="Yedek klasörünü aç" />
-                      {t('Yedek klasörünü aç')}
-                    </button>
-                    <button
-                      className="btn btn-small"
-                      disabled={!regIssues.length}
-                      onClick={() =>
-                        void run(t('JSON raporu kaydediliyor'), async () => {
-                          const result = await api.registryExportReport('json');
-                          notify(result.ok ? 'ok' : 'error', result.message);
-                        })
-                      }
-                    >
-                      <UiIcon label="Raporu JSON kaydet" />
-                      {t('Raporu JSON kaydet')}
-                    </button>
-                    <button
-                      className="btn btn-small"
-                      disabled={!regIssues.length}
-                      onClick={() =>
-                        void run(t('CSV raporu kaydediliyor'), async () => {
-                          const result = await api.registryExportReport('csv');
-                          notify(result.ok ? 'ok' : 'error', result.message);
-                        })
-                      }
-                    >
-                      <UiIcon label="Raporu CSV kaydet" />
-                      {t('Raporu CSV kaydet')}
-                    </button>
-                    <button
-                      className="btn btn-danger-ghost"
-                      disabled={!selectedReg.size}
-                      onClick={() => {
-                        const chosenForConfirm = regIssues.filter((issue) => selectedReg.has(regKey(issue)) && issue.fixable);
-                        const systemCount = chosenForConfirm.filter((issue) => issue.system).length;
-                        const warning = systemCount
-                          ? `\n${tf('DİKKAT: Seçilenlerden {count} tanesi sistem/korumalı bileşendir. Yedek alınmadan silinmez.', { count: systemCount })}`
-                          : '';
-                        setConfirm({
-                          title: t('Kayıt girdilerini sil'),
-                          message:
-                            tf(
-                              '{count} bozuk girdi silinecek. Her girdi için önce yedek alınacak; yedek alınamazsa girdi silinmeyecek.\nYedekler: %LOCALAPPDATA%\\ParsSistemYoneticisi\\registry_backups',
-                              { count: chosenForConfirm.length },
-                            ) + warning,
-                          options: [
-                            { label: t('Vazgeç'), value: 'cancel' },
-                            { label: t('Yedekle ve sil'), value: 'delete', kind: 'danger' },
-                          ],
-                          onChoose: (value) => {
-                            if (value !== 'delete') return;
-                            void run(t('Kayıt girdileri siliniyor'), async () => {
-                              const chosen = regIssues.filter((issue) => selectedReg.has(regKey(issue)) && issue.fixable);
-                              const results = await api.registryDelete(chosen);
-                              const ok = results.filter((result) => result.ok).length;
-                              notify(ok ? 'ok' : 'error', tf('{ok}/{total} girdi silindi.', { ok, total: results.length }));
-                              const rescan = await api.registryScan(regScopes);
-                              setRegIssues(rescan.issues);
-                              setRegStats(rescan.stats);
-                              setSelectedReg(new Set());
-                            });
-                          },
-                        });
-                      }}
-                    >
-                      <UiIcon label="Seçilenleri sil" />
-                      {t('Seçilenleri sil')}
-                    </button>
-                  </div>
-                </div>
-                <div className="filter-row">
-                  <span className="muted small">{t('Kapsamlar')}:</span>
-                  {REG_SCAN_SCOPES.map((scope) => {
-                    const active = regScopes.includes(scope);
-                    const label = REG_SCOPE_LABELS[scope];
-                    return (
-                      <label key={scope} className={`chip ${active ? 'chip-active' : ''}`}>
-                        <input
-                          type="checkbox"
-                          checked={active}
-                          onChange={() => setRegScopes((prev) => (active ? prev.filter((item) => item !== scope) : [...prev, scope]))}
-                        />{' '}
-                        <UiIcon label={label} />
-                        {t(label)}
-                      </label>
-                    );
-                  })}
-                </div>
-                <div className="filter-row">
-                  <span className="muted small">{t('Filtre')}:</span>
-                  {(
-                    [
-                      ['all', 'Tümü'],
-                      ['broken', 'Bozuk'],
-                      ['warning', 'Güvenlik uyarısı'],
-                      ['critical', 'Sistem kritik'],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button key={value} className={`chip ${regFilter === value ? 'chip-active' : ''}`} onClick={() => setRegFilter(value)}>
-                      <UiIcon label={label} />
-                      {t(label)}
-                    </button>
-                  ))}
-                </div>
-                {regStats && (
-                  <div className="stat-strip">
-                    <span>
-                      {t('İncelenen')}: <b>{regStats.scanned}</b>
-                    </span>
-                    <span>
-                      {t('Bulgular')}: <b>{regStats.findings}</b>
-                    </span>
-                    <span>
-                      {t('Korumalı sistem girdisi')}: <b>{regStats.protected}</b>
-                    </span>
-                    <span>
-                      {t('Sistem bileşeni')}: <b>{regStats.system}</b>
-                    </span>
-                    <span className="danger-text">
-                      {t('Bozuk')}: <b>{regStats.broken}</b>
-                    </span>
-                  </div>
-                )}
-                {regIssues.length > 0 && (
-                  <p className="muted small">
-                    {regIssues.some((issue) => issue.fixable)
-                      ? tf('{total} bulgu · {fixable} tanesi yedekli silmeye uygun; yalnızca bunlar seçilebilir.', {
-                          total: regIssues.length,
-                          fixable: regIssues.filter((issue) => issue.fixable).length,
-                        })
-                      : tf('{total} bulgu salt rapordur; güvenli silmeye uygun girdi yok. Tikler bu yüzden devre dışı.', {
-                          total: regIssues.length,
-                        })}
-                  </p>
-                )}
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th className="col-check">
-                          <input
-                            type="checkbox"
-                            disabled={!filteredRegIssues.some((issue) => issue.fixable)}
-                            checked={
-                              filteredRegIssues.some((issue) => issue.fixable) &&
-                              filteredRegIssues.filter((issue) => issue.fixable).every((issue) => selectedReg.has(regKey(issue)))
-                            }
-                            onChange={() =>
-                              toggleAll(
-                                filteredRegIssues.filter((issue) => issue.fixable),
-                                regKey,
-                                selectedReg,
-                                setSelectedReg,
-                              )
-                            }
-                          />
-                        </th>
-                        <th>{t('Kategori')}</th>
-                        <th>{t('Risk')}</th>
-                        <th>{t('Uygulama')}</th>
-                        <th>{t('Sorun')}</th>
-                        <th>{t('Öneri')}</th>
-                        <th>{t('Detay')}</th>
-                        <th>{t('Kök')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredRegIssues.map((issue) => {
-                        const categoryLabel = REG_SCOPE_LABELS[issue.category || 'uninstall'];
-                        const risk = issue.risk || 'warning';
-                        const riskClass =
-                          risk === 'critical' ? 'badge badge-danger' : risk === 'warning' ? 'badge badge-warn' : 'badge badge-green';
-                        return (
-                          <tr key={regKey(issue)}>
-                            <td>
-                              <input
-                                type="checkbox"
-                                disabled={!issue.fixable}
-                                title={issue.fixable ? t('Yedekli silmeye uygun') : t('Salt rapor; silinmez')}
-                                checked={selectedReg.has(regKey(issue))}
-                                onChange={() => toggle(setSelectedReg, regKey(issue))}
-                              />
-                            </td>
-                            <td>
-                              <span className="badge">
-                                <UiIcon label={categoryLabel} />
-                                {t(categoryLabel)}
-                              </span>
-                            </td>
-                            <td>
-                              <span className={riskClass}>{t(REG_RISK_LABELS[risk])}</span>
-                            </td>
-                            <td>
-                              <b>{issue.name}</b>
-                              {issue.system && <span className="badge badge-warn">{t('SİSTEM')}</span>}
-                            </td>
-                            <td>
-                              <span className="badge badge-warn">{t(issue.reason)}</span>
-                              {issue.signature && <span className="badge">{issue.signature}</span>}
-                            </td>
-                            <td className="small">{issue.recommendation ? t(issue.recommendation) : '—'}</td>
-                            <td className="mono small" title={issue.detail}>
-                              {issue.detail}
-                            </td>
-                            <td>
-                              <span className="badge">{issue.label}</span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {!filteredRegIssues.length && (
-                        <tr>
-                          <td colSpan={8} className="empty">
-                            {t('Bu filtreye uygun bulgu yok.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="muted small">{t('Rapor dışa aktarımı yalnızca kanıt kaydıdır; .reg yedeklerinin yerine geçmez.')}</p>
-              </section>
-            )}
-
-            {tab === 'schedule' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Zamanlanmış temizlik" />
-                      {t('Zamanlanmış temizlik')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Temizlik, güncelleme taraması ve paket yedeği planlarını etkinleştirin; görevler uygulama açıkken belirtilen saatte çalışır. Geri dönüşüm kutusu hiçbir temizlik planına dahil edilmez, güncellemeler zamanlanmış taramada otomatik kurulmaz.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      onClick={() => void run(t('Zamanlamalar yenileniyor'), async () => setSchedules(await api.scheduleList()))}
-                    >
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                  </div>
-                </div>
-                <div className="schedule-grid">
-                  {schedules.map((task) => (
-                    <div className="card schedule-card" key={task.id}>
-                      <div className="schedule-head">
-                        <span className="schedule-icon">
-                          <Glyph name={SCHEDULE_INFO[task.kind].icon} size={18} />
-                        </span>
-                        <div>
-                          <h3>
-                            <UiIcon icon="CalendarClock" />
-                            {t(task.name)}
-                          </h3>
-                          <p className="muted small">{t(SCHEDULE_INFO[task.kind].description)}</p>
-                        </div>
-                      </div>
-                      <Toggle
-                        label={t('Etkin')}
-                        hint={t('Zamanlayıcı yalnızca etkin planları çalıştırır.')}
-                        checked={task.enabled}
-                        onChange={(value) => updateSchedule(task.id, { enabled: value })}
-                      />
-                      <div className="setting-row compact">
-                        <div>
-                          <strong>{t('Saat')}</strong>
-                        </div>
-                        <input type="time" value={task.time} onChange={(event) => updateSchedule(task.id, { time: event.target.value })} />
-                      </div>
-                      {(task.kind === 'weekly-full' || task.kind === 'package-backup') && (
-                        <div className="setting-row compact">
-                          <div>
-                            <strong>{t('Haftanın günü')}</strong>
-                          </div>
-                          <select
-                            value={task.dayOfWeek ?? 0}
-                            onChange={(event) => updateSchedule(task.id, { dayOfWeek: Number(event.target.value) })}
-                          >
-                            {['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'].map((day, index) => (
-                              <option key={day} value={index}>
-                                {t(day)}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                      {task.kind === 'monthly-deep' && (
-                        <div className="setting-row compact">
-                          <div>
-                            <strong>{t('Ayın günü')}</strong>
-                          </div>
-                          <input
-                            type="number"
-                            min={1}
-                            max={28}
-                            value={task.dayOfMonth ?? 1}
-                            onChange={(event) =>
-                              updateSchedule(task.id, { dayOfMonth: Math.min(28, Math.max(1, Number(event.target.value))) })
-                            }
-                          />
-                        </div>
-                      )}
-                      {task.kind === 'custom' && (
-                        <div className="setting-row compact">
-                          <div>
-                            <strong>{t('Aralık (gün)')}</strong>
-                          </div>
-                          <input
-                            type="number"
-                            min={1}
-                            max={365}
-                            value={task.intervalDays ?? 7}
-                            onChange={(event) =>
-                              updateSchedule(task.id, { intervalDays: Math.min(365, Math.max(1, Number(event.target.value))) })
-                            }
-                          />
-                        </div>
-                      )}
-                      <dl className="summary compact">
-                        <div>
-                          <dt>{t('Son çalışma')}</dt>
-                          <dd className="small">{task.lastRun ? new Date(task.lastRun).toLocaleString() : '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>{t('Sonraki çalışma')}</dt>
-                          <dd className="small">{task.nextRun ? new Date(task.nextRun).toLocaleString() : '—'}</dd>
-                        </div>
-                      </dl>
-                      <button
-                        className="btn"
-                        onClick={() =>
-                          void run(tf('{name} çalıştırılıyor', { name: t(task.name) }), async () => {
-                            const result = await api.scheduleRun(task);
-                            notify(result.ran ? 'ok' : 'error', t(result.message));
-                            setSchedules(await api.scheduleList());
-                          })
-                        }
-                      >
-                        <UiIcon label="Şimdi çalıştır" />
-                        {t('Şimdi çalıştır')}
-                      </button>
-                    </div>
-                  ))}
-                  {!schedules.length && <p className="empty">{t('Zamanlama listesi yüklenemedi.')}</p>}
-                </div>
-              </section>
-            )}
-
-            {tab === 'search' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Uygulama ara ve indir" />
-                      {t('Uygulama ara ve indir')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Tüm paket kaynaklarında (winget, Chocolatey, npm, Scoop, pip, uv, Bun, .NET Tool, PSGallery) arama yapın; indirin veya doğrudan kurun.',
-                      )}
-                    </p>
-                  </div>
-                </div>
-                <form
-                  className="search-bar"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (!searchQuery.trim()) return;
-                    void run(t('Katalogda aranıyor'), async () => {
-                      setSearchResults(await api.packageSearch(searchQuery.trim()));
-                    });
-                  }}
-                >
-                  <input
-                    className="search big"
-                    placeholder={t('Örn. firefox, vscode, 7zip…')}
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                  />
-                  <button className="btn btn-primary" type="submit">
-                    <UiIcon label="Ara" />
-                    {t('Ara')}
-                  </button>
-                </form>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t('Uygulama')}</th>
-                        <th>{t('Kimlik')}</th>
-                        <th>{t('Sürüm')}</th>
-                        <th>{t('Kaynak')}</th>
-                        <th className="col-actions">{t('İşlem')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {searchResults.map((pkg) => (
-                        <tr key={pkgKey(pkg) + pkg.source}>
-                          <td>
-                            <div className="cell-app">
-                              <Avatar name={pkg.name} src={updateIcon(pkg, apps)} />
-                              <b>{pkg.name}</b>
-                            </div>
-                          </td>
-                          <td className="mono">{pkg.ident}</td>
-                          <td>{pkg.version || '—'}</td>
-                          <td>{pkg.source || 'winget'}</td>
-                          <td className="col-actions">
-                            <div className="row-actions">
-                              <button className="link-btn" onClick={() => void openPackageDetails(pkg)}>
-                                {t('Detay')}
-                              </button>
-                              <button
-                                className="link-btn"
-                                onClick={() =>
-                                  void run(t('İndiriliyor'), async () => {
-                                    const result = await api.wingetDownload(pkg.ident);
-                                    notify(result.ok ? 'ok' : 'info', result.message);
-                                  })
-                                }
-                              >
-                                <UiIcon label="İndir" />
-                                {t('İndir')}
-                              </button>
-                              <button
-                                className="link-btn primary"
-                                onClick={() =>
-                                  void installSoftware([{ name: pkg.name, ident: pkg.ident, category: 'Arama', description: pkg.version }])
-                                }
-                              >
-                                <UiIcon label="Kur" />
-                                {t('Kur')}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {!searchResults.length && (
-                        <tr>
-                          <td colSpan={5} className="empty">
-                            {t('Arama sonucu yok.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
-
-            {tab === 'contextmenu' && (
-              <section className="page narrow">
-                <div className="card settings-card">
-                  <h2>
-                    <UiIcon label="Sağ tık menüsü" />
-                    {t('Sağ tık menüsü')}
-                  </h2>
-                  <p className="muted small">
-                    {t('Windows 10 ve Windows 11 sağ tık menüleri arasında geçiş yapın. Değişiklik oturum açan kullanıcıya özgüdür.')}
-                  </p>
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Mevcut stil')}</strong>
-                      <small>
-                        {contextMenu?.style === 'windows10'
-                          ? t('Klasik menü (Windows 10)')
-                          : contextMenu?.style === 'windows11'
-                            ? t('Modern menü (Windows 11)')
-                            : t('Algılanamadı')}
-                      </small>
-                    </div>
-                    <span
-                      className={`badge ${contextMenu?.style === 'windows10' ? 'badge-green' : contextMenu?.style === 'windows11' ? 'badge-danger' : ''}`}
-                    >
-                      {contextMenu?.style === 'windows10' ? 'Windows 10' : contextMenu?.style === 'windows11' ? 'Windows 11' : '—'}
-                    </span>
-                  </div>
-                  <div className="row-actions">
-                    <button
-                      className="btn"
-                      disabled={contextMenu?.style === 'windows10'}
-                      onClick={() => applyContextMenuStyle('windows10')}
-                    >
-                      <UiIcon label="Windows 10 sağ tık menüsüne geç" />
-                      {t('Windows 10 sağ tık menüsüne geç')}
-                    </button>
-                    <button
-                      className="btn"
-                      disabled={contextMenu?.style === 'windows11'}
-                      onClick={() => applyContextMenuStyle('windows11')}
-                    >
-                      <UiIcon label="Windows 11 menüsüne geç" />
-                      {t('Windows 11 menüsüne geç')}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="card settings-card">
-                  <h2>
-                    <UiIcon label="Sağ tık menüsü eklentileri" />
-                    {t('Sağ tık menüsü eklentileri')}
-                  </h2>
-                  <p className="muted small">
-                    {t(
-                      'WinRAR, 7-Zip ve benzeri programların Gezgin sağ tık menüsüne eklediği girdileri buradan kapatabilirsiniz. Her değişiklikten önce .reg yedeği alınır.',
-                    )}
-                  </p>
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t('Eklenti')}</th>
-                          <th>{t('Konum')}</th>
-                          <th>{t('Tür')}</th>
-                          <th>{t('Durum')}</th>
-                          <th>{t('İşlem')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {shellExtensions.map((item) => (
-                          <tr key={item.id}>
-                            <td>
-                              <b>{item.label}</b>
-                              <div className="muted small mono">{item.name}</div>
-                            </td>
-                            <td>{item.location}</td>
-                            <td>{item.kind === 'shellex' ? t('Menü eklentisi') : t('Komut')}</td>
-                            <td>
-                              <span className={`badge ${item.enabled ? 'badge-green' : ''}`}>
-                                {item.strategy === 'unsupported' ? t('Desteklenmiyor') : item.enabled ? t('Etkin') : t('Kapalı')}
-                              </span>
-                            </td>
-                            <td>
-                              <button
-                                className="btn btn-small"
-                                disabled={shellExtensionBusy !== null || item.strategy === 'unsupported'}
-                                onClick={() => toggleShellExtension(item)}
-                              >
-                                <UiIcon label="Kapat" />
-                                {shellExtensionBusy === item.id ? '…' : item.enabled ? t('Kapat') : t('Aç')}
-                              </button>
                             </td>
                           </tr>
                         ))}
-                        {!shellExtensions.length && (
+                        {!filteredApps.length && (
                           <tr>
-                            <td colSpan={5} className="empty">
-                              {t('Sağ tık menüsü eklentisi bulunamadı.')}
+                            <td colSpan={6} className="empty">
+                              {t('Uygulama bulunamadı.')}
                             </td>
                           </tr>
                         )}
                       </tbody>
                     </table>
                   </div>
-                  <p className="muted small" style={{ marginTop: 10 }}>
-                    {t(
-                      'Sistem bileşenlerini kapatmak Gezgin özelliklerini gizleyebilir. Yedek dosyalarını içe aktararak geri alabilirsiniz.',
+                  <p className="muted small">
+                    {tf(
+                      'Toplam {count} uygulama listeleniyor. İkonlar kayıt defterinden; boyutlar EstimatedSize veya kurulum klasörü ölçümünden alınır.',
+                      { count: apps.length },
                     )}
                   </p>
-                </div>
-              </section>
-            )}
+                </section>
+              )}
 
-            {tab === 'processes' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon icon="Activity" />
-                      {t('İşlem Yöneticisi')}
-                    </h2>
-                    <p className="muted">{t('Çalışan işlemleri listeler. Yüksek CPU veya bellek kullanan işlemleri görebilirsiniz.')}</p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <input
-                      className="search"
-                      placeholder={t('İşlem, komut satırı veya kullanıcı ara…')}
-                      value={processQuery}
-                      onChange={(event) => setProcessQuery(event.target.value)}
-                    />
-                    <span className="badge">
-                      {visibleProcesses.length === processes.length ? processes.length : `${visibleProcesses.length}/${processes.length}`}
-                    </span>
-                    <button className="btn" disabled={processesLoading} onClick={() => void refreshProcesses()}>
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                  </div>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th aria-sort={processAriaSort('pid')}>
-                          <button
-                            type="button"
-                            className={`th-sort ${processSort.key === 'pid' ? 'active' : ''}`}
-                            onClick={() => toggleProcessSort('pid')}
-                          >
-                            {t('PID')}
-                            {processSortMark('pid')}
-                          </button>
-                        </th>
-                        <th aria-sort={processAriaSort('name')}>
-                          <button
-                            type="button"
-                            className={`th-sort ${processSort.key === 'name' ? 'active' : ''}`}
-                            onClick={() => toggleProcessSort('name')}
-                          >
-                            {t('İşlem')}
-                            {processSortMark('name')}
-                          </button>
-                        </th>
-                        <th aria-sort={processAriaSort('cpu')}>
-                          <button
-                            type="button"
-                            className={`th-sort ${processSort.key === 'cpu' ? 'active' : ''}`}
-                            onClick={() => toggleProcessSort('cpu')}
-                          >
-                            {t('CPU')}
-                            {processSortMark('cpu')}
-                          </button>
-                        </th>
-                        <th aria-sort={processAriaSort('memory')}>
-                          <button
-                            type="button"
-                            className={`th-sort ${processSort.key === 'memory' ? 'active' : ''}`}
-                            onClick={() => toggleProcessSort('memory')}
-                          >
-                            {t('Bellek')}
-                            {processSortMark('memory')}
-                          </button>
-                        </th>
-                        <th>{t('Komut Satırı')}</th>
-                        <th>{t('Kullanıcı')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleProcesses.map((proc) => (
-                        <ProcessRow key={proc.pid} proc={proc} />
-                      ))}
-                      {!visibleProcesses.length && !processesLoading && (
-                        <tr>
-                          <td colSpan={6} className="empty">
-                            {t(processes.length ? 'Filtreye uyan işlem yok.' : 'İşlem bulunamadı.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                {processesLoading && <p className="muted">{t('İşlemler yükleniyor…')}</p>}
-              </section>
-            )}
-
-            {tab === 'power' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon icon="Battery" />
-                      {t('Güç Planı')}
-                    </h2>
-                    <p className="muted">{t('Windows güç planlarını listeler ve aktif güç planını değiştirebilirsiniz.')}</p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button className="btn" disabled={powerLoading} onClick={() => void refreshPowerPlans()}>
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                  </div>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t('Güç Planı')}</th>
-                        <th>{t('GUID')}</th>
-                        <th>{t('Durum')}</th>
-                        <th>{t('İşlem')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {powerPlans.map((plan) => (
-                        <tr key={plan.guid}>
-                          <td>{plan.name}</td>
-                          <td className="mono small">{plan.guid}</td>
-                          <td>
-                            {plan.active ? (
-                              <span className="badge badge-green">{t('Aktif')}</span>
-                            ) : (
-                              <button className="btn btn-small" onClick={() => void setPowerPlan(plan.guid)}>
-                                {t('Etkinleştir')}
-                              </button>
-                            )}
-                          </td>
-                          <td></td>
-                        </tr>
-                      ))}
-                      {!powerPlans.length && !powerLoading && (
-                        <tr>
-                          <td colSpan={4} className="empty">
-                            {t('Güç planı bulunamadı.')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                {powerLoading && <p className="muted">{t('Güç planları yükleniyor…')}</p>}
-              </section>
-            )}
-
-            {tab === 'debugging' && (
-              <section className="page">
-                <div className="card">
-                  <h2>
-                    <UiIcon label="Hata Ayıklama" />
-                    {t('Hata Ayıklama')}
-                  </h2>
-                  <p className="muted small">
-                    {t(
-                      '"Kuruluşunuz tarafından yönetiliyor" bildirimini düzelten .reg dosyaları. Dosyayı kaydedip elle içe aktarabilir veya uygulayabilirsiniz. Uygulama öncesi ilgili anahtarların .reg yedeği alınır; yedek başarısız olursa değişiklik yapılmaz.',
-                    )}
-                  </p>
-                </div>
-                <div className="reg-grid">
-                  {managedFixes.map((fix) => (
-                    <div className="card settings-card" key={fix.id}>
-                      <div className="card-top">
-                        <h2 style={{ margin: 0 }}>
-                          <UiIcon icon="🐛" />
-                          {t(fix.title)}
-                        </h2>
-                        <span className="badge">{fix.bundled ? t('Paket dosyası') : t('Üretilen içerik')}</span>
-                      </div>
-                      <p className="muted small">{t(fix.description)}</p>
-                      <p className="muted small reg-warning">{t(fix.warning)}</p>
-                      <div className="setting-row">
-                        <div>
-                          <strong>{t('Dosya')}</strong>
-                          <small className="mono">{fix.fileName}</small>
-                        </div>
-                        <span className="muted small">
-                          {fix.keys.length} {t('ilke anahtarı')}
-                        </span>
-                      </div>
-                      <details>
-                        <summary>{t('.reg içeriğini göster')}</summary>
-                        <pre className="reg-preview">
-                          <code>{fix.content}</code>
-                        </pre>
-                      </details>
-                      <div className="row-actions">
-                        <button className="btn" onClick={() => saveRegFix(fix.id)}>
-                          <UiIcon label="Dosyayı kaydet" />
-                          {t('Dosyayı kaydet')}
-                        </button>
-                        <button className="btn btn-primary" onClick={() => applyRegFix(fix.id)}>
-                          <UiIcon label="Uygula" />
-                          {t('Uygula')}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {tab === 'settings' && settings && (
-              <section className="page narrow">
-                <header className="page-head">
-                  <div>
-                    <h2>
-                      <UiIcon label="Ayarlar" />
-                      {t('Ayarlar')}
-                    </h2>
-                    <p className="muted">{t('Uygulama, güvenlik ve görünüm tercihleri.')}</p>
-                  </div>
-                </header>
-                <div className="card settings-card">
-                  <h2>
-                    <UiIcon label="Genel ayarlar" />
-                    {t('Genel ayarlar')}
-                  </h2>
-                  <div className="setting-row">
+              {tab === 'bloatware' && (
+                <section className="page">
+                  <div className="toolbar">
                     <div>
-                      <strong>{t('Dil')}</strong>
-                      <small>{t('Arayüz dili. Değişiklik anında uygulanır.')}</small>
+                      <h2>
+                        <UiIcon label="Gereksiz Yazılım Temizleyici" />
+                        {t('Gereksiz Yazılım Temizleyici')}
+                      </h2>
+                      <p className="muted">{t('Windows ile birlikte gelen uygulamalar ve üretici (OEM) yazılımları listelenir.')}</p>
                     </div>
-                    <select value={lang} onChange={(event) => patchSettings({ language: event.target.value })}>
-                      {[...new Set(['tr', 'en', ...locales])].map((code) => (
-                        <option key={code} value={code}>
-                          {localeName(code, lang)}
-                          {code === 'tr' ? ' · Türkçe' : code === 'en' ? ' · English' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <p className="muted small">
-                    {t('Ek diller, çeviri klasörüne eklediğiniz JSON dosyalarından gelir; eksik çeviriler İngilizce gösterilir.')}
-                  </p>
-                  <button
-                    className="btn"
-                    onClick={() =>
-                      void api
-                        .localeFolder()
-                        .then((folder) => api.openPath(folder))
-                        .catch((error: Error) => notify('error', error.message))
-                    }
-                  >
-                    <UiIcon label="Çeviri klasörünü aç" />
-                    {t('Çeviri klasörünü aç')}
-                  </button>
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Tema')}</strong>
-                      <small>{t('Uygulama teması. Değişiklik anında uygulanır.')}</small>
-                    </div>
-                    <select value={settings.theme} onChange={(event) => applyTheme(event.target.value as Theme)}>
-                      <option value="windows11">{t('Açık Mod')}</option>
-                      <option value="fluent">{t('Koyu Mod')}</option>
-                      <option value="system">{t('Sistem')}</option>
-                    </select>
-                  </div>
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Aksan rengi')}</strong>
-                      <small>{t('Düğmeler, aktif öğeler ve ikonlar bu rengi izler.')}</small>
-                    </div>
-                    <div className="accent-picker" role="group" aria-label={t('Aksan rengi')}>
-                      {(Object.keys(ACCENTS) as AccentColor[]).map((accentId) => (
-                        <button
-                          key={accentId}
-                          type="button"
-                          className={`accent-swatch ${(settings.accent ?? 'amber') === accentId ? 'active' : ''}`}
-                          style={{ background: ACCENTS[accentId][appliedTheme === 'fluent' ? 'dark' : 'light'].accent }}
-                          aria-label={t(ACCENT_LABELS[accentId])}
-                          aria-pressed={(settings.accent ?? 'amber') === accentId}
-                          title={t(ACCENT_LABELS[accentId])}
-                          onClick={() => applyAccent(accentId)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Yazı boyutu')}</strong>
-                      <small>{t('Arayüz yazı tipi boyutunu değiştirir.')}</small>
-                    </div>
-                    <select
-                      value={settings.fontSize}
-                      onChange={(event) => {
-                        setSettings((prev) => (prev ? { ...prev, fontSize: event.target.value as 'small' | 'base' | 'large' } : prev));
-                        void api.setSettings({ fontSize: event.target.value as 'small' | 'base' | 'large' });
-                      }}
-                    >
-                      <option value="small">{t('Küçük')}</option>
-                      <option value="base">{t('Normal')}</option>
-                      <option value="large">{t('Büyük')}</option>
-                    </select>
-                  </div>
-                  <Toggle
-                    label={t('Otomatik tarama')}
-                    hint={t('Belirli aralıklarla malware ve kayıt defteri taraması yapar.')}
-                    checked={settings.autoScan}
-                    onChange={(value) => {
-                      setSettings((prev) => (prev ? { ...prev, autoScan: value } : prev));
-                      void api.setSettings({ autoScan: value });
-                    }}
-                  />
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Tarama aralığı')}</strong>
-                      <small>{t('Kaç saatte bir otomatik tarama yapılacağını belirtir.')}</small>
-                    </div>
-                    <select
-                      value={settings.autoScanInterval}
-                      disabled={!settings.autoScan}
-                      onChange={(event) => {
-                        const v = Number(event.target.value);
-                        setSettings((prev) => (prev ? { ...prev, autoScanInterval: v } : prev));
-                        void api.setSettings({ autoScanInterval: v });
-                      }}
-                    >
-                      <option value="1">1 saat</option>
-                      <option value="6">6 saat</option>
-                      <option value="12">12 saat</option>
-                      <option value="24">24 saat</option>
-                    </select>
-                  </div>
-                  <Toggle
-                    label={t('Açılışta güncellemeleri tara')}
-                    hint={t('Uygulama açıldığında winget güncellemelerini arar.')}
-                    checked={settings.autoUpdateScan}
-                    onChange={(value) => {
-                      setSettings((prev) => (prev ? { ...prev, autoUpdateScan: value } : prev));
-                      void api.setSettings({ autoUpdateScan: value });
-                    }}
-                  />
-                  <>
-                    <Toggle
-                      label={t('Kaldırma sonrası kalıntı taraması')}
-                      hint={t(
-                        'Üretici kaldırıcısı bitince dosya ve kayıt defteri kalıntılarını otomatik tarar; silme için ayrıca onay ister.',
-                      )}
-                      checked={settings.autoLeftoverScan}
-                      onChange={(value) => {
-                        setSettings((prev) => (prev ? { ...prev, autoLeftoverScan: value } : prev));
-                        void api.setSettings({ autoLeftoverScan: value });
-                      }}
-                    />
-                    <Toggle
-                      label={t('Değişiklik öncesi geri yükleme noktası')}
-                      hint={t(
-                        'Kaldırma, güncelleme ve sürücü kurulumundan önce Sistem Koruması geri yükleme noktası oluşturulur. Başarısız olursa işlem iptal edilir; kapatırsanız yalnızca mevcut yedekler kullanılır.',
-                      )}
-                      checked={settings.restorePointBeforeChanges}
-                      onChange={(value) => patchSettings({ restorePointBeforeChanges: value })}
-                    />
-                    <Toggle
-                      label={t('Sessiz kurulum/güncelleme')}
-                      hint={t('Mümkün olduğunda kurulum sihirbazlarını göstermeden tamamlar.')}
-                      checked={settings.silentInstall}
-                      onChange={(value) => {
-                        setSettings((prev) => (prev ? { ...prev, silentInstall: value } : prev));
-                        void api.setSettings({ silentInstall: value });
-                      }}
-                    />
-                    <Toggle
-                      label={t('Windows ile başlat')}
-                      hint={t('Oturum açıldığında uygulama otomatik çalışır.')}
-                      checked={settings.startWithWindows}
-                      onChange={(value) => {
-                        setSettings((prev) => (prev ? { ...prev, startWithWindows: value } : prev));
-                        void api.setSettings({ startWithWindows: value });
-                      }}
-                    />
-                    <Toggle
-                      label={t('Sistem tepsisinde başlat')}
-                      hint={t('Windows ile başlatıldığında pencere gösterilmez, simge tepside yer alır.')}
-                      checked={settings.startMinimizedToTray}
-                      onChange={(value) => {
-                        setSettings((prev) => (prev ? { ...prev, startMinimizedToTray: value } : prev));
-                        void api.setSettings({ startMinimizedToTray: value });
-                      }}
-                    />
-                  </>
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Kapatma davranışı')}</strong>
-                      <small>{t('Kapat düğmesi veya Alt+F4 ile ne yapılacağını belirler.')}</small>
-                    </div>
-                    <select
-                      value={settings.closeBehavior}
-                      onChange={(event) => patchSettings({ closeBehavior: event.target.value as Settings['closeBehavior'] })}
-                    >
-                      <option value="ask">{t('Her zaman sor')}</option>
-                      <option value="tray">{t('Sistem tepsisine küçült')}</option>
-                      <option value="quit">{t('Uygulamayı kapat')}</option>
-                    </select>
-                  </div>
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Sürücü')}</strong>
-                      <small>{t('Anasayfadaki boş alan kartında gösterilecek sürücü.')}</small>
-                    </div>
-                    <select
-                      value={settings.drive}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setSettings((prev) => (prev ? { ...prev, drive: value } : prev));
-                        void api.setSettings({ drive: value });
-                      }}
-                    >
-                      {drives.map((drive) => (
-                        <option key={drive} value={drive}>
-                          {drive}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="card settings-card">
-                  <div className="card-top">
-                    <h2 style={{ margin: 0 }}>
-                      <UiIcon label="Uygulama güncelleyici" />
-                      {t('Uygulama güncelleyici')}
-                    </h2>
-                    <div className="row-actions">
-                      <button className="btn" disabled={updateBusy} onClick={() => void checkAppUpdate(true)}>
-                        <UiIcon label="Güncelleme kontrol et" />
-                        {t('Güncelleme kontrol et')}
+                    <div className="toolbar-actions">
+                      <button className="btn" onClick={() => void run(t('Liste yenileniyor'), refreshBloatware)}>
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
                       </button>
-                      {downloadedUpdate?.path && (
-                        <button className="btn btn-primary" onClick={() => void installAppUpdate(downloadedUpdate.path!)}>
-                          <UiIcon label="İndirilen kurulumu başlat" />
-                          {t('İndirilen kurulumu başlat')}
-                        </button>
-                      )}
+                      <button className="btn btn-danger-ghost" disabled={!selectedBloatware.size} onClick={removeSelectedBloatware}>
+                        <UiIcon label="Seçilenleri kaldır" />
+                        {t('Seçilenleri kaldır')}
+                      </button>
                     </div>
                   </div>
-                  <p className="muted small">
-                    {t(
-                      'Uygulamanın kendi sürümünü kontrol eder. Yazılımları güncellemekten ayrıdır; winget güncellemeleri için Güncellemeler sekmesini kullanın.',
-                    )}
-                  </p>
-                  <dl className="summary">
-                    <div>
-                      <dt>{t('Mevcut sürüm')}</dt>
-                      <dd className="mono">{appUpdate?.currentVersion || '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('Son sürüm')}</dt>
-                      <dd className="mono">{appUpdate?.latestVersion || '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('Durum')}</dt>
-                      <dd>
-                        {appUpdate
-                          ? appUpdate.error
-                            ? t('Kontrol başarısız')
-                            : appUpdate.available
-                              ? t('Yeni sürüm var')
-                              : t('Güncel')
-                          : '—'}
-                      </dd>
-                    </div>
-                  </dl>
-                  {appUpdate?.notes && <p className="muted small">{appUpdate.notes}</p>}
-                  {appUpdate && <p className={appUpdate.error ? 'update-error small' : 'muted small'}>{appUpdate.message}</p>}
-                  {updateBusy && (
-                    <div className="update-progress">
-                      <div
-                        className="update-progress-track"
-                        role="progressbar"
-                        aria-label={updateDownloading ? t('Güncelleme indiriliyor') : t('Kontrol ediliyor...')}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={updateProgress?.percent ?? 0}
-                      >
-                        <span style={{ width: `${updateProgress?.percent ?? 0}%` }} />
-                      </div>
-                      <small className="muted">
-                        {updateDownloading
-                          ? updateProgress
-                            ? tf('%{percent} · {downloaded} / {total}', {
-                                percent: updateProgress.percent,
-                                downloaded: sizeText(updateProgress.downloaded),
-                                total: updateProgress.total ? sizeText(updateProgress.total) : '—',
-                              })
-                            : t('İndiriliyor...')
-                          : t('Kontrol ediliyor...')}
-                      </small>
-                    </div>
-                  )}
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Güncelleme kaynağı')}</strong>
-                      <small>
-                        {t(
-                          'Boş bırakılırsa varsayılan güncelleme kaynağı (GitHub Pages) kullanılır. HTTPS adresi veya yerel klasör yazabilirsiniz; HTTP adresleri güvenlik nedeniyle reddedilir.',
-                        )}
-                      </small>
-                    </div>
-                    <input
-                      className="search"
-                      value={updateSourceInput}
-                      placeholder={t('Örn. https://sunucu/guncelleme veya C:\\Yayin')}
-                      onChange={(event) => setUpdateSourceInput(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') patchSettings({ updateSource: updateSourceInput.trim() });
-                      }}
-                    />
-                  </div>
-                  <div className="inline-form">
-                    <button className="btn" onClick={() => patchSettings({ updateSource: updateSourceInput.trim() })}>
-                      <UiIcon label="Kaynağı kaydet" />
-                      {t('Kaynağı kaydet')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() => {
-                        setUpdateSourceInput(DEFAULT_UPDATE_SOURCE);
-                        patchSettings({ updateSource: DEFAULT_UPDATE_SOURCE });
-                      }}
-                    >
-                      <UiIcon label="Varsayılan kaynağa dön" />
-                      {t('Varsayılan kaynağa dön')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void api
-                          .pickFolders()
-                          .then((items) => {
-                            if (items[0]) {
-                              setUpdateSourceInput(items[0]);
-                              patchSettings({ updateSource: items[0] });
-                            }
-                          })
-                          .catch((error: Error) => notify('error', error.message))
-                      }
-                    >
-                      <UiIcon label="Klasör seç" />
-                      {t('Klasör seç')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void api
-                          .appUpdateFolder()
-                          .then((folder) => api.openPath(folder))
-                          .catch((error: Error) => notify('error', error.message))
-                      }
-                    >
-                      <UiIcon label="İndirilenler klasörü" />
-                      {t('İndirilenler klasörü')}
-                    </button>
-                  </div>
-                  <Toggle
-                    label={t('Açılışta uygulama güncellemesini kontrol et')}
-                    hint={t('Uygulama açıldığında yeni sürüm yayınlanmışsa onay sorar.')}
-                    checked={settings.updateCheckOnStartup}
-                    onChange={(value) => patchSettings({ updateCheckOnStartup: value })}
-                  />
-                </div>
 
-                <div className="card settings-card">
-                  <h2>
-                    <UiIcon label="Destek ve bağlantılar" />
-                    {t('Destek ve bağlantılar')}
-                  </h2>
-                  <p className="muted small">
-                    {t('Projeyi kullanmaya devam etmek için destek olabilir veya kaynak kodunu inceleyebilirsiniz.')}
-                  </p>
-                  <div className="settings-links">
-                    <button className="btn btn-primary" onClick={() => openLink(APP_LINKS.coffee)}>
-                      <UiIcon label="Destek ol" />
-                      {t('Buy me a coffee · Destek ol')}
-                    </button>
-                    <button className="btn" onClick={() => openLink(APP_LINKS.github)}>
-                      <UiIcon label="GitHub" />
-                      {t('GitHub deposu')}
-                    </button>
-                    <button className="btn" onClick={() => openLink(APP_LINKS.website)}>
-                      <UiIcon label="Web sitesi" />
-                      {t('Web sitesi')}
-                    </button>
-                  </div>
-                  <div className="license-box">
-                    <h3>
-                      <UiIcon label="Lisans ve telif hakkı" />
-                      {t('Lisans ve telif hakkı')}
-                    </h3>
+                  <div className="danger-zone danger-zone-page">
+                    <b>{t('DİKKAT — BU İŞLEM GERİ ALINAMAZ')}</b>
+                    <p>{t('Kaldırılan uygulamalar için yedek veya geri yükleme noktası oluşturulmaz.')}</p>
                     <p>
                       {t(
-                        'Bu yazılım MIT lisansı altında dağıtılır. Tüm telif hakları Pars Sistem Yöneticisi geliştiricilerine aittir. Kaynak kodunu GitHub deposunda inceleyebilirsiniz.',
+                        'Kaldırılan Windows uygulamaları ve OEM yazılımları Microsoft Store veya üretici web sitesi üzerinden yeniden yüklenebilir.',
                       )}
                     </p>
-                    <button className="link-btn" onClick={() => openLink(APP_LINKS.license)}>
-                      <UiIcon label="Lisans metnini aç" />
-                      {t('Lisans metnini aç')}
-                    </button>
                   </div>
-                </div>
 
-                <div className="card settings-card">
-                  <h2>
-                    <UiIcon label="Hariç Tutulanlar" />
-                    {t('Hariç Tutulanlar')}
-                  </h2>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th className="col-check">
+                            <input
+                              type="checkbox"
+                              checked={bloatware.length > 0 && selectedBloatware.size >= bloatware.length}
+                              onChange={() => toggleAll(bloatware, (item) => item.id, selectedBloatware, setSelectedBloatware)}
+                            />
+                          </th>
+                          <th>{t('Uygulama')}</th>
+                          <th>{t('Tür')}</th>
+                          <th>{t('Yayıncı')}</th>
+                          <th>{t('Açıklama')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {bloatware.map((item) => (
+                          <tr key={item.id}>
+                            <td>
+                              <input
+                                type="checkbox"
+                                checked={selectedBloatware.has(item.id)}
+                                onChange={() => toggle(setSelectedBloatware, item.id)}
+                              />
+                            </td>
+                            <td>
+                              <div className="cell-app">
+                                <Avatar name={item.name} src={appIconForName(item.name, apps)} />
+                                <b>{item.name}</b>
+                              </div>
+                              {item.version && <div className="muted small">{item.version}</div>}
+                            </td>
+                            <td>
+                              <span className={`badge ${item.kind === 'oem-app' ? 'badge-warn' : ''}`}>
+                                {item.kind === 'windows-app' ? t('Windows uygulaması') : t('OEM yazılımı')}
+                              </span>
+                            </td>
+                            <td>{item.publisher || '—'}</td>
+                            <td className="small">
+                              {item.reason}
+                              {item.provisioned && <div className="muted">{t('Yeni kullanıcılar için de kaldırılır.')}</div>}
+                            </td>
+                          </tr>
+                        ))}
+                        {!bloatware.length && (
+                          <tr>
+                            <td colSpan={5} className="empty">
+                              {t('Ön yüklü yazılım bulunamadı.')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                   <p className="muted small">
-                    {t('Bu klasörlerdeki dosyalar ve bu uzantılı dosyalar tarama, temizleme ve silme işlemlerinden tamamen çıkarılır.')}
+                    {tf('{count} yazılım listeleniyor. Kaldırma PowerShell ve winget ile yapılır.', { count: bloatware.length })}
                   </p>
+                </section>
+              )}
 
-                  <h3>
-                    <UiIcon label="Klasörler" />
-                    {t('Klasörler')}
-                  </h3>
-                  <div className="exclude-list">
-                    {settings.excludedFolders.map((folder) => (
-                      <div className="exclude-item" key={folder}>
-                        <code title={folder}>{folder}</code>
-                        <button
-                          className="link-btn danger"
-                          onClick={() => patchSettings({ excludedFolders: settings.excludedFolders.filter((item) => item !== folder) })}
-                        >
-                          <UiIcon label="Kaldır" />
-                          {t('Kaldır')}
-                        </button>
-                      </div>
-                    ))}
-                    {!settings.excludedFolders.length && <p className="muted small">{t('Hariç tutulan klasör yok.')}</p>}
-                  </div>
-                  <div className="inline-form">
-                    <input
-                      className="search"
-                      placeholder={t("Yol yazıp Ekle'ye basabilirsiniz veya klasör seçin.")}
-                      value={folderInput}
-                      onChange={(event) => setFolderInput(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') addFolders([folderInput]);
-                      }}
-                    />
-                    <button className="btn" onClick={() => addFolders([folderInput])}>
-                      <UiIcon label="Ekle" />
-                      {t('Ekle')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void api
-                          .pickFolders()
-                          .then(addFolders)
-                          .catch((error: Error) => notify('error', error.message))
-                      }
-                    >
-                      <UiIcon label="Klasör seç" />
-                      {t('Klasör seç')}
-                    </button>
-                  </div>
-
-                  <h3>
-                    <UiIcon label="Uzantılar" />
-                    {t('Uzantılar')}
-                  </h3>
-                  <div className="exclude-list chips">
-                    {settings.excludedExtensions.map((extension) => (
+              {tab === 'startup' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Başlangıç uygulamaları" />
+                        {t('Başlangıç uygulamaları')}
+                      </h2>
+                      <p className="muted">
+                        {t('Windows başlarken çalışan uygulamaları kapatıp açabilirsiniz. Değişiklikler anında geçerlidir.')}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
                       <button
-                        key={extension}
-                        className="chip chip-active"
-                        title={t('Kaldır')}
+                        className="btn"
+                        onClick={() => void run(t('Başlangıç listesi yenileniyor'), async () => setStartupItems(await api.startupList()))}
+                      >
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="stat-strip">
+                    <span>
+                      {t('Toplam')}: <b>{startupItems.length}</b>
+                    </span>
+                    <span>
+                      {t('Etkin')}: <b>{startupItems.filter((item) => item.enabled).length}</b>
+                    </span>
+                    <span>
+                      {t('Devre dışı')}: <b>{startupItems.filter((item) => !item.enabled).length}</b>
+                    </span>
+                  </div>
+                  <div className="card">
+                    <div className="card-head">
+                      <div>
+                        <h3>
+                          <UiIcon label="İlk 10 başlangıç uygulaması" />
+                          {t('İlk 10 başlangıç uygulaması')}
+                        </h3>
+                        <p className="muted small">{t('Önyükleme sonrası işlem başlangıç zamanı (yaklaşık).')}</p>
+                      </div>
+                      <button
+                        className="btn btn-small"
                         onClick={() =>
-                          patchSettings({ excludedExtensions: settings.excludedExtensions.filter((item) => item !== extension) })
+                          void run(t('Başlangıç zamanları yenileniyor'), async () => setStartupTimings(await api.startupTimings()))
                         }
                       >
-                        <UiIcon icon="Puzzle" />
-                        {extension} ×
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
                       </button>
-                    ))}
-                    {!settings.excludedExtensions.length && <p className="muted small">{t('Hariç tutulan uzantı yok.')}</p>}
+                    </div>
+                    <div className="timing-chart">
+                      {startupTimings.map((timing) => {
+                        const max = Math.max(1, startupTimings[startupTimings.length - 1]?.seconds ?? 1);
+                        return (
+                          <div className="timing-row" key={`${timing.processName}-${timing.seconds}`}>
+                            <span className="timing-label" title={timing.command}>
+                              {timing.name}
+                            </span>
+                            <div className="timing-track">
+                              <div className="timing-fill" style={{ width: `${Math.max(2, (timing.seconds / max) * 100)}%` }} />
+                            </div>
+                            <span className="mono small">{timing.seconds.toFixed(1)} sn</span>
+                          </div>
+                        );
+                      })}
+                      {!startupTimings.length && <p className="empty">{t('Başlangıç zamanı ölçülemedi.')}</p>}
+                    </div>
                   </div>
-                  <div className="inline-form">
-                    <input
-                      className="search"
-                      placeholder={t('Örn. .iso, .zip, .log — virgül veya boşlukla ayırın.')}
-                      value={extensionInput}
-                      onChange={(event) => setExtensionInput(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') addExtensions(extensionInput);
-                      }}
-                    />
-                    <button className="btn" onClick={() => addExtensions(extensionInput)}>
-                      <UiIcon label="Uzantı ekle" />
-                      {t('Uzantı ekle')}
-                    </button>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>{t('Uygulama')}</th>
+                          <th>{t('Komut')}</th>
+                          <th>{t('Konum')}</th>
+                          <th>{t('Kapsam')}</th>
+                          <th className="col-actions">{t('Durum')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {startupItems.map((item) => (
+                          <tr key={item.id} className={item.enabled ? undefined : 'muted'}>
+                            <td>
+                              <div className="cell-app">
+                                <Avatar name={item.name} src={appIconForName(item.name, apps)} />
+                                <b>{item.name}</b>
+                              </div>
+                            </td>
+                            <td className="mono small" title={item.command}>
+                              {item.command}
+                            </td>
+                            <td className="small">{t(item.location)}</td>
+                            <td>
+                              <span className="badge">{t(item.scope === 'user' ? 'Kullanıcı' : 'Sistem')}</span>
+                            </td>
+                            <td className="col-actions">
+                              <div className="row-actions">
+                                <button
+                                  className={`btn btn-small ${item.enabled ? 'btn-danger-ghost' : 'btn-primary'}`}
+                                  onClick={() =>
+                                    void run(t('Başlangıç ayarı güncelleniyor'), async () => {
+                                      const message = await api.startupSet(item, !item.enabled);
+                                      setStartupItems((prev) =>
+                                        prev.map((current) => (current.id === item.id ? { ...current, enabled: !item.enabled } : current)),
+                                      );
+                                      notify('ok', t(message));
+                                    })
+                                  }
+                                >
+                                  <UiIcon label="Kapat" />
+                                  {item.enabled ? t('Kapat') : t('Aç')}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                        {!startupItems.length && (
+                          <tr>
+                            <td colSpan={5} className="empty">
+                              {t('Henüz tarama yapılmadı veya başlangıç öğesi bulunamadı.')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
                   </div>
-                </div>
+                  <p className="muted small">{t('Devre dışı bırakılan girdiler yedeklenir; istediğiniz zaman geri açabilirsiniz.')}</p>
+                </section>
+              )}
 
-                <div className="card settings-card">
-                  <div className="card-top">
-                    <h2 style={{ margin: 0 }}>
-                      <UiIcon label="Gerekli bileşenler" />
-                      {t('Gerekli bileşenler')}
-                    </h2>
-                    <div className="row-actions">
+              {tab === 'firewall' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Güvenlik duvarı denetimi" />
+                        {t('Güvenlik duvarı denetimi')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Etkin gelen kurallar denetlenir; kapsamı geniş, programı eksik veya imzasız ikili dosyaları olanlar listelenir.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
                       <button
                         className="btn"
                         onClick={() =>
-                          void run(t('Sistem taraması tamamlandı.'), async () => {
-                            await refreshPrerequisites();
+                          void run(t('Güvenlik duvarı kuralları denetleniyor'), async () => setFirewallRules(await api.firewallScan()))
+                        }
+                      >
+                        <UiIcon label="Tara" />
+                        {t('Tara')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="stat-strip">
+                    <span>
+                      {t('Kritik')}: <b className="danger-text">{firewallCritical}</b>
+                    </span>
+                    <span>
+                      {t('Orta')}: <b className="warn-text">{firewallMedium}</b>
+                    </span>
+                    <span>
+                      {t('Toplam')}: <b>{firewallRules.length}</b>
+                    </span>
+                  </div>
+                  <div className="filter-row">
+                    {(
+                      [
+                        ['all', 'Tümü'],
+                        ['critical', 'Kritik'],
+                        ['medium', 'Orta'],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        className={`chip ${firewallFilter === value ? 'chip-active' : ''}`}
+                        onClick={() => setFirewallFilter(value)}
+                      >
+                        <UiIcon icon={value === 'all' ? 'SquareCheck' : value === 'critical' ? 'OctagonX' : 'TriangleAlert'} />
+                        {t(label)}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>{t('Kural')}</th>
+                          <th>{t('Program')}</th>
+                          <th>{t('Kapsam')}</th>
+                          <th>{t('İmza')}</th>
+                          <th>{t('Önem')}</th>
+                          <th>{t('Gerekçe')}</th>
+                          <th className="col-actions">{t('İşlem')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleFirewall.map((rule) => (
+                          <tr key={rule.id}>
+                            <td>
+                              <b>{rule.name}</b>
+                              <div className="muted small mono">{rule.id}</div>
+                            </td>
+                            <td className="small mono" title={rule.program}>
+                              {rule.program || '—'}
+                            </td>
+                            <td className="small">
+                              <div>
+                                {t('Uzak')}: {rule.remoteAddress || 'Any'}
+                              </div>
+                              <div>
+                                {t('Yerel port')}: {rule.localPort || 'Any'}
+                              </div>
+                              <div>
+                                {t('Uzak port')}: {rule.remotePort || 'Any'}
+                              </div>
+                            </td>
+                            <td className="small">{t(rule.signature)}</td>
+                            <td>
+                              <span className={`badge ${rule.severity === 'critical' ? 'badge-danger' : 'badge-warn'}`}>
+                                {t(rule.severity === 'critical' ? 'KRİTİK' : 'ORTA')}
+                              </span>
+                            </td>
+                            <td className="small">{rule.reasons.map((reason) => t(reason)).join(', ')}</td>
+                            <td className="col-actions">
+                              <div className="row-actions">
+                                <button
+                                  className="link-btn"
+                                  onClick={() =>
+                                    setConfirm({
+                                      title: t('Kuralı devre dışı bırak'),
+                                      message: tf(
+                                        '"{name}" adlı güvenlik duvarı kuralı devre dışı bırakılacak. Değişiklik anında geçerlidir.',
+                                        { name: rule.name },
+                                      ),
+                                      options: [
+                                        { label: t('Vazgeç'), value: 'cancel' },
+                                        { label: t('Devre dışı bırak'), value: 'disable', kind: 'danger' },
+                                      ],
+                                      onChoose: (value) => {
+                                        if (value !== 'disable') return;
+                                        void run(t('Kural güncelleniyor'), async () => {
+                                          notify('ok', t(await api.firewallSet(rule.id, false)));
+                                          setFirewallRules((prev) => prev.filter((item) => item.id !== rule.id));
+                                        });
+                                      },
+                                    })
+                                  }
+                                >
+                                  <UiIcon label="Devre dışı bırak" />
+                                  {t('Devre dışı bırak')}
+                                </button>
+                                <button
+                                  className="link-btn danger"
+                                  onClick={() =>
+                                    setConfirm({
+                                      title: t('Kuralı sil'),
+                                      message: tf('"{name}" adlı kural silinecek. Silmeden önce JSON yedeği alınacak.\nYedekler: {path}', {
+                                        name: rule.name,
+                                        path: firewallBackupPath || '%LOCALAPPDATA%\\ParsSistemYoneticisi\\firewall_backups',
+                                      }),
+                                      options: [
+                                        { label: t('Vazgeç'), value: 'cancel' },
+                                        { label: t('Yedekle ve sil'), value: 'delete', kind: 'danger' },
+                                      ],
+                                      onChoose: (value) => {
+                                        if (value !== 'delete') return;
+                                        void run(t('Kural siliniyor'), async () => {
+                                          notify('ok', t(await api.firewallDelete(rule.id)));
+                                          setFirewallRules((prev) => prev.filter((item) => item.id !== rule.id));
+                                        });
+                                      },
+                                    })
+                                  }
+                                >
+                                  <UiIcon label="Sil" />
+                                  {t('Sil')}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                        {!visibleFirewall.length && (
+                          <tr>
+                            <td colSpan={7} className="empty">
+                              {t('Henüz tarama yapılmadı veya bu filtreye uygun kural bulunamadı.')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="muted small">
+                    {t('Devre dışı bırakılan kurallar listeden kalkar; yeniden açmak için Windows Güvenlik Duvarı konsolunu kullanın.')}
+                  </p>
+                </section>
+              )}
+
+              {tab === 'malware' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Kötü amaçlı yazılım taraması" />
+                        {t('Kötü amaçlı yazılım taraması')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Çoklu motorlu yerel denetim: imzalar, sezgisel analiz, betik analizi, sistem bütünlüğü, kalıcılık, Defender, HOSTS/DNS ve tarayıcı eklentileri.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button className="btn btn-primary" disabled={!malwareEngines.length || !!busy} onClick={startMalwareScan}>
+                        <UiIcon label="Taramayı başlat" />
+                        {t('Taramayı başlat')}
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={!busy || !malwareProgress || malwareProgress.status === 'cancelled'}
+                        onClick={() => {
+                          api.cancelMalwareScan(malwareRequestId.current);
+                          setMalwareProgress((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
+                        }}
+                      >
+                        <UiIcon label="Taramayı iptal et" />
+                        {t(malwareProgress?.status === 'cancelled' ? 'İptal ediliyor…' : 'Taramayı iptal et')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="filter-row">
+                    {MALWARE_ENGINES.map((engine) => (
+                      <button
+                        key={engine.id}
+                        className={`chip ${malwareEngines.includes(engine.id) ? 'chip-active' : ''}`}
+                        onClick={() =>
+                          setMalwareEngines((prev) =>
+                            prev.includes(engine.id) ? prev.filter((id) => id !== engine.id) : [...prev, engine.id],
+                          )
+                        }
+                      >
+                        <UiIcon icon="Shield" />
+                        {t(engine.label)}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="muted small">
+                    {t(
+                      'Tarama salt okunurdur; karantina ve silme yalnızca seçtiğiniz dosyalara, açık onayla ve Windows’ta uygulanır. İşlem sonlandırma ve kayıt defteri yazma yapılmaz. Antivirüs yerine geçmez.',
+                    )}
+                  </p>
+                  {malwareProgress && busy && (
+                    <div className="scan-progress">
+                      <div className="scan-progress-head">
+                        <span>
+                          {t(MALWARE_ENGINES.find((engine) => engine.id === malwareProgress.engine)?.label ?? malwareProgress.engine)} ·{' '}
+                          {t(
+                            malwareProgress.status === 'running'
+                              ? 'Tehdit taraması sürüyor'
+                              : malwareProgress.status === 'cancelled'
+                                ? 'İptal ediliyor…'
+                                : 'Tarama tamamlandı.',
+                          )}
+                        </span>
+                        <span>
+                          {malwareProgress.index}/{malwareProgress.total} · {t('Taranan')}: {malwareProgress.scanned} · {t('Toplam bulgu')}:{' '}
+                          {malwareProgress.findings}
+                        </span>
+                      </div>
+                      <div className="progress-track">
+                        <div
+                          className="progress-fill"
+                          style={{ width: `${Math.round((malwareProgress.index / Math.max(1, malwareProgress.total)) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  {malwareResult && (
+                    <>
+                      <div className="stat-strip">
+                        <span>
+                          {t('Toplam bulgu')}: <b>{malwareFindings.length}</b>
+                        </span>
+                        <span>
+                          {t('Kritik')}:{' '}
+                          <b className="danger-text">{malwareFindings.filter((item) => item.severity === 'critical').length}</b>
+                        </span>
+                        <span>
+                          {t('Orta')}: <b className="warn-text">{malwareFindings.filter((item) => item.severity === 'medium').length}</b>
+                        </span>
+                        <span>
+                          {t('Taranan')}: <b>{malwareInspected}</b>
+                        </span>
+                        <span>
+                          {t('Gösterilen')}: <b>{visibleMalware.length}</b>
+                        </span>
+                        <span>
+                          {t('Süre')}: <b>{(malwareResult.durationMs / 1000).toFixed(1)} sn</b>
+                        </span>
+                      </div>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>{t('Motor sonuçları')}</th>
+                              <th>{t('Taranan')}</th>
+                              <th>{t('Bulgu sayısı')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {malwareEngines.map((id) => (
+                              <tr key={id}>
+                                <td>{t(MALWARE_ENGINES.find((engine) => engine.id === id)?.label ?? id)}</td>
+                                <td>{malwareResult.scanned[id] ?? 0}</td>
+                                <td>{malwareFindings.filter((finding) => finding.engine === id).length}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="filter-row">
+                        <span className="muted small">{t('Bulgu filtresi')}:</span>
+                        {MALWARE_SEVERITY_FILTERS.map((filter) => (
+                          <button
+                            key={filter.id}
+                            className={`chip ${malwareFilter === filter.id ? 'chip-active' : ''}`}
+                            onClick={() => setMalwareFilter(filter.id)}
+                          >
+                            {t(filter.label)}
+                          </button>
+                        ))}
+                        <input
+                          className="search"
+                          placeholder={t('Bulgu ara…')}
+                          value={malwareQuery}
+                          onChange={(event) => setMalwareQuery(event.target.value)}
+                        />
+                        <button className="btn btn-small" disabled={!visibleMalware.length} onClick={() => exportMalwareReport('json')}>
+                          <UiIcon label="Rapor dışa aktar" />
+                          {t('JSON raporu')}
+                        </button>
+                        <button className="btn btn-small" disabled={!visibleMalware.length} onClick={() => exportMalwareReport('txt')}>
+                          <UiIcon label="Rapor dışa aktar" />
+                          {t('TXT raporu')}
+                        </button>
+                      </div>
+                      <div className="filter-row">
+                        <button className="btn btn-small" disabled={!selectedMalware.size || !!busy} onClick={quarantineSelected}>
+                          <UiIcon label="Karantinaya al" />
+                          {t('Karantinaya al')}
+                        </button>
+                        <button
+                          className="btn btn-small btn-danger-ghost"
+                          disabled={!selectedMalware.size || !!busy}
+                          onClick={deleteSelectedFindings}
+                        >
+                          <UiIcon label="Kalıcı sil" />
+                          {t('Kalıcı sil')}
+                        </button>
+                        <span className="muted small">{t('Dosya yolu olmayan bulgular işleme alınmaz.')}</span>
+                      </div>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th className="col-check">
+                                <input
+                                  type="checkbox"
+                                  checked={
+                                    visibleMalware.some((item) => item.path) &&
+                                    malwareTargets(selectedMalware).length === visibleMalware.filter((item) => item.path).length
+                                  }
+                                  onChange={() =>
+                                    setSelectedMalware(new Set(visibleMalware.filter((item) => item.path).map((item) => item.id)))
+                                  }
+                                />
+                              </th>
+                              <th>{t('Önem')}</th>
+                              <th>{t('Motor')}</th>
+                              <th>{t('Bulgu')}</th>
+                              <th>{t('Detay')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {visibleMalware.map((finding) => (
+                              <tr key={finding.id}>
+                                <td>
+                                  <input
+                                    type="checkbox"
+                                    disabled={!finding.path}
+                                    checked={selectedMalware.has(finding.id)}
+                                    onChange={() => toggle(setSelectedMalware, finding.id)}
+                                  />
+                                </td>
+                                <td>
+                                  <span
+                                    className={`badge ${finding.severity === 'critical' ? 'badge-danger' : finding.severity === 'medium' ? 'badge-warn' : ''}`}
+                                  >
+                                    {t(
+                                      finding.severity === 'critical'
+                                        ? 'KRİTİK'
+                                        : finding.severity === 'medium'
+                                          ? 'ORTA'
+                                          : finding.severity === 'low'
+                                            ? 'Düşük'
+                                            : 'Bilgi',
+                                    )}
+                                  </span>
+                                </td>
+                                <td className="small">
+                                  {t(MALWARE_ENGINES.find((engine) => engine.id === finding.engine)?.label ?? finding.engine)}
+                                </td>
+                                <td>
+                                  <b>{translateMalwareTitle(finding.title, lang)}</b>
+                                  {finding.path && <div className="muted small mono">{finding.path}</div>}
+                                </td>
+                                <td className="small">{translateMalwareDetail(finding.detail, lang)}</td>
+                              </tr>
+                            ))}
+                            {!visibleMalware.length && (
+                              <tr>
+                                <td colSpan={5} className="empty">
+                                  {t(malwareFindings.length ? 'Filtrelenmiş bulgu yok.' : 'Seçilen motorlarda şüpheli bulgu bulunamadı.')}
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="filter-row">
+                        <b>{t('Karantina')}</b>
+                        <span className="muted small">{t('Karantinadaki dosyalar geri yüklenebilir veya kalıcı silinebilir.')}</span>
+                        <button className="btn btn-small" disabled={!selectedQuarantine.size || !!busy} onClick={restoreSelectedQuarantine}>
+                          <UiIcon label="Geri yükle" />
+                          {t('Geri yükle')}
+                        </button>
+                        <button
+                          className="btn btn-small btn-danger-ghost"
+                          disabled={!selectedQuarantine.size || !!busy}
+                          onClick={deleteSelectedQuarantine}
+                        >
+                          <UiIcon label="Karantinayı temizle" />
+                          {t('Karantinayı temizle')}
+                        </button>
+                      </div>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th className="col-check">
+                                <input
+                                  type="checkbox"
+                                  checked={quarantineItems.length > 0 && selectedQuarantine.size === quarantineItems.length}
+                                  onChange={() => toggleAll(quarantineItems, (item) => item.id, selectedQuarantine, setSelectedQuarantine)}
+                                />
+                              </th>
+                              <th>{t('Dosya')}</th>
+                              <th>{t('Özgün konum')}</th>
+                              <th>{t('Motor')}</th>
+                              <th>{t('Karantina tarihi')}</th>
+                              <th>{t('Boyut')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {quarantineItems.map((item) => (
+                              <tr key={item.id}>
+                                <td>
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedQuarantine.has(item.id)}
+                                    onChange={() => toggle(setSelectedQuarantine, item.id)}
+                                  />
+                                </td>
+                                <td className="small">{item.name}</td>
+                                <td className="small mono">{item.path}</td>
+                                <td className="small">
+                                  {t(MALWARE_ENGINES.find((engine) => engine.id === item.engine)?.label ?? item.engine)}
+                                </td>
+                                <td className="small">{new Date(item.quarantinedAt).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US')}</td>
+                                <td className="mono small">{sizeText(item.size)}</td>
+                              </tr>
+                            ))}
+                            {!quarantineItems.length && (
+                              <tr>
+                                <td colSpan={6} className="empty">
+                                  {t('Karantinada dosya yok.')}
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
+
+              {tab === 'disk' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Disk temizleme" />
+                        {t('Disk temizleme')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Kategoriler sabittir; Tara yalnızca boyutları günceller. Seçtiklerinizi temizleyin; kilitli dosyalar atlanır ve klasörlerin kendisi silinmez.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void run(t('Disk taranıyor'), async () => {
+                            setDiskTargets(await api.diskScan());
+                            setDiskScanned(true);
                           })
                         }
                       >
@@ -6993,549 +4933,235 @@ export default function App() {
                       </button>
                       <button
                         className="btn"
-                        disabled={!settings.enterpriseSilentPrereqs || Boolean(prereqBusy)}
-                        onClick={() => void run(t('Kurumsal kurulum sürüyor'), () => runEnterprisePrerequisites())}
+                        onClick={() =>
+                          void api
+                            .diskCleanupLogPath()
+                            .then((file) => api.openPath(file))
+                            .catch((error: Error) => notify('error', error.message))
+                        }
                       >
-                        <UiIcon label="Kurumsal kurulumu çalıştır" />
-                        {t('Kurumsal kurulumu çalıştır')}
+                        <UiIcon label="Temizlik kaydını aç" />
+                        {t('Temizlik kaydını aç')}
+                      </button>
+                      <button
+                        className="btn btn-danger-ghost"
+                        disabled={!selectedDisk.size}
+                        onClick={() => {
+                          const names = diskTargets.filter((item) => selectedDisk.has(item.key)).map((item) => item.name);
+                          setConfirm({
+                            title: t('Disk temizleme onayı'),
+                            message: tf(
+                              '{names} kategorisi temizlenecek.\n\nBu işlem kalıcıdır. Geri Dönüşüm Kutusu seçiliyse şu sürücülerin kutusu boşaltılacaktır: {drives}',
+                              {
+                                names: names.join(', '),
+                                drives: [...recycleDrives].join(', ') || t('sistem sürücüsü'),
+                              },
+                            ),
+                            options: [
+                              { label: t('Vazgeç'), value: 'cancel' },
+                              { label: t('Temizle'), value: 'clean', kind: 'danger' },
+                            ],
+                            onChoose: (value) => {
+                              if (value === 'clean')
+                                void run(t('Disk temizleniyor'), async () => {
+                                  const results = await api.diskClean([...selectedDisk], [...recycleDrives]);
+                                  const ok = results.filter((result) => result.ok).length;
+                                  notify(ok ? 'ok' : 'error', tf('{ok}/{total} kategori temizlendi.', { ok, total: results.length }));
+                                  setDiskTargets(await api.diskScan());
+                                  setDiskScanned(true);
+                                  setSelectedDisk(new Set());
+                                });
+                            },
+                          });
+                        }}
+                      >
+                        <UiIcon label="Seçilenleri temizle" />
+                        {t('Seçilenleri temizle')}
+                      </button>
+                    </div>
+                  </div>
+                  {diskScanned && (
+                    <div className="notice disk-scan-summary" aria-live="polite">
+                      <div>
+                        <b>{tf('Tarama tamamlandı: toplam {size} temizlenebilir alan bulundu.', { size: sizeText(diskTotalSize) })}</b>
+                        <p className="muted">
+                          {tf('Seçili {count} kategori: {size}', { count: selectedDisk.size, size: sizeText(selectedDiskSize) })}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <div className="notice recycle-drives">
+                    <div>
+                      <b>{t('Geri Dönüşüm Kutusu sürücüleri')}</b>
+                      <p className="muted">{t('Kutu boşaltma işlemi yalnızca işaretli sürücülerde uygulanır.')}</p>
+                    </div>
+                    <div className="chips">
+                      {drives.map((drive) => (
+                        <button
+                          key={drive}
+                          className={`chip ${recycleDrives.has(drive) ? 'active' : ''}`}
+                          onClick={() => toggle(setRecycleDrives, drive)}
+                        >
+                          <UiIcon icon="HardDrive" />
+                          {drive}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th className="col-check">
+                            <input
+                              type="checkbox"
+                              checked={diskTargets.length > 0 && selectedDisk.size === diskTargets.length}
+                              onChange={() => toggleAll(diskTargets, (item) => item.key, selectedDisk, setSelectedDisk)}
+                            />
+                          </th>
+                          <th>{t('Kategori')}</th>
+                          <th>{t('Açıklama')}</th>
+                          <th>{t('Durum')}</th>
+                          <th>{t('Boyut')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {diskTargets.map((item) => (
+                          <tr key={item.key}>
+                            <td>
+                              <input
+                                type="checkbox"
+                                checked={selectedDisk.has(item.key)}
+                                onChange={() => toggle(setSelectedDisk, item.key)}
+                              />
+                            </td>
+                            <td>
+                              <b>{item.name}</b>
+                              {item.needsAdmin && <span className="badge badge-warn">{t('yönetici')}</span>}
+                            </td>
+                            <td className="muted">{item.description}</td>
+                            <td>
+                              {item.available ? (
+                                <span className="badge badge-green">
+                                  {item.count ? tf('{count} öğe', { count: item.count }) : t('hazır')}
+                                </span>
+                              ) : (
+                                <span className="badge">{t('yok')}</span>
+                              )}
+                            </td>
+                            <td className="mono">{item.available ? sizeText(item.size) : '—'}</td>
+                          </tr>
+                        ))}
+                        {!diskTargets.length && (
+                          <tr>
+                            <td colSpan={5} className="empty">
+                              {t('Kategoriler yükleniyor…')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
+              {tab === 'drivers' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Sürücü yönetimi" />
+                        {t('Sürücü yönetimi')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Kurulu sürücüler listelenir; Windows Update üzerinden sürücü güncellemeleri taranır. Kurulumdan önce yedek alınabilir.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button className="btn" onClick={() => void run(t('Sürücüler taranıyor'), refreshDrivers)}>
+                        <UiIcon label="Tara" />
+                        {t('Tara')}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void run(t('Sürücüler yedekleniyor'), async () => {
+                            const result = await api.driversBackup();
+                            notify(result.ok ? 'ok' : 'error', result.message);
+                          })
+                        }
+                      >
+                        <UiIcon label="Yedek al" />
+                        {t('Yedek al')}
                       </button>
                       <button
                         className="btn btn-primary"
-                        disabled={!prerequisites.some((item) => !item.installed && item.installable) || Boolean(prereqBusy)}
-                        onClick={() => requestPrerequisiteInstall(prerequisites)}
+                        disabled={!driverScan?.updates.length || !selectedDrivers.size}
+                        onClick={() => {
+                          const chosen = driverScan?.updates.filter((item) => selectedDrivers.has(item.id)) ?? [];
+                          void run(tf('{count} sürücü güncelleniyor', { count: chosen.length }), async () => {
+                            if (
+                              !(await ensureRestorePoint()) &&
+                              !window.confirm(
+                                t('Geri yükleme noktası oluşturulamadı. Sürücü güncellemelerine yine de devam etmek istiyor musunuz?'),
+                              )
+                            ) {
+                              return;
+                            }
+                            const results = await api.driversInstall(
+                              chosen.map((item) => item.id),
+                              driverBackupBefore,
+                            );
+                            const ok = results.filter((result) => result.ok).length;
+                            notify(ok ? 'ok' : 'error', tf('{ok}/{total} güncelleme tamamlandı.', { ok, total: results.length }));
+                            if (results.some((result) => result.rebootRequired))
+                              notify('info', t('Değişikliklerin tamamlanması için yeniden başlatma gerekiyor.'));
+                            await refreshDrivers();
+                          });
+                        }}
                       >
-                        <UiIcon label="Eksikleri kur" />
-                        {t('Eksikleri kur')}
+                        <UiIcon label="Seçilenleri kur" />
+                        {t('Seçilenleri kur')}
                       </button>
                     </div>
                   </div>
-                  <p className="muted small">
-                    {t(
-                      'Yerel bileşenleri ve paket yöneticilerini tarar. Kurulumlar açık onayla başlar; kurumsal mod açıksa eksik paket yöneticileri açılışta sessizce kurulur.',
-                    )}
-                  </p>
-                  <Toggle
-                    label={t('Kurumsal sessiz kurulum')}
-                    hint={t('Açık olduğunda eksik paket yöneticileri açılışta onay sormadan arka planda kurulur. Varsayılan kapalıdır.')}
-                    checked={settings.enterpriseSilentPrereqs}
-                    onChange={(value) => patchSettings({ enterpriseSilentPrereqs: value })}
-                  />
-                  <div className="prereq-list">
-                    {prerequisites.map((item) => (
-                      <div className="prereq-item" key={item.id}>
-                        <div>
-                          <strong>{item.name}</strong>
-                          <small>{item.description}</small>
-                          <small className="mono">{item.version || '—'}</small>
-                        </div>
-                        <div className="prereq-meta">
-                          <span className={`badge ${item.installed ? 'badge-green' : 'badge-danger'}`}>
-                            {item.installed ? t('Kurulu') : t('Eksik')}
-                          </span>
-                          <span className="muted small">{item.required ? t('Zorunlu') : t('İsteğe bağlı')}</span>
-                          <span className="muted small">{item.bundled ? t('Gömülü onarım betiği') : t('İnternetten indir')}</span>
-                          {!item.installed && item.installable && (
-                            <button
-                              className="link-btn primary"
-                              disabled={Boolean(prereqBusy)}
-                              onClick={() => requestPrerequisiteInstall([item])}
-                            >
-                              <UiIcon label="Kur" />
-                              {prereqBusy === item.id ? '…' : t('Kur')}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                    {!prerequisites.length && <p className="muted small">…</p>}
-                  </div>
-                </div>
-
-                <>
-                  <div className="card settings-card">
-                    <h2>
-                      <UiIcon label="Kayıt defteri .reg yedeği" />
-                      {t('Kayıt defteri .reg yedeği')}
-                    </h2>
-                    <p className="muted small">{t('Silinen kayıt girdileri için .reg yedekleri bu klasöre yazılır.')}</p>
-                    <div className="setting-row path-setting">
-                      <code className="path-value" title={backupPath}>
-                        {backupPath || '—'}
-                      </code>
-                      <button className="btn" disabled={!backupPath} onClick={() => void api.openPath(backupPath)}>
-                        <UiIcon label="Yedek klasörünü aç" />
-                        {t('Yedek klasörünü aç')}
-                      </button>
+                  {driverScan && (
+                    <div className="stat-strip">
+                      <span>
+                        {t('Kurulu sürücü')}: <b>{driverScan.installed.length}</b>
+                      </span>
+                      <span className="danger-text">
+                        {t('Güncellemeler')}: <b>{driverScan.updates.length}</b>
+                      </span>
+                      <span>
+                        {t('Yönetici')}: <b>{t(driverScan.isAdmin ? 'evet' : 'hayır')}</b>
+                      </span>
                     </div>
-                  </div>
-                  <div className="card settings-card">
-                    <h2>
-                      <UiIcon label="Güvenlik duvarı kural yedeği" />
-                      {t('Güvenlik duvarı kural yedeği')}
-                    </h2>
-                    <p className="muted small">{t('Silinen güvenlik duvarı kurallarının JSON yedekleri bu klasöre yazılır.')}</p>
-                    <div className="setting-row path-setting">
-                      <code className="path-value" title={firewallBackupPath}>
-                        {firewallBackupPath || '—'}
-                      </code>
-                      <button className="btn" disabled={!firewallBackupPath} onClick={() => void api.openPath(firewallBackupPath)}>
-                        <UiIcon label="Yedek klasörünü aç" />
-                        {t('Yedek klasörünü aç')}
-                      </button>
-                    </div>
-                  </div>
-                </>
-                <div className="card settings-card">
-                  <h2>
-                    <UiIcon label="winget durumu" />
-                    {t('winget durumu')}
-                  </h2>
-                  <dl className="summary">
-                    <div>
-                      <dt>{t('Durum')}</dt>
-                      <dd>{settings.wingetAvailable ? t('Kullanılabilir') : t('Bulunamadı')}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('Sürüm')}</dt>
-                      <dd className="mono">{settings.wingetVersion || '—'}</dd>
-                    </div>
-                  </dl>
-                  <p className="muted small">
-                    {t('Uygulama yönetici izinleriyle çalışır; winget bilgisi yalnızca bu bölümde gösterilir.')}
-                  </p>
-                  <button
-                    className="btn"
-                    onClick={() =>
-                      void run(t('Kaynaklar güncelleniyor'), async () => {
-                        const code = await api.wingetSourceUpdate();
-                        notify(
-                          code === 0 ? 'ok' : 'error',
-                          code === 0 ? t('winget kaynakları güncellendi.') : tf('Kaynak güncelleme hatası (kod {code}).', { code }),
-                        );
-                        await refreshSettings();
-                      })
-                    }
-                  >
-                    <UiIcon label="Kaynakları güncelle" />
-                    {t('Kaynakları güncelle')}
-                  </button>
-                </div>
-                <div className="card settings-card">
-                  <div className="card-top">
-                    <h2 style={{ margin: 0 }}>
-                      <UiIcon label="Son işlemler" />
-                      {t('Son işlemler')}
-                    </h2>
-                    <button className="link-btn" onClick={() => setLogs([])}>
-                      <UiIcon label="Temizle" />
-                      {t('Temizle')}
-                    </button>
-                  </div>
-                  <div className="mini-list">
-                    {logs
-                      .slice(-12)
-                      .reverse()
-                      .map((entry, index) => (
-                        <div key={`${entry.time}-${index}`} className="mini-row">
-                          <span className="time">{entry.time}</span>
-                          <span className="tag">{entry.scope}</span>
-                          <span className="line" title={entry.line}>
-                            {entry.line}
-                          </span>
-                        </div>
-                      ))}
-                    {!logs.length && <p className="muted">{t('Henüz işlem yok.')}</p>}
-                  </div>
-                </div>
-                <div className="card settings-card">
-                  <div className="card-top">
-                    <h2 style={{ margin: 0 }}>
-                      <UiIcon label="Ayarları dışa aktar" />
-                      {t('Ayarları dışa aktar / İçeri aktar')}
-                    </h2>
-                  </div>
-                  <p className="muted small">
-                    {t('Tüm uygulama ayarlarını JSON dosyası olarak yedekleyebilir veya başka bir bilgisayara aktarabilirsiniz.')}
-                  </p>
-                  <div className="inline-form">
-                    <button className="btn" disabled={settingsImportBusy} onClick={() => void exportSettings()}>
-                      <UiIcon label="Ayarları dışa aktar" />
-                      {settingsImportBusy ? 'İşleniyor…' : 'Ayarları Dışa Aktar'}
-                    </button>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 12 }}>
-                      <input
-                        type="file"
-                        accept=".json"
-                        style={{ display: 'none' }}
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          if (file) void importSettings(file);
-                        }}
-                      />
-                      <button className="btn" disabled={settingsImportBusy}>
-                        <UiIcon label="Dosya seç" />
-                        {t('Dosya Seç ve İçe Aktar')}
-                      </button>
-                    </label>
-                  </div>
-                </div>
-                <div className="card settings-card">
-                  <div className="card-top">
-                    <h2 style={{ margin: 0 }}>
-                      <UiIcon label="API Sunucusu" />
-                      {t('Yerel API Sunucusu')}
-                    </h2>
-                    <span className="badge">{apiServerStatus?.running ? t('Çalışıyor') : t('Durdurulmuş')}</span>
-                  </div>
-                  <p className="muted small">{t('Yalnızca 127.0.0.1 üzerinden erişilebilir. Harici erişim yoktur.')}</p>
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('API Sunucusu')}</strong>
-                      <small>{t('Yerel HTTP API sunucusunu etkinleştirir.')}</small>
-                    </div>
-                    <Toggle
-                      label={t('Etkin')}
-                      hint={t('API sunucusunu başlatır veya durdurur.')}
-                      checked={settings.apiServerEnabled}
-                      onChange={(value) => {
-                        patchSettings({ apiServerEnabled: value });
-                        if (value) {
-                          void api
-                            .apiServerStart()
-                            .then(() => setApiServerStatus({ ok: true, enabled: true, port: settings.apiServerPort, running: true }))
-                            .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }));
-                        } else {
-                          void api
-                            .apiServerStop()
-                            .then(() => setApiServerStatus({ ok: true, enabled: false, port: settings.apiServerPort, running: false }))
-                            .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }));
-                        }
-                      }}
-                    />
-                  </div>
-                  <div className="setting-row">
-                    <div>
-                      <strong>{t('Port')}</strong>
-                      <small>{t('API sunucusu için port numarası (örn. 8765).')}</small>
-                    </div>
-                    <input
-                      type="number"
-                      min="1024"
-                      max="65535"
-                      value={settings.apiServerPort}
-                      disabled={settings.apiServerEnabled}
-                      onChange={(event) => {
-                        const value = Number(event.target.value);
-                        if (Number.isFinite(value) && value >= 1024 && value <= 65535) patchSettings({ apiServerPort: value });
-                      }}
-                    />
-                  </div>
-                  <div className="inline-form">
-                    <button
-                      className="btn"
-                      disabled={settingsImportBusy || settings.apiServerEnabled}
-                      onClick={() =>
-                        void api
-                          .apiServerStart()
-                          .then(() => setApiServerStatus({ ok: true, enabled: true, port: settings.apiServerPort, running: true }))
-                          .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }))
-                      }
-                    >
-                      <UiIcon label="Başlat" />
-                      {t('Başlat')}
-                    </button>
-                    <button
-                      className="btn"
-                      disabled={settingsImportBusy || !settings.apiServerEnabled}
-                      onClick={() =>
-                        void api
-                          .apiServerStop()
-                          .then(() => setApiServerStatus({ ok: true, enabled: false, port: settings.apiServerPort, running: false }))
-                          .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }))
-                      }
-                    >
-                      <UiIcon label="Durdur" />
-                      {t('Durdur')}
-                    </button>
-                  </div>
-                  <p className="muted small">{tf('Örnek: http://127.0.0.1:{port}/api/health', { port: settings.apiServerPort })}</p>
-                </div>
-                <div className="card settings-card">
-                  <div className="card-top">
-                    <h2 style={{ margin: 0 }}>
-                      <UiIcon label="Çıkış Raporu" />
-                      {t('Çıkış Raporları')}
-                    </h2>
-                  </div>
-                  <p className="muted small">
-                    {t('Uygulama çöküş anında oluşturulan hata raporları. Raporlar yerelde saklanır ve dışarıya gönderilmez.')}
-                  </p>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      disabled={settingsImportBusy}
-                      onClick={() =>
-                        void api.crashReportsList().then((r) => {
-                          if (r.ok) setCrashReports(r.reports);
-                          else notify('error', r.message || 'Bilinmeyen hata');
-                        })
-                      }
-                    >
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                    <button
-                      className="btn btn-danger-ghost"
-                      disabled={settingsImportBusy || crashReports.length === 0}
-                      onClick={() =>
-                        void api.crashReportsDeleteAll().then((r) => {
-                          if (r.ok) {
-                            notify('ok', r.message);
-                            setCrashReports([]);
-                          } else notify('error', r.message);
-                        })
-                      }
-                    >
-                      <UiIcon label="Tümünü Sil" />
-                      {t('Tümünü Sil')}
-                    </button>
-                  </div>
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t('Zaman')}</th>
-                          <th>{t('Versiyon')}</th>
-                          <th>{t('Platform')}</th>
-                          <th>{t('Hata')}</th>
-                          <th>{t('İşlem')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {crashReports.map((report) => (
-                          <tr key={report.id}>
-                            <td className="mono small">{new Date(report.timestamp).toLocaleString('tr-TR')}</td>
-                            <td className="mono small">{report.version}</td>
-                            <td className="mono small">{report.platform}</td>
-                            <td className="mono small" title={report.errorMessage}>
-                              {report.errorMessage?.length > 50 ? report.errorMessage.slice(0, 50) + '…' : report.errorMessage}
-                            </td>
-                            <td>
-                              <button
-                                className="btn btn-small btn-danger-ghost"
-                                onClick={() =>
-                                  void api.crashReportsDelete(report.id).then((r) => {
-                                    if (r.ok) {
-                                      notify('ok', r.message);
-                                      setCrashReports(crashReports.filter((cr) => cr.id !== report.id));
-                                    } else notify('error', r.message);
-                                  })
-                                }
-                              >
-                                Sil
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                        {!crashReports.length && (
-                          <tr>
-                            <td colSpan={5} className="empty">
-                              {t('Henüz çöküş raporu yok.')}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {tab === 'packages' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Yazılım listesi yedeği" />
-                      {t('Yazılım listesi yedeği')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'winget ile kurulu paketlerin listesini yedekler; yeni bir Windows kurulumundan sonra seçtiğiniz paketleri geri yükler.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn btn-primary"
-                      onClick={() =>
-                        void run(t('Paket listesi yedekleniyor'), async () => {
-                          const result = await api.packageExport();
-                          notify(result.ok ? 'ok' : 'error', result.message);
-                          setPackageBackups(await api.packageBackupList());
-                        })
-                      }
-                    >
-                      <UiIcon label="Yeni yedek oluştur" />
-                      {t('Yeni yedek oluştur')}
-                    </button>
-                    <button
-                      className="btn"
-                      disabled={!packageBackups?.folder}
-                      onClick={() => packageBackups && void api.openPath(packageBackups.folder)}
-                    >
-                      <UiIcon label="Yedek klasörünü aç" />
-                      {t('Yedek klasörünü aç')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void run(t('Liste dosyası okunuyor'), async () => {
-                          const picked = await api.pickPackageList();
-                          if (!picked.length) return;
-                          const entries = await api.packageReadBackup(picked[0]);
-                          setPackageFile(picked[0]);
-                          setPackageEntries(entries);
-                          setSelectedPackages(new Set(entries.map((entry) => entry.id)));
-                        })
-                      }
-                    >
-                      <UiIcon label="Liste dosyası seç" />
-                      {t('Liste dosyası seç')}
-                    </button>
-                    <label className="retention-control">
-                      {t('Saklanacak yedek sayısı')}
-                      <input
-                        className="search"
-                        type="number"
-                        min={1}
-                        max={50}
-                        value={settings?.backupRetention ?? 10}
-                        onChange={(event) => {
-                          const value = Number(event.target.value);
-                          if (Number.isFinite(value) && value >= 1 && value <= 50) patchSettings({ backupRetention: Math.floor(value) });
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-                <div className="notice">
-                  <div>
-                    <b>{t('Yedek nasıl çalışır?')}</b>
-                    <p className="muted">
-                      {t(
-                        'Dışa aktarma winget export JSON dosyası üretir. Geri yüklemede yalnızca işaretlediğiniz kimlikler geçici bir dosyaya yazılır ve winget import ile kurulur; program verileri yedeklenmez.',
-                      )}
-                    </p>
-                    <p className="muted">{t('Yeni yedek oluşturulduğunda yalnızca en yeni dosyalar korunur; eski yedekler silinir.')}</p>
-                  </div>
-                </div>
-                <div className="card">
-                  <div className="card-top">
-                    <h3 style={{ margin: 0 }}>
-                      <UiIcon label="Kayıtlı yedekler" />
-                      {t('Kayıtlı yedekler')}
-                    </h3>
-                    <span className="muted small">
-                      {packageBackups?.files.length ?? 0} {t('dosya')}
-                    </span>
-                  </div>
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t('Dosya')}</th>
-                          <th>{t('Tarih')}</th>
-                          <th>{t('Paket')}</th>
-                          <th>{t('Boyut')}</th>
-                          <th>{t('İşlem')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(packageBackups?.files || []).map((file) => (
-                          <tr key={file.path} className={packageFile === file.path ? 'selected-row' : ''}>
-                            <td className="mono small">{file.name}</td>
-                            <td className="small">{new Date(file.createdAt).toLocaleString('tr-TR')}</td>
-                            <td>{file.count}</td>
-                            <td className="mono small">{sizeText(file.size)}</td>
-                            <td>
-                              <button
-                                className="btn btn-small"
-                                onClick={() =>
-                                  void run(t('Yedek okunuyor'), async () => {
-                                    const entries = await api.packageReadBackup(file.path);
-                                    setPackageFile(file.path);
-                                    setPackageEntries(entries);
-                                    setSelectedPackages(new Set(entries.map((entry) => entry.id)));
-                                  })
-                                }
-                              >
-                                <UiIcon label="İncele" />
-                                {t('İncele')}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                        {!packageBackups?.files.length && (
-                          <tr>
-                            <td colSpan={5} className="empty">
-                              {t('Henüz yedek yok. Yeni yedek oluşturun.')}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-                {packageEntries.length > 0 && (
+                  )}
                   <div className="card">
                     <div className="card-top">
-                      <h3 style={{ margin: 0 }}>
-                        <UiIcon label="Geri yüklenecek paketler" />
-                        {t('Geri yüklenecek paketler')}
-                      </h3>
-                      <div className="row-actions">
-                        <button
-                          className="btn btn-small"
-                          onClick={() => setSelectedPackages(new Set(packageEntries.map((entry) => entry.id)))}
-                        >
-                          <UiIcon label="Tümünü seç" />
-                          {t('Tümünü seç')}
-                        </button>
-                        <button className="btn btn-small" onClick={() => setSelectedPackages(new Set())}>
-                          <UiIcon label="Hiçbirini seçme" />
-                          {t('Hiçbirini seçme')}
-                        </button>
-                        <button
-                          className="btn btn-primary btn-small"
-                          disabled={!selectedPackages.size}
-                          onClick={() => {
-                            const count = selectedPackages.size;
-                            const file = packageFile;
-                            setConfirm({
-                              title: t('Paketleri geri yükle'),
-                              message: tf('{count} paket winget import ile kurulacak. İşlem uzun sürebilir ve internet gerektirir.', {
-                                count,
-                              }),
-                              options: [
-                                { label: t('Vazgeç'), value: 'cancel' },
-                                { label: t('Geri yükle'), value: 'import', kind: 'primary' },
-                              ],
-                              onChoose: (value) => {
-                                if (value !== 'import') return;
-                                void run(t('Paketler geri yükleniyor'), async () => {
-                                  const result = await api.packageImport(file, [...selectedPackages]);
-                                  notify(result.ok ? 'ok' : 'error', result.message);
-                                });
-                              },
-                            });
-                          }}
-                        >
-                          <UiIcon label="Seçilenleri geri yükle" />
-                          {t('Seçilenleri geri yükle')}
-                        </button>
-                      </div>
+                      <span className="card-label">{t('Kurulum seçenekleri')}</span>
                     </div>
+                    <label className="toggle-row" style={{ borderBottom: 'none', padding: '4px 0' }}>
+                      <span>
+                        <strong>{t('Kurulumdan önce sürücü yedeği al')}</strong>
+                        <small>{t('Windows DISM ile tüm sürücüler yedeklenir; yedek alınamazsa kurulum yine devam eder.')}</small>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={driverBackupBefore}
+                        onChange={(event) => setDriverBackupBefore(event.target.checked)}
+                      />
+                      <span className="switch" aria-hidden="true" />
+                    </label>
+                  </div>
+                  <div className="card">
+                    <h3>
+                      <UiIcon label="Güncellemeler" />
+                      {t('Güncellemeler')}
+                    </h3>
                     <div className="table-wrap">
                       <table>
                         <thead>
@@ -7543,433 +5169,2428 @@ export default function App() {
                             <th className="col-check">
                               <input
                                 type="checkbox"
-                                checked={selectedPackages.size === packageEntries.length}
-                                onChange={() => toggleAll(packageEntries, (entry) => entry.id, selectedPackages, setSelectedPackages)}
+                                checked={(driverScan?.updates.length ?? 0) > 0 && selectedDrivers.size === driverScan?.updates.length}
+                                onChange={() =>
+                                  toggleAll(driverScan?.updates ?? [], (item) => item.id, selectedDrivers, setSelectedDrivers)
+                                }
                               />
                             </th>
-                            <th>{t('Paket')}</th>
-                            <th>{t('Kimlik')}</th>
+                            <th>{t('Başlık')}</th>
+                            <th>{t('Üretici / Model')}</th>
                             <th>{t('Sürüm')}</th>
-                            <th>{t('Kaynak')}</th>
+                            <th>{t('Boyut')}</th>
+                            <th>{t('Yeniden başlatma')}</th>
+                            <th className="col-actions">{t('İşlem')}</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {packageEntries.map((entry) => (
-                            <tr key={entry.id}>
+                          {(driverScan?.updates ?? []).map((item) => (
+                            <tr key={item.id}>
                               <td>
                                 <input
                                   type="checkbox"
-                                  checked={selectedPackages.has(entry.id)}
-                                  onChange={() => toggle(setSelectedPackages, entry.id)}
+                                  checked={selectedDrivers.has(item.id)}
+                                  onChange={() => toggle(setSelectedDrivers, item.id)}
                                 />
                               </td>
                               <td>
-                                <b>{entry.name}</b>
+                                <b>{item.title}</b>
+                                {item.mandatory && <span className="badge badge-warn">{t('zorunlu')}</span>}
+                                {item.downloaded && <span className="badge badge-green">{t('indirildi')}</span>}
                               </td>
-                              <td className="mono small">{entry.id}</td>
-                              <td className="mono small">{entry.version || '—'}</td>
-                              <td className="small">{entry.source}</td>
+                              <td>{[item.manufacturer, item.model].filter(Boolean).join(' / ') || '—'}</td>
+                              <td className="mono">{item.version || '—'}</td>
+                              <td className="mono">{sizeText(item.size)}</td>
+                              <td>{item.reboot}</td>
+                              <td className="col-actions">
+                                <button
+                                  className="link-btn"
+                                  onClick={() =>
+                                    void run(t('Sürücü indiriliyor'), async () => {
+                                      const results = await api.driversDownload([item.id]);
+                                      notify(results[0]?.ok ? 'ok' : 'error', results[0]?.message ?? t('İndirme sonucu alınamadı.'));
+                                      await refreshDrivers();
+                                    })
+                                  }
+                                >
+                                  <UiIcon label="İndir" />
+                                  {t('İndir')}
+                                </button>
+                              </td>
                             </tr>
                           ))}
+                          {!driverScan?.updates.length && (
+                            <tr>
+                              <td colSpan={7} className="empty">
+                                {t('Sürücü güncellemesi bulunamadı. Yeniden taramak için “Tara” düğmesine basın.')}
+                              </td>
+                            </tr>
+                          )}
                         </tbody>
                       </table>
                     </div>
                   </div>
-                )}
-              </section>
-            )}
-
-            {tab === 'duplicates' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Dosya tarayıcı" />
-                      {t('Dosya tarayıcı')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Yinelenen, büyük ve boş dosyaları bulur. Korumalı sistem yolları, sembolik bağlantılar ve hariç tutulanlar atlanır.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void api.pickScanFolders().then((folders) => {
-                          if (folders.length) setFileRoots(folders);
-                        })
-                      }
-                    >
-                      <UiIcon label="Taranacak klasörler" />
-                      {t('Taranacak klasörler')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void api.pickScanFolders().then((folders) => {
-                          if (folders.length) setReferenceRoots(folders);
-                        })
-                      }
-                    >
-                      <UiIcon label="Referans klasörler" />
-                      {t('Referans klasörler')}
-                    </button>
-                    <button
-                      className="btn btn-primary"
-                      disabled={!fileRoots.length}
-                      onClick={() =>
-                        void run(t('Dosyalar taranıyor'), async () => {
-                          const result = await api.fileScan({
-                            roots: fileRoots,
-                            referenceRoots,
-                            minSize: Math.max(1, Number(fileMinSize) || 128) * 1024 * 1024,
-                            maxResults: 200_000,
-                          });
-                          setFileResult(result);
-                          setSelectedFiles(new Set());
-                        })
-                      }
-                    >
-                      <UiIcon label="Tara" />
-                      {t('Tara')}
-                    </button>
-                  </div>
-                </div>
-                <div className="notice">
-                  <div>
-                    <b>{t('Referans klasörler')}</b>
-                    <p className="muted">
-                      {t(
-                        'Buradaki dosyalar taramada görünür ama asla silinmez. Örneğin yedeklerinizin olduğu klasörü referans olarak ekleyin.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="chips">
-                    {fileRoots.map((root) => (
-                      <span className="chip" key={root} title={root}>
-                        {root}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="chips">
-                    {referenceRoots.map((root) => (
-                      <span className="chip active" key={root} title={root}>
-                        {root}
-                      </span>
-                    ))}
-                  </div>
-                  <label className="inline-field">
-                    {t('En küçük boyut (MB)')}
-                    <input type="number" min="1" max="1024" value={fileMinSize} onChange={(event) => setFileMinSize(event.target.value)} />
-                  </label>
-                </div>
-                {fileResult && (
-                  <>
-                    <div className="stats-grid">
-                      <div className="stat">
-                        <span>{t('Taranan dosya')}</span>
-                        <b>{fileResult.scanned.toLocaleString('tr-TR')}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Yinelenen grup')}</span>
-                        <b>{fileResult.duplicates.length}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Geri kazanılabilir')}</span>
-                        <b>{sizeText(fileResult.wasted)}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Süre')}</span>
-                        <b>{(fileResult.durationMs / 1000).toFixed(1)} sn</b>
-                      </div>
-                    </div>
+                  <div className="card">
                     <div className="toolbar">
-                      <div>
-                        <b>{tf('{count} dosya seçili', { count: selectedFiles.size })}</b>
-                      </div>
-                      <div className="toolbar-actions">
-                        <button
-                          className="btn btn-small"
-                          onClick={() => {
-                            const keep = new Set<string>();
-                            fileResult.duplicates.forEach((group) => group.files.slice(1).forEach((file) => keep.add(file)));
-                            setSelectedFiles(keep);
-                          }}
-                        >
-                          <UiIcon label="Yinelenenlerde ilk dosyayı koru" />
-                          {t('Yinelenenlerde ilk dosyayı koru')}
-                        </button>
-                        <>
-                          <button
-                            className="btn btn-danger-ghost btn-small"
-                            disabled={!selectedFiles.size}
-                            onClick={() => askFileDelete('permanent')}
-                          >
-                            <UiIcon label="Kalıcı sil" />
-                            {t('Kalıcı sil')}
-                          </button>
-                          <button
-                            className="btn btn-primary btn-small"
-                            disabled={!selectedFiles.size}
-                            onClick={() => askFileDelete('recycle')}
-                          >
-                            <UiIcon label="Geri Dönüşüm Kutusu'na taşı" />
-                            {t("Geri Dönüşüm Kutusu'na taşı")}
-                          </button>
-                        </>
-                      </div>
-                    </div>
-                    <div className="card">
                       <h3>
-                        <UiIcon label="Yinelenen dosyalar" />
-                        {t('Yinelenen dosyalar')}
+                        <UiIcon label="Kurulu sürücüler" />
+                        {t('Kurulu sürücüler')}
                       </h3>
-                      <div className="leftover-list">
-                        {fileResult.duplicates.map((group: DuplicateGroup) => (
-                          <div key={group.hash} className="duplicate-group">
-                            <div className="muted small mono" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              {sizeText(group.size)} · {group.files.length} {t('kopya')} · SHA-256{' '}
-                              <span className="mono" style={{ flex: 1, minWidth: 0 }}>
-                                {group.hash.slice(0, 16)}…
-                              </span>{' '}
-                              <button className="link-btn" onClick={() => void copyToClipboard(group.hash)} title={t('Kopyala')}>
-                                📋
-                              </button>
-                            </div>
-                            {group.files.map((file) => (
-                              <label key={file} className="leftover-row">
-                                <input type="checkbox" checked={selectedFiles.has(file)} onChange={() => toggle(setSelectedFiles, file)} />
-                                <span className="path" title={file}>
-                                  {file}
-                                </span>
-                              </label>
-                            ))}
+                      <input
+                        className="search"
+                        placeholder={t('Sürücü ara…')}
+                        value={driverQuery}
+                        onChange={(event) => setDriverQuery(event.target.value)}
+                      />
+                    </div>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t('Cihaz')}</th>
+                            <th>{t('Üretici')}</th>
+                            <th>{t('Sağlayıcı')}</th>
+                            <th>{t('Sürüm')}</th>
+                            <th>{t('Tarih')}</th>
+                            <th>{t('Sınıf')}</th>
+                            <th>{t('İmza')}</th>
+                            <th>{t('Durum')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredDrivers.map((item, index) => (
+                            <tr key={`${item.inf}-${item.device}-${index}`}>
+                              <td>
+                                <b>{item.device}</b>
+                              </td>
+                              <td>{item.manufacturer || '—'}</td>
+                              <td>{item.provider || '—'}</td>
+                              <td className="mono">{item.version || '—'}</td>
+                              <td className="mono">{item.date || '—'}</td>
+                              <td>{item.deviceClass || '—'}</td>
+                              <td>
+                                {item.signed ? (
+                                  <span className="badge badge-green">{t('imzalı')}</span>
+                                ) : (
+                                  <span className="badge badge-warn">{t('imzasız')}</span>
+                                )}
+                              </td>
+                              <td>{item.status || '—'}</td>
+                            </tr>
+                          ))}
+                          {!filteredDrivers.length && (
+                            <tr>
+                              <td colSpan={8} className="empty">
+                                {t('Kurulu sürücü bulunamadı veya henüz taranmadı.')}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {tab === 'recommended' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Uygulama Kütüphanesi" />
+                        {t('Uygulama Kütüphanesi')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Hazır kitlerle toplu seçim yapabilir veya kutucuğa tıklayarak uygulamayı seçebilirsiniz; sağdaki listeden kurulumu yönetin.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <input
+                        className="search"
+                        placeholder={t('Yazılım ara…')}
+                        value={recQuery}
+                        onChange={(event) => setRecQuery(event.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <SourceDock
+                    value={recSource}
+                    onChange={setRecSource}
+                    statuses={managerStatus}
+                    t={t}
+                    title={t('Paket yöneticisi')}
+                    titleIcon="Settings"
+                    compact
+                  />
+                  <CategoryDock
+                    value={recCategory}
+                    onChange={setRecCategory}
+                    categories={['Tümü', ...CATEGORIES]}
+                    t={(text) => catalogText(t(text), lang)}
+                    compact
+                  />
+                  <section className="kit-section" aria-labelledby="kit-heading">
+                    <div className="kit-head">
+                      <h3 id="kit-heading">
+                        <UiIcon icon="Boxes" />
+                        {t('Hazır kitler')}
+                      </h3>
+                      <p className="muted">
+                        {t('Bir kit seçildiğinde uygulamaları sağdaki listeye ekler; kurulum için onayınız istenir.')}
+                      </p>
+                    </div>
+                    <div className="kit-grid">
+                      {KITS.map((kit) => {
+                        const items = kitItems(kit).filter((item) => !installedCatalog.has(recKey(item)));
+                        const added = items.length > 0 && items.every((item) => selectedRec.has(recKey(item)));
+                        return (
+                          <button
+                            key={kit.id}
+                            type="button"
+                            className={`kit-card ${added ? 'added' : ''}`}
+                            aria-pressed={added}
+                            disabled={added || !items.length}
+                            aria-label={added ? t('Eklendi') : tf('{kit} kitini seçime ekle', { kit: t(kit.name) })}
+                            onClick={() => addKitToSelection(kit)}
+                          >
+                            <span className="kit-icon">
+                              <UiIcon icon={kit.icon} size={22} />
+                            </span>
+                            <span className="kit-copy">
+                              <b>{t(kit.name)}</b>
+                              <small>{t(kit.description)}</small>
+                              <em>{tf('{count} uygulama', { count: items.length })}</em>
+                            </span>
+                            <span className="kit-action">
+                              <UiIcon icon={added ? 'Check' : 'Plus'} />
+                              {added ? t('Eklendi') : t('Ekle')}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                  <div className="library-layout">
+                    <div className="software-grid library-grid">
+                      {groupedRecommended.map(({ category, items }) => (
+                        <Fragment key={category}>
+                          <div className="library-group-head">
+                            <UiIcon icon={categoryIcon(category)} />
+                            <h3>{catalogText(t(category), lang)}</h3>
+                            <span className="library-group-count">{tf('{count} uygulama', { count: items.length })}</span>
+                            {recSource !== 'all' && <span className="library-group-source">{sourceLabel(recSource)}</span>}
                           </div>
-                        ))}
-                        {!fileResult.duplicates.length && <p className="empty">{t('Yinelenen dosya bulunamadı.')}</p>}
-                      </div>
+                          {items.map((item) => {
+                            const installed = installedCatalog.has(recKey(item));
+                            const key = recKey(item);
+                            return (
+                              <div
+                                key={key}
+                                role="button"
+                                tabIndex={0}
+                                className={`software-card library-card ${installed ? 'installed' : ''} ${selectedRec.has(key) ? 'selected' : ''}`}
+                                onClick={() => toggle(setSelectedRec, key)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault();
+                                    toggle(setSelectedRec, key);
+                                  }
+                                }}
+                                aria-pressed={selectedRec.has(key)}
+                              >
+                                <div className="software-head">
+                                  <Avatar name={catalogText(item.name, lang)} src={favicon(item)} />
+                                  <div className="software-title">
+                                    <b>{catalogText(item.name, lang)}</b>
+                                    <small>
+                                      {catalogText(item.category, lang)} · {sourceLabel(item.source)}
+                                    </small>
+                                  </div>
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedRec.has(key)}
+                                    onChange={() => toggle(setSelectedRec, key)}
+                                    onClick={(event) => event.stopPropagation()}
+                                  />
+                                </div>
+                                <p>{catalogText(item.description, lang)}</p>
+                                <div className="software-foot">
+                                  <code>{item.ident}</code>
+                                  {installed && <span className="badge badge-green">{t('kurulu')}</span>}
+                                  <button
+                                    type="button"
+                                    className="link-btn software-detail"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      void openPackageDetails({
+                                        name: item.name,
+                                        ident: item.ident,
+                                        version: '',
+                                        available: '',
+                                        source: item.source ?? 'winget',
+                                      });
+                                    }}
+                                    onKeyDown={(event) => event.stopPropagation()}
+                                  >
+                                    {t('Detay')}
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </Fragment>
+                      ))}
+                      {!filteredRecommended.length && <p className="empty">{t('Kriterlere uygun yazılım yok.')}</p>}
                     </div>
-                    <div className="card">
+                    <aside className={`library-selection${selectedRecommended.length ? ' has-selection' : ''}`}>
                       <h3>
-                        <UiIcon label="En büyük dosyalar" />
-                        {t('En büyük dosyalar')}
+                        <UiIcon label="Seçilen uygulamalar" />
+                        {t('Seçilen uygulamalar')}
                       </h3>
-                      <div className="leftover-list">
-                        {fileResult.large.map((file) => (
-                          <label key={file.path} className="leftover-row">
+                      <p className="muted">{t('Kurulum için aşağıdaki uygulamalar seçildi.')}</p>
+                      {selectedRecommended.length ? (
+                        <ul className="selected-list">
+                          {selectedRecommended.map((item) => (
+                            <li key={recKey(item)}>
+                              <span className="selected-item">
+                                <Avatar name={catalogText(item.name, lang)} src={favicon(item)} />
+                                <span className="selected-name">{catalogText(item.name, lang)}</span>
+                              </span>
+                              <button className="btn btn-small" onClick={() => toggle(setSelectedRec, recKey(item))}>
+                                {t('Kaldır')}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="empty">{t('Henüz uygulama seçilmedi.')}</p>
+                      )}
+                      <button
+                        className="btn btn-primary library-install"
+                        disabled={installing || !selectedRecommended.length}
+                        onClick={() => void installSoftware(selectedRecommended)}
+                      >
+                        <UiIcon label="Yükle" />
+                        {installing ? t('Kuruluyor…') : t('Yükle')}
+                      </button>
+                      {failedInstallItems.length > 0 && (
+                        <button
+                          className="btn library-retry"
+                          disabled={installing}
+                          onClick={() => void installSoftware(failedInstallItems)}
+                        >
+                          <UiIcon label="Yeniden dene" />
+                          {tf('Başarısızları yeniden kur ({count})', { count: failedInstallItems.length })}
+                        </button>
+                      )}
+                    </aside>
+                  </div>
+                </section>
+              )}
+
+              {tab === 'registry' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Kayıt defteri taraması" />
+                        {t('Kayıt defteri taraması')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Dokuz kapsam salt okunur taranır. Yalnızca kanıtlanmış bozuk Uninstall/App Paths girdileri zorunlu .reg yedek ve açık onayla silinebilir; UserChoice, COM, servis ve referans kayıtlarına dokunulmaz.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void run(t('Kayıt defteri taranıyor'), async () => {
+                            const result = await api.registryScan(regScopes);
+                            setRegIssues(result.issues);
+                            setRegStats(result.stats);
+                            setSelectedReg(new Set());
+                          })
+                        }
+                      >
+                        <UiIcon label="Tara" />
+                        {t('Tara')}
+                      </button>
+                      <button
+                        className="btn btn-small"
+                        onClick={() => {
+                          void api
+                            .registryBackupPath()
+                            .then((folder) => api.openPath(folder))
+                            .catch((error: Error) => notify('error', error.message));
+                        }}
+                      >
+                        <UiIcon label="Yedek klasörünü aç" />
+                        {t('Yedek klasörünü aç')}
+                      </button>
+                      <button
+                        className="btn btn-small"
+                        disabled={!regIssues.length}
+                        onClick={() =>
+                          void run(t('JSON raporu kaydediliyor'), async () => {
+                            const result = await api.registryExportReport('json');
+                            notify(result.ok ? 'ok' : 'error', result.message);
+                          })
+                        }
+                      >
+                        <UiIcon label="Raporu JSON kaydet" />
+                        {t('Raporu JSON kaydet')}
+                      </button>
+                      <button
+                        className="btn btn-small"
+                        disabled={!regIssues.length}
+                        onClick={() =>
+                          void run(t('CSV raporu kaydediliyor'), async () => {
+                            const result = await api.registryExportReport('csv');
+                            notify(result.ok ? 'ok' : 'error', result.message);
+                          })
+                        }
+                      >
+                        <UiIcon label="Raporu CSV kaydet" />
+                        {t('Raporu CSV kaydet')}
+                      </button>
+                      <button
+                        className="btn btn-danger-ghost"
+                        disabled={!selectedReg.size}
+                        onClick={() => {
+                          const chosenForConfirm = regIssues.filter((issue) => selectedReg.has(regKey(issue)) && issue.fixable);
+                          const systemCount = chosenForConfirm.filter((issue) => issue.system).length;
+                          const warning = systemCount
+                            ? `\n${tf('DİKKAT: Seçilenlerden {count} tanesi sistem/korumalı bileşendir. Yedek alınmadan silinmez.', { count: systemCount })}`
+                            : '';
+                          setConfirm({
+                            title: t('Kayıt girdilerini sil'),
+                            message:
+                              tf(
+                                '{count} bozuk girdi silinecek. Her girdi için önce yedek alınacak; yedek alınamazsa girdi silinmeyecek.\nYedekler: %LOCALAPPDATA%\\ParsSistemYoneticisi\\registry_backups',
+                                { count: chosenForConfirm.length },
+                              ) + warning,
+                            options: [
+                              { label: t('Vazgeç'), value: 'cancel' },
+                              { label: t('Yedekle ve sil'), value: 'delete', kind: 'danger' },
+                            ],
+                            onChoose: (value) => {
+                              if (value !== 'delete') return;
+                              void run(t('Kayıt girdileri siliniyor'), async () => {
+                                const chosen = regIssues.filter((issue) => selectedReg.has(regKey(issue)) && issue.fixable);
+                                const results = await api.registryDelete(chosen);
+                                const ok = results.filter((result) => result.ok).length;
+                                notify(ok ? 'ok' : 'error', tf('{ok}/{total} girdi silindi.', { ok, total: results.length }));
+                                const rescan = await api.registryScan(regScopes);
+                                setRegIssues(rescan.issues);
+                                setRegStats(rescan.stats);
+                                setSelectedReg(new Set());
+                              });
+                            },
+                          });
+                        }}
+                      >
+                        <UiIcon label="Seçilenleri sil" />
+                        {t('Seçilenleri sil')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="filter-row">
+                    <span className="muted small">{t('Kapsamlar')}:</span>
+                    {REG_SCAN_SCOPES.map((scope) => {
+                      const active = regScopes.includes(scope);
+                      const label = REG_SCOPE_LABELS[scope];
+                      return (
+                        <label key={scope} className={`chip ${active ? 'chip-active' : ''}`}>
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={() => setRegScopes((prev) => (active ? prev.filter((item) => item !== scope) : [...prev, scope]))}
+                          />{' '}
+                          <UiIcon label={label} />
+                          {t(label)}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className="filter-row">
+                    <span className="muted small">{t('Filtre')}:</span>
+                    {(
+                      [
+                        ['all', 'Tümü'],
+                        ['broken', 'Bozuk'],
+                        ['warning', 'Güvenlik uyarısı'],
+                        ['critical', 'Sistem kritik'],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        className={`chip ${regFilter === value ? 'chip-active' : ''}`}
+                        onClick={() => setRegFilter(value)}
+                      >
+                        <UiIcon label={label} />
+                        {t(label)}
+                      </button>
+                    ))}
+                  </div>
+                  {regStats && (
+                    <div className="stat-strip">
+                      <span>
+                        {t('İncelenen')}: <b>{regStats.scanned}</b>
+                      </span>
+                      <span>
+                        {t('Bulgular')}: <b>{regStats.findings}</b>
+                      </span>
+                      <span>
+                        {t('Korumalı sistem girdisi')}: <b>{regStats.protected}</b>
+                      </span>
+                      <span>
+                        {t('Sistem bileşeni')}: <b>{regStats.system}</b>
+                      </span>
+                      <span className="danger-text">
+                        {t('Bozuk')}: <b>{regStats.broken}</b>
+                      </span>
+                    </div>
+                  )}
+                  {regIssues.length > 0 && (
+                    <p className="muted small">
+                      {regIssues.some((issue) => issue.fixable)
+                        ? tf('{total} bulgu · {fixable} tanesi yedekli silmeye uygun; yalnızca bunlar seçilebilir.', {
+                            total: regIssues.length,
+                            fixable: regIssues.filter((issue) => issue.fixable).length,
+                          })
+                        : tf('{total} bulgu salt rapordur; güvenli silmeye uygun girdi yok. Tikler bu yüzden devre dışı.', {
+                            total: regIssues.length,
+                          })}
+                    </p>
+                  )}
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th className="col-check">
                             <input
                               type="checkbox"
-                              checked={selectedFiles.has(file.path)}
-                              onChange={() => toggle(setSelectedFiles, file.path)}
+                              disabled={!filteredRegIssues.some((issue) => issue.fixable)}
+                              checked={
+                                filteredRegIssues.some((issue) => issue.fixable) &&
+                                filteredRegIssues.filter((issue) => issue.fixable).every((issue) => selectedReg.has(regKey(issue)))
+                              }
+                              onChange={() =>
+                                toggleAll(
+                                  filteredRegIssues.filter((issue) => issue.fixable),
+                                  regKey,
+                                  selectedReg,
+                                  setSelectedReg,
+                                )
+                              }
                             />
-                            <span className="path" title={file.path}>
-                              {file.path}
-                            </span>
-                            <span className="mono small">{sizeText(file.size)}</span>
-                          </label>
-                        ))}
-                        {!fileResult.large.length && <p className="empty">{t('20 MB üzeri dosya bulunamadı.')}</p>}
-                      </div>
+                          </th>
+                          <th>{t('Kategori')}</th>
+                          <th>{t('Risk')}</th>
+                          <th>{t('Uygulama')}</th>
+                          <th>{t('Sorun')}</th>
+                          <th>{t('Öneri')}</th>
+                          <th>{t('Detay')}</th>
+                          <th>{t('Kök')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredRegIssues.map((issue) => {
+                          const categoryLabel = REG_SCOPE_LABELS[issue.category || 'uninstall'];
+                          const risk = issue.risk || 'warning';
+                          const riskClass =
+                            risk === 'critical' ? 'badge badge-danger' : risk === 'warning' ? 'badge badge-warn' : 'badge badge-green';
+                          return (
+                            <tr key={regKey(issue)}>
+                              <td>
+                                <input
+                                  type="checkbox"
+                                  disabled={!issue.fixable}
+                                  title={issue.fixable ? t('Yedekli silmeye uygun') : t('Salt rapor; silinmez')}
+                                  checked={selectedReg.has(regKey(issue))}
+                                  onChange={() => toggle(setSelectedReg, regKey(issue))}
+                                />
+                              </td>
+                              <td>
+                                <span className="badge">
+                                  <UiIcon label={categoryLabel} />
+                                  {t(categoryLabel)}
+                                </span>
+                              </td>
+                              <td>
+                                <span className={riskClass}>{t(REG_RISK_LABELS[risk])}</span>
+                              </td>
+                              <td>
+                                <b>{issue.name}</b>
+                                {issue.system && <span className="badge badge-warn">{t('SİSTEM')}</span>}
+                              </td>
+                              <td>
+                                <span className="badge badge-warn">{t(issue.reason)}</span>
+                                {issue.signature && <span className="badge">{issue.signature}</span>}
+                              </td>
+                              <td className="small">{issue.recommendation ? t(issue.recommendation) : '—'}</td>
+                              <td className="mono small" title={issue.detail}>
+                                {issue.detail}
+                              </td>
+                              <td>
+                                <span className="badge">{issue.label}</span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {!filteredRegIssues.length && (
+                          <tr>
+                            <td colSpan={8} className="empty">
+                              {t('Bu filtreye uygun bulgu yok.')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="muted small">{t('Rapor dışa aktarımı yalnızca kanıt kaydıdır; .reg yedeklerinin yerine geçmez.')}</p>
+                </section>
+              )}
+
+              {tab === 'schedule' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Zamanlanmış temizlik" />
+                        {t('Zamanlanmış temizlik')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Temizlik, güncelleme taraması ve paket yedeği planlarını etkinleştirin; görevler uygulama açıkken belirtilen saatte çalışır. Geri dönüşüm kutusu hiçbir temizlik planına dahil edilmez, güncellemeler zamanlanmış taramada otomatik kurulmaz.',
+                        )}
+                      </p>
                     </div>
-                    <div className="card">
-                      <h3>
-                        <UiIcon label="Boş dosya ve klasörler" />
-                        {t('Boş dosya ve klasörler')}
-                      </h3>
-                      <div className="leftover-list">
-                        {fileResult.empty.map((item) => (
-                          <label key={item.path} className="leftover-row">
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn"
+                        onClick={() => void run(t('Zamanlamalar yenileniyor'), async () => setSchedules(await api.scheduleList()))}
+                      >
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="schedule-grid">
+                    {schedules.map((task) => (
+                      <div className="card schedule-card" key={task.id}>
+                        <div className="schedule-head">
+                          <span className="schedule-icon">
+                            <Glyph name={SCHEDULE_INFO[task.kind].icon} size={18} />
+                          </span>
+                          <div>
+                            <h3>
+                              <UiIcon icon="CalendarClock" />
+                              {t(task.name)}
+                            </h3>
+                            <p className="muted small">{t(SCHEDULE_INFO[task.kind].description)}</p>
+                          </div>
+                        </div>
+                        <Toggle
+                          label={t('Etkin')}
+                          hint={t('Zamanlayıcı yalnızca etkin planları çalıştırır.')}
+                          checked={task.enabled}
+                          onChange={(value) => updateSchedule(task.id, { enabled: value })}
+                        />
+                        <div className="setting-row compact">
+                          <div>
+                            <strong>{t('Saat')}</strong>
+                          </div>
+                          <input
+                            type="time"
+                            value={task.time}
+                            onChange={(event) => updateSchedule(task.id, { time: event.target.value })}
+                          />
+                        </div>
+                        {(task.kind === 'weekly-full' || task.kind === 'package-backup') && (
+                          <div className="setting-row compact">
+                            <div>
+                              <strong>{t('Haftanın günü')}</strong>
+                            </div>
+                            <select
+                              value={task.dayOfWeek ?? 0}
+                              onChange={(event) => updateSchedule(task.id, { dayOfWeek: Number(event.target.value) })}
+                            >
+                              {['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'].map((day, index) => (
+                                <option key={day} value={index}>
+                                  {t(day)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        {task.kind === 'monthly-deep' && (
+                          <div className="setting-row compact">
+                            <div>
+                              <strong>{t('Ayın günü')}</strong>
+                            </div>
                             <input
-                              type="checkbox"
-                              checked={selectedFiles.has(item.path)}
-                              onChange={() => toggle(setSelectedFiles, item.path)}
+                              type="number"
+                              min={1}
+                              max={28}
+                              value={task.dayOfMonth ?? 1}
+                              onChange={(event) =>
+                                updateSchedule(task.id, { dayOfMonth: Math.min(28, Math.max(1, Number(event.target.value))) })
+                              }
                             />
-                            <span className={`kind kind-${item.kind === 'folder' ? 'folder' : 'file'}`}>
-                              {t(item.kind === 'folder' ? 'KLASÖR' : 'DOSYA')}
-                            </span>
-                            <span className="path" title={item.path}>
-                              {item.path}
-                            </span>
-                          </label>
+                          </div>
+                        )}
+                        {task.kind === 'custom' && (
+                          <div className="setting-row compact">
+                            <div>
+                              <strong>{t('Aralık (gün)')}</strong>
+                            </div>
+                            <input
+                              type="number"
+                              min={1}
+                              max={365}
+                              value={task.intervalDays ?? 7}
+                              onChange={(event) =>
+                                updateSchedule(task.id, { intervalDays: Math.min(365, Math.max(1, Number(event.target.value))) })
+                              }
+                            />
+                          </div>
+                        )}
+                        <dl className="summary compact">
+                          <div>
+                            <dt>{t('Son çalışma')}</dt>
+                            <dd className="small">{task.lastRun ? new Date(task.lastRun).toLocaleString() : '—'}</dd>
+                          </div>
+                          <div>
+                            <dt>{t('Sonraki çalışma')}</dt>
+                            <dd className="small">{task.nextRun ? new Date(task.nextRun).toLocaleString() : '—'}</dd>
+                          </div>
+                        </dl>
+                        <button
+                          className="btn"
+                          onClick={() =>
+                            void run(tf('{name} çalıştırılıyor', { name: t(task.name) }), async () => {
+                              const result = await api.scheduleRun(task);
+                              notify(result.ran ? 'ok' : 'error', t(result.message));
+                              setSchedules(await api.scheduleList());
+                            })
+                          }
+                        >
+                          <UiIcon label="Şimdi çalıştır" />
+                          {t('Şimdi çalıştır')}
+                        </button>
+                      </div>
+                    ))}
+                    {!schedules.length && <p className="empty">{t('Zamanlama listesi yüklenemedi.')}</p>}
+                  </div>
+                </section>
+              )}
+
+              {tab === 'search' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Uygulama ara ve indir" />
+                        {t('Uygulama ara ve indir')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Tüm paket kaynaklarında (winget, Chocolatey, npm, Scoop, pip, uv, Bun, .NET Tool, PSGallery) arama yapın; indirin veya doğrudan kurun.',
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <form
+                    className="search-bar"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!searchQuery.trim()) return;
+                      void run(t('Katalogda aranıyor'), async () => {
+                        setSearchResults(await api.packageSearch(searchQuery.trim()));
+                      });
+                    }}
+                  >
+                    <input
+                      className="search big"
+                      placeholder={t('Örn. firefox, vscode, 7zip…')}
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                    />
+                    <button className="btn btn-primary" type="submit">
+                      <UiIcon label="Ara" />
+                      {t('Ara')}
+                    </button>
+                  </form>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>{t('Uygulama')}</th>
+                          <th>{t('Kimlik')}</th>
+                          <th>{t('Sürüm')}</th>
+                          <th>{t('Kaynak')}</th>
+                          <th className="col-actions">{t('İşlem')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {searchResults.map((pkg) => (
+                          <tr key={pkgKey(pkg) + pkg.source}>
+                            <td>
+                              <div className="cell-app">
+                                <Avatar name={pkg.name} src={updateIcon(pkg, apps)} />
+                                <b>{pkg.name}</b>
+                              </div>
+                            </td>
+                            <td className="mono">{pkg.ident}</td>
+                            <td>{pkg.version || '—'}</td>
+                            <td>{pkg.source || 'winget'}</td>
+                            <td className="col-actions">
+                              <div className="row-actions">
+                                <button className="link-btn" onClick={() => void openPackageDetails(pkg)}>
+                                  {t('Detay')}
+                                </button>
+                                <button
+                                  className="link-btn"
+                                  onClick={() =>
+                                    void run(t('İndiriliyor'), async () => {
+                                      const result = await api.wingetDownload(pkg.ident);
+                                      notify(result.ok ? 'ok' : 'info', result.message);
+                                    })
+                                  }
+                                >
+                                  <UiIcon label="İndir" />
+                                  {t('İndir')}
+                                </button>
+                                <button
+                                  className="link-btn primary"
+                                  onClick={() =>
+                                    void installSoftware([
+                                      { name: pkg.name, ident: pkg.ident, category: 'Arama', description: pkg.version },
+                                    ])
+                                  }
+                                >
+                                  <UiIcon label="Kur" />
+                                  {t('Kur')}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
                         ))}
-                        {!fileResult.empty.length && <p className="empty">{t('Boş öğe bulunamadı.')}</p>}
+                        {!searchResults.length && (
+                          <tr>
+                            <td colSpan={5} className="empty">
+                              {t('Arama sonucu yok.')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
+              {tab === 'contextmenu' && (
+                <section className="page narrow">
+                  <div className="card settings-card">
+                    <h2>
+                      <UiIcon label="Sağ tık menüsü" />
+                      {t('Sağ tık menüsü')}
+                    </h2>
+                    <p className="muted small">
+                      {t('Windows 10 ve Windows 11 sağ tık menüleri arasında geçiş yapın. Değişiklik oturum açan kullanıcıya özgüdür.')}
+                    </p>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Mevcut stil')}</strong>
+                        <small>
+                          {contextMenu?.style === 'windows10'
+                            ? t('Klasik menü (Windows 10)')
+                            : contextMenu?.style === 'windows11'
+                              ? t('Modern menü (Windows 11)')
+                              : t('Algılanamadı')}
+                        </small>
+                      </div>
+                      <span
+                        className={`badge ${contextMenu?.style === 'windows10' ? 'badge-green' : contextMenu?.style === 'windows11' ? 'badge-danger' : ''}`}
+                      >
+                        {contextMenu?.style === 'windows10' ? 'Windows 10' : contextMenu?.style === 'windows11' ? 'Windows 11' : '—'}
+                      </span>
+                    </div>
+                    <div className="row-actions">
+                      <button
+                        className="btn"
+                        disabled={contextMenu?.style === 'windows10'}
+                        onClick={() => applyContextMenuStyle('windows10')}
+                      >
+                        <UiIcon label="Windows 10 sağ tık menüsüne geç" />
+                        {t('Windows 10 sağ tık menüsüne geç')}
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={contextMenu?.style === 'windows11'}
+                        onClick={() => applyContextMenuStyle('windows11')}
+                      >
+                        <UiIcon label="Windows 11 menüsüne geç" />
+                        {t('Windows 11 menüsüne geç')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="card settings-card">
+                    <h2>
+                      <UiIcon label="Sağ tık menüsü eklentileri" />
+                      {t('Sağ tık menüsü eklentileri')}
+                    </h2>
+                    <p className="muted small">
+                      {t(
+                        'WinRAR, 7-Zip ve benzeri programların Gezgin sağ tık menüsüne eklediği girdileri buradan kapatabilirsiniz. Her değişiklikten önce .reg yedeği alınır.',
+                      )}
+                    </p>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t('Eklenti')}</th>
+                            <th>{t('Konum')}</th>
+                            <th>{t('Tür')}</th>
+                            <th>{t('Durum')}</th>
+                            <th>{t('İşlem')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {shellExtensions.map((item) => (
+                            <tr key={item.id}>
+                              <td>
+                                <b>{item.label}</b>
+                                <div className="muted small mono">{item.name}</div>
+                              </td>
+                              <td>{item.location}</td>
+                              <td>{item.kind === 'shellex' ? t('Menü eklentisi') : t('Komut')}</td>
+                              <td>
+                                <span className={`badge ${item.enabled ? 'badge-green' : ''}`}>
+                                  {item.strategy === 'unsupported' ? t('Desteklenmiyor') : item.enabled ? t('Etkin') : t('Kapalı')}
+                                </span>
+                              </td>
+                              <td>
+                                <button
+                                  className="btn btn-small"
+                                  disabled={shellExtensionBusy !== null || item.strategy === 'unsupported'}
+                                  onClick={() => toggleShellExtension(item)}
+                                >
+                                  <UiIcon label="Kapat" />
+                                  {shellExtensionBusy === item.id ? '…' : item.enabled ? t('Kapat') : t('Aç')}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                          {!shellExtensions.length && (
+                            <tr>
+                              <td colSpan={5} className="empty">
+                                {t('Sağ tık menüsü eklentisi bulunamadı.')}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="muted small" style={{ marginTop: 10 }}>
+                      {t(
+                        'Sistem bileşenlerini kapatmak Gezgin özelliklerini gizleyebilir. Yedek dosyalarını içe aktararak geri alabilirsiniz.',
+                      )}
+                    </p>
+                  </div>
+                </section>
+              )}
+
+              {tab === 'processes' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon icon="Activity" />
+                        {t('İşlem Yöneticisi')}
+                      </h2>
+                      <p className="muted">{t('Çalışan işlemleri listeler. Yüksek CPU veya bellek kullanan işlemleri görebilirsiniz.')}</p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <input
+                        className="search"
+                        placeholder={t('İşlem, komut satırı veya kullanıcı ara…')}
+                        value={processQuery}
+                        onChange={(event) => setProcessQuery(event.target.value)}
+                      />
+                      <span className="badge">
+                        {visibleProcesses.length === processes.length ? processes.length : `${visibleProcesses.length}/${processes.length}`}
+                      </span>
+                      <button className="btn" disabled={processesLoading} onClick={() => void refreshProcesses()}>
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th aria-sort={processAriaSort('pid')}>
+                            <button
+                              type="button"
+                              className={`th-sort ${processSort.key === 'pid' ? 'active' : ''}`}
+                              onClick={() => toggleProcessSort('pid')}
+                            >
+                              {t('PID')}
+                              {processSortMark('pid')}
+                            </button>
+                          </th>
+                          <th aria-sort={processAriaSort('name')}>
+                            <button
+                              type="button"
+                              className={`th-sort ${processSort.key === 'name' ? 'active' : ''}`}
+                              onClick={() => toggleProcessSort('name')}
+                            >
+                              {t('İşlem')}
+                              {processSortMark('name')}
+                            </button>
+                          </th>
+                          <th aria-sort={processAriaSort('cpu')}>
+                            <button
+                              type="button"
+                              className={`th-sort ${processSort.key === 'cpu' ? 'active' : ''}`}
+                              onClick={() => toggleProcessSort('cpu')}
+                            >
+                              {t('CPU')}
+                              {processSortMark('cpu')}
+                            </button>
+                          </th>
+                          <th aria-sort={processAriaSort('memory')}>
+                            <button
+                              type="button"
+                              className={`th-sort ${processSort.key === 'memory' ? 'active' : ''}`}
+                              onClick={() => toggleProcessSort('memory')}
+                            >
+                              {t('Bellek')}
+                              {processSortMark('memory')}
+                            </button>
+                          </th>
+                          <th>{t('Komut Satırı')}</th>
+                          <th>{t('Kullanıcı')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleProcesses.map((proc) => (
+                          <ProcessRow key={proc.pid} proc={proc} />
+                        ))}
+                        {!visibleProcesses.length && !processesLoading && (
+                          <tr>
+                            <td colSpan={6} className="empty">
+                              {t(processes.length ? 'Filtreye uyan işlem yok.' : 'İşlem bulunamadı.')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  {processesLoading && <p className="muted">{t('İşlemler yükleniyor…')}</p>}
+                </section>
+              )}
+
+              {tab === 'power' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon icon="Battery" />
+                        {t('Güç Planı')}
+                      </h2>
+                      <p className="muted">{t('Windows güç planlarını listeler ve aktif güç planını değiştirebilirsiniz.')}</p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button className="btn" disabled={powerLoading} onClick={() => void refreshPowerPlans()}>
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>{t('Güç Planı')}</th>
+                          <th>{t('GUID')}</th>
+                          <th>{t('Durum')}</th>
+                          <th>{t('İşlem')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {powerPlans.map((plan) => (
+                          <tr key={plan.guid}>
+                            <td>{plan.name}</td>
+                            <td className="mono small">{plan.guid}</td>
+                            <td>
+                              {plan.active ? (
+                                <span className="badge badge-green">{t('Aktif')}</span>
+                              ) : (
+                                <button className="btn btn-small" onClick={() => void setPowerPlan(plan.guid)}>
+                                  {t('Etkinleştir')}
+                                </button>
+                              )}
+                            </td>
+                            <td></td>
+                          </tr>
+                        ))}
+                        {!powerPlans.length && !powerLoading && (
+                          <tr>
+                            <td colSpan={4} className="empty">
+                              {t('Güç planı bulunamadı.')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  {powerLoading && <p className="muted">{t('Güç planları yükleniyor…')}</p>}
+                </section>
+              )}
+
+              {tab === 'debugging' && (
+                <section className="page">
+                  <div className="card">
+                    <h2>
+                      <UiIcon label="Hata Ayıklama" />
+                      {t('Hata Ayıklama')}
+                    </h2>
+                    <p className="muted small">
+                      {t(
+                        '"Kuruluşunuz tarafından yönetiliyor" bildirimini düzelten .reg dosyaları. Dosyayı kaydedip elle içe aktarabilir veya uygulayabilirsiniz. Uygulama öncesi ilgili anahtarların .reg yedeği alınır; yedek başarısız olursa değişiklik yapılmaz.',
+                      )}
+                    </p>
+                  </div>
+                  <div className="reg-grid">
+                    {managedFixes.map((fix) => (
+                      <div className="card settings-card" key={fix.id}>
+                        <div className="card-top">
+                          <h2 style={{ margin: 0 }}>
+                            <UiIcon icon="🐛" />
+                            {t(fix.title)}
+                          </h2>
+                          <span className="badge">{fix.bundled ? t('Paket dosyası') : t('Üretilen içerik')}</span>
+                        </div>
+                        <p className="muted small">{t(fix.description)}</p>
+                        <p className="muted small reg-warning">{t(fix.warning)}</p>
+                        <div className="setting-row">
+                          <div>
+                            <strong>{t('Dosya')}</strong>
+                            <small className="mono">{fix.fileName}</small>
+                          </div>
+                          <span className="muted small">
+                            {fix.keys.length} {t('ilke anahtarı')}
+                          </span>
+                        </div>
+                        <details>
+                          <summary>{t('.reg içeriğini göster')}</summary>
+                          <pre className="reg-preview">
+                            <code>{fix.content}</code>
+                          </pre>
+                        </details>
+                        <div className="row-actions">
+                          <button className="btn" onClick={() => saveRegFix(fix.id)}>
+                            <UiIcon label="Dosyayı kaydet" />
+                            {t('Dosyayı kaydet')}
+                          </button>
+                          <button className="btn btn-primary" onClick={() => applyRegFix(fix.id)}>
+                            <UiIcon label="Uygula" />
+                            {t('Uygula')}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {tab === 'settings' && settings && (
+                <section className="page narrow">
+                  <header className="page-head">
+                    <div>
+                      <h2>
+                        <UiIcon label="Ayarlar" />
+                        {t('Ayarlar')}
+                      </h2>
+                      <p className="muted">{t('Uygulama, güvenlik ve görünüm tercihleri.')}</p>
+                    </div>
+                  </header>
+                  <div className="card settings-card">
+                    <h2>
+                      <UiIcon label="Genel ayarlar" />
+                      {t('Genel ayarlar')}
+                    </h2>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Dil')}</strong>
+                        <small>{t('Arayüz dili. Değişiklik anında uygulanır.')}</small>
+                      </div>
+                      <select value={lang} onChange={(event) => patchSettings({ language: event.target.value })}>
+                        {[...new Set(['tr', 'en', ...locales])].map((code) => (
+                          <option key={code} value={code}>
+                            {localeName(code, lang)}
+                            {code === 'tr' ? ' · Türkçe' : code === 'en' ? ' · English' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="muted small">
+                      {t('Ek diller, çeviri klasörüne eklediğiniz JSON dosyalarından gelir; eksik çeviriler İngilizce gösterilir.')}
+                    </p>
+                    <button
+                      className="btn"
+                      onClick={() =>
+                        void api
+                          .localeFolder()
+                          .then((folder) => api.openPath(folder))
+                          .catch((error: Error) => notify('error', error.message))
+                      }
+                    >
+                      <UiIcon label="Çeviri klasörünü aç" />
+                      {t('Çeviri klasörünü aç')}
+                    </button>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Tema')}</strong>
+                        <small>{t('Uygulama teması. Değişiklik anında uygulanır.')}</small>
+                      </div>
+                      <select value={settings.theme} onChange={(event) => applyTheme(event.target.value as Theme)}>
+                        <option value="windows11">{t('Açık Mod')}</option>
+                        <option value="fluent">{t('Koyu Mod')}</option>
+                        <option value="system">{t('Sistem')}</option>
+                      </select>
+                    </div>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Aksan rengi')}</strong>
+                        <small>{t('Düğmeler, aktif öğeler ve ikonlar bu rengi izler.')}</small>
+                      </div>
+                      <div className="accent-picker" role="group" aria-label={t('Aksan rengi')}>
+                        {(Object.keys(ACCENTS) as AccentColor[]).map((accentId) => (
+                          <button
+                            key={accentId}
+                            type="button"
+                            className={`accent-swatch ${(settings.accent ?? 'amber') === accentId ? 'active' : ''}`}
+                            style={{ background: ACCENTS[accentId][appliedTheme === 'fluent' ? 'dark' : 'light'].accent }}
+                            aria-label={t(ACCENT_LABELS[accentId])}
+                            aria-pressed={(settings.accent ?? 'amber') === accentId}
+                            title={t(ACCENT_LABELS[accentId])}
+                            onClick={() => applyAccent(accentId)}
+                          />
+                        ))}
                       </div>
                     </div>
-                    {!!fileResult.errors.length && (
-                      <div className="notice">
-                        <p className="muted small">{fileResult.errors.slice(0, 10).join('\n')}</p>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Yazı boyutu')}</strong>
+                        <small>{t('Arayüz yazı tipi boyutunu değiştirir.')}</small>
+                      </div>
+                      <select
+                        value={settings.fontSize}
+                        onChange={(event) => {
+                          setSettings((prev) => (prev ? { ...prev, fontSize: event.target.value as 'small' | 'base' | 'large' } : prev));
+                          void api.setSettings({ fontSize: event.target.value as 'small' | 'base' | 'large' });
+                        }}
+                      >
+                        <option value="small">{t('Küçük')}</option>
+                        <option value="base">{t('Normal')}</option>
+                        <option value="large">{t('Büyük')}</option>
+                      </select>
+                    </div>
+                    <Toggle
+                      label={t('Otomatik tarama')}
+                      hint={t('Belirli aralıklarla malware ve kayıt defteri taraması yapar.')}
+                      checked={settings.autoScan}
+                      onChange={(value) => {
+                        setSettings((prev) => (prev ? { ...prev, autoScan: value } : prev));
+                        void api.setSettings({ autoScan: value });
+                      }}
+                    />
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Tarama aralığı')}</strong>
+                        <small>{t('Kaç saatte bir otomatik tarama yapılacağını belirtir.')}</small>
+                      </div>
+                      <select
+                        value={settings.autoScanInterval}
+                        disabled={!settings.autoScan}
+                        onChange={(event) => {
+                          const v = Number(event.target.value);
+                          setSettings((prev) => (prev ? { ...prev, autoScanInterval: v } : prev));
+                          void api.setSettings({ autoScanInterval: v });
+                        }}
+                      >
+                        <option value="1">1 saat</option>
+                        <option value="6">6 saat</option>
+                        <option value="12">12 saat</option>
+                        <option value="24">24 saat</option>
+                      </select>
+                    </div>
+                    <Toggle
+                      label={t('Açılışta güncellemeleri tara')}
+                      hint={t('Uygulama açıldığında winget güncellemelerini arar.')}
+                      checked={settings.autoUpdateScan}
+                      onChange={(value) => {
+                        setSettings((prev) => (prev ? { ...prev, autoUpdateScan: value } : prev));
+                        void api.setSettings({ autoUpdateScan: value });
+                      }}
+                    />
+                    <>
+                      <Toggle
+                        label={t('Kaldırma sonrası kalıntı taraması')}
+                        hint={t(
+                          'Üretici kaldırıcısı bitince dosya ve kayıt defteri kalıntılarını otomatik tarar; silme için ayrıca onay ister.',
+                        )}
+                        checked={settings.autoLeftoverScan}
+                        onChange={(value) => {
+                          setSettings((prev) => (prev ? { ...prev, autoLeftoverScan: value } : prev));
+                          void api.setSettings({ autoLeftoverScan: value });
+                        }}
+                      />
+                      <Toggle
+                        label={t('Değişiklik öncesi geri yükleme noktası')}
+                        hint={t(
+                          'Kaldırma, güncelleme ve sürücü kurulumundan önce Sistem Koruması geri yükleme noktası oluşturulur. Başarısız olursa işlem iptal edilir; kapatırsanız yalnızca mevcut yedekler kullanılır.',
+                        )}
+                        checked={settings.restorePointBeforeChanges}
+                        onChange={(value) => patchSettings({ restorePointBeforeChanges: value })}
+                      />
+                      <Toggle
+                        label={t('Sessiz kurulum/güncelleme')}
+                        hint={t('Mümkün olduğunda kurulum sihirbazlarını göstermeden tamamlar.')}
+                        checked={settings.silentInstall}
+                        onChange={(value) => {
+                          setSettings((prev) => (prev ? { ...prev, silentInstall: value } : prev));
+                          void api.setSettings({ silentInstall: value });
+                        }}
+                      />
+                      <Toggle
+                        label={t('Windows ile başlat')}
+                        hint={t('Oturum açıldığında uygulama otomatik çalışır.')}
+                        checked={settings.startWithWindows}
+                        onChange={(value) => {
+                          setSettings((prev) => (prev ? { ...prev, startWithWindows: value } : prev));
+                          void api.setSettings({ startWithWindows: value });
+                        }}
+                      />
+                      <Toggle
+                        label={t('Sistem tepsisinde başlat')}
+                        hint={t('Windows ile başlatıldığında pencere gösterilmez, simge tepside yer alır.')}
+                        checked={settings.startMinimizedToTray}
+                        onChange={(value) => {
+                          setSettings((prev) => (prev ? { ...prev, startMinimizedToTray: value } : prev));
+                          void api.setSettings({ startMinimizedToTray: value });
+                        }}
+                      />
+                    </>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Kapatma davranışı')}</strong>
+                        <small>{t('Kapat düğmesi veya Alt+F4 ile ne yapılacağını belirler.')}</small>
+                      </div>
+                      <select
+                        value={settings.closeBehavior}
+                        onChange={(event) => patchSettings({ closeBehavior: event.target.value as Settings['closeBehavior'] })}
+                      >
+                        <option value="ask">{t('Her zaman sor')}</option>
+                        <option value="tray">{t('Sistem tepsisine küçült')}</option>
+                        <option value="quit">{t('Uygulamayı kapat')}</option>
+                      </select>
+                    </div>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Sürücü')}</strong>
+                        <small>{t('Anasayfadaki boş alan kartında gösterilecek sürücü.')}</small>
+                      </div>
+                      <select
+                        value={settings.drive}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setSettings((prev) => (prev ? { ...prev, drive: value } : prev));
+                          void api.setSettings({ drive: value });
+                        }}
+                      >
+                        {drives.map((drive) => (
+                          <option key={drive} value={drive}>
+                            {drive}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="card settings-card">
+                    <div className="card-top">
+                      <h2 style={{ margin: 0 }}>
+                        <UiIcon label="Uygulama güncelleyici" />
+                        {t('Uygulama güncelleyici')}
+                      </h2>
+                      <div className="row-actions">
+                        <button className="btn" disabled={updateBusy} onClick={() => void checkAppUpdate(true)}>
+                          <UiIcon label="Güncelleme kontrol et" />
+                          {t('Güncelleme kontrol et')}
+                        </button>
+                        {downloadedUpdate?.path && (
+                          <button className="btn btn-primary" onClick={() => void installAppUpdate(downloadedUpdate.path!)}>
+                            <UiIcon label="İndirilen kurulumu başlat" />
+                            {t('İndirilen kurulumu başlat')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="muted small">
+                      {t(
+                        'Uygulamanın kendi sürümünü kontrol eder. Yazılımları güncellemekten ayrıdır; winget güncellemeleri için Güncellemeler sekmesini kullanın.',
+                      )}
+                    </p>
+                    <dl className="summary">
+                      <div>
+                        <dt>{t('Mevcut sürüm')}</dt>
+                        <dd className="mono">{appUpdate?.currentVersion || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('Son sürüm')}</dt>
+                        <dd className="mono">{appUpdate?.latestVersion || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('Durum')}</dt>
+                        <dd>
+                          {appUpdate
+                            ? appUpdate.error
+                              ? t('Kontrol başarısız')
+                              : appUpdate.available
+                                ? t('Yeni sürüm var')
+                                : t('Güncel')
+                            : '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                    {appUpdate?.notes && <p className="muted small">{appUpdate.notes}</p>}
+                    {appUpdate && <p className={appUpdate.error ? 'update-error small' : 'muted small'}>{appUpdate.message}</p>}
+                    {updateBusy && (
+                      <div className="update-progress">
+                        <div
+                          className="update-progress-track"
+                          role="progressbar"
+                          aria-label={updateDownloading ? t('Güncelleme indiriliyor') : t('Kontrol ediliyor...')}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={updateProgress?.percent ?? 0}
+                        >
+                          <span style={{ width: `${updateProgress?.percent ?? 0}%` }} />
+                        </div>
+                        <small className="muted">
+                          {updateDownloading
+                            ? updateProgress
+                              ? tf('%{percent} · {downloaded} / {total}', {
+                                  percent: updateProgress.percent,
+                                  downloaded: sizeText(updateProgress.downloaded),
+                                  total: updateProgress.total ? sizeText(updateProgress.total) : '—',
+                                })
+                              : t('İndiriliyor...')
+                            : t('Kontrol ediliyor...')}
+                        </small>
                       </div>
                     )}
-                  </>
-                )}
-              </section>
-            )}
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Güncelleme kaynağı')}</strong>
+                        <small>
+                          {t(
+                            'Boş bırakılırsa varsayılan güncelleme kaynağı (GitHub Pages) kullanılır. HTTPS adresi veya yerel klasör yazabilirsiniz; HTTP adresleri güvenlik nedeniyle reddedilir.',
+                          )}
+                        </small>
+                      </div>
+                      <input
+                        className="search"
+                        value={updateSourceInput}
+                        placeholder={t('Örn. https://sunucu/guncelleme veya C:\\Yayin')}
+                        onChange={(event) => setUpdateSourceInput(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') patchSettings({ updateSource: updateSourceInput.trim() });
+                        }}
+                      />
+                    </div>
+                    <div className="inline-form">
+                      <button className="btn" onClick={() => patchSettings({ updateSource: updateSourceInput.trim() })}>
+                        <UiIcon label="Kaynağı kaydet" />
+                        {t('Kaynağı kaydet')}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() => {
+                          setUpdateSourceInput(DEFAULT_UPDATE_SOURCE);
+                          patchSettings({ updateSource: DEFAULT_UPDATE_SOURCE });
+                        }}
+                      >
+                        <UiIcon label="Varsayılan kaynağa dön" />
+                        {t('Varsayılan kaynağa dön')}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void api
+                            .pickFolders()
+                            .then((items) => {
+                              if (items[0]) {
+                                setUpdateSourceInput(items[0]);
+                                patchSettings({ updateSource: items[0] });
+                              }
+                            })
+                            .catch((error: Error) => notify('error', error.message))
+                        }
+                      >
+                        <UiIcon label="Klasör seç" />
+                        {t('Klasör seç')}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void api
+                            .appUpdateFolder()
+                            .then((folder) => api.openPath(folder))
+                            .catch((error: Error) => notify('error', error.message))
+                        }
+                      >
+                        <UiIcon label="İndirilenler klasörü" />
+                        {t('İndirilenler klasörü')}
+                      </button>
+                    </div>
+                    <Toggle
+                      label={t('Açılışta uygulama güncellemesini kontrol et')}
+                      hint={t('Uygulama açıldığında yeni sürüm yayınlanmışsa onay sorar.')}
+                      checked={settings.updateCheckOnStartup}
+                      onChange={(value) => patchSettings({ updateCheckOnStartup: value })}
+                    />
+                  </div>
 
-            {tab === 'analysis' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
+                  <div className="card settings-card">
                     <h2>
-                      <UiIcon label="Disk analizi" />
-                      {t('Disk analizi')}
+                      <UiIcon label="Destek ve bağlantılar" />
+                      {t('Destek ve bağlantılar')}
                     </h2>
-                    <p className="muted">
+                    <p className="muted small">
+                      {t('Projeyi kullanmaya devam etmek için destek olabilir veya kaynak kodunu inceleyebilirsiniz.')}
+                    </p>
+                    <div className="settings-links">
+                      <button className="btn btn-primary" onClick={() => openLink(APP_LINKS.coffee)}>
+                        <UiIcon label="Destek ol" />
+                        {t('Buy me a coffee · Destek ol')}
+                      </button>
+                      <button className="btn" onClick={() => openLink(APP_LINKS.github)}>
+                        <UiIcon label="GitHub" />
+                        {t('GitHub deposu')}
+                      </button>
+                      <button className="btn" onClick={() => openLink(APP_LINKS.website)}>
+                        <UiIcon label="Web sitesi" />
+                        {t('Web sitesi')}
+                      </button>
+                    </div>
+                    <div className="license-box">
+                      <h3>
+                        <UiIcon label="Lisans ve telif hakkı" />
+                        {t('Lisans ve telif hakkı')}
+                      </h3>
+                      <p>
+                        {t(
+                          'Bu yazılım MIT lisansı altında dağıtılır. Tüm telif hakları Pars Sistem Yöneticisi geliştiricilerine aittir. Kaynak kodunu GitHub deposunda inceleyebilirsiniz.',
+                        )}
+                      </p>
+                      <button className="link-btn" onClick={() => openLink(APP_LINKS.license)}>
+                        <UiIcon label="Lisans metnini aç" />
+                        {t('Lisans metnini aç')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="card settings-card">
+                    <h2>
+                      <UiIcon label="Hariç Tutulanlar" />
+                      {t('Hariç Tutulanlar')}
+                    </h2>
+                    <p className="muted small">
+                      {t('Bu klasörlerdeki dosyalar ve bu uzantılı dosyalar tarama, temizleme ve silme işlemlerinden tamamen çıkarılır.')}
+                    </p>
+
+                    <h3>
+                      <UiIcon label="Klasörler" />
+                      {t('Klasörler')}
+                    </h3>
+                    <div className="exclude-list">
+                      {settings.excludedFolders.map((folder) => (
+                        <div className="exclude-item" key={folder}>
+                          <code title={folder}>{folder}</code>
+                          <button
+                            className="link-btn danger"
+                            onClick={() => patchSettings({ excludedFolders: settings.excludedFolders.filter((item) => item !== folder) })}
+                          >
+                            <UiIcon label="Kaldır" />
+                            {t('Kaldır')}
+                          </button>
+                        </div>
+                      ))}
+                      {!settings.excludedFolders.length && <p className="muted small">{t('Hariç tutulan klasör yok.')}</p>}
+                    </div>
+                    <div className="inline-form">
+                      <input
+                        className="search"
+                        placeholder={t("Yol yazıp Ekle'ye basabilirsiniz veya klasör seçin.")}
+                        value={folderInput}
+                        onChange={(event) => setFolderInput(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') addFolders([folderInput]);
+                        }}
+                      />
+                      <button className="btn" onClick={() => addFolders([folderInput])}>
+                        <UiIcon label="Ekle" />
+                        {t('Ekle')}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void api
+                            .pickFolders()
+                            .then(addFolders)
+                            .catch((error: Error) => notify('error', error.message))
+                        }
+                      >
+                        <UiIcon label="Klasör seç" />
+                        {t('Klasör seç')}
+                      </button>
+                    </div>
+
+                    <h3>
+                      <UiIcon label="Uzantılar" />
+                      {t('Uzantılar')}
+                    </h3>
+                    <div className="exclude-list chips">
+                      {settings.excludedExtensions.map((extension) => (
+                        <button
+                          key={extension}
+                          className="chip chip-active"
+                          title={t('Kaldır')}
+                          onClick={() =>
+                            patchSettings({ excludedExtensions: settings.excludedExtensions.filter((item) => item !== extension) })
+                          }
+                        >
+                          <UiIcon icon="Puzzle" />
+                          {extension} ×
+                        </button>
+                      ))}
+                      {!settings.excludedExtensions.length && <p className="muted small">{t('Hariç tutulan uzantı yok.')}</p>}
+                    </div>
+                    <div className="inline-form">
+                      <input
+                        className="search"
+                        placeholder={t('Örn. .iso, .zip, .log — virgül veya boşlukla ayırın.')}
+                        value={extensionInput}
+                        onChange={(event) => setExtensionInput(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') addExtensions(extensionInput);
+                        }}
+                      />
+                      <button className="btn" onClick={() => addExtensions(extensionInput)}>
+                        <UiIcon label="Uzantı ekle" />
+                        {t('Uzantı ekle')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="card settings-card">
+                    <div className="card-top">
+                      <h2 style={{ margin: 0 }}>
+                        <UiIcon label="Gerekli bileşenler" />
+                        {t('Gerekli bileşenler')}
+                      </h2>
+                      <div className="row-actions">
+                        <button
+                          className="btn"
+                          onClick={() =>
+                            void run(t('Sistem taraması tamamlandı.'), async () => {
+                              await refreshPrerequisites();
+                            })
+                          }
+                        >
+                          <UiIcon label="Tara" />
+                          {t('Tara')}
+                        </button>
+                        <button
+                          className="btn"
+                          disabled={!settings.enterpriseSilentPrereqs || Boolean(prereqBusy)}
+                          onClick={() => void run(t('Kurumsal kurulum sürüyor'), () => runEnterprisePrerequisites())}
+                        >
+                          <UiIcon label="Kurumsal kurulumu çalıştır" />
+                          {t('Kurumsal kurulumu çalıştır')}
+                        </button>
+                        <button
+                          className="btn btn-primary"
+                          disabled={!prerequisites.some((item) => !item.installed && item.installable) || Boolean(prereqBusy)}
+                          onClick={() => requestPrerequisiteInstall(prerequisites)}
+                        >
+                          <UiIcon label="Eksikleri kur" />
+                          {t('Eksikleri kur')}
+                        </button>
+                      </div>
+                    </div>
+                    <p className="muted small">
                       {t(
-                        'Klasör boyutlarını, en büyük dosyaları ve uzantı dağılımını gösterir. Salt okunur tarama yapar; hiçbir şey silmez.',
+                        'Yerel bileşenleri ve paket yöneticilerini tarar. Kurulumlar açık onayla başlar; kurumsal mod açıksa eksik paket yöneticileri açılışta sessizce kurulur.',
                       )}
                     </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <input
-                      className="path-input"
-                      value={analysisRoot}
-                      onChange={(event) => setAnalysisRoot(event.target.value)}
-                      placeholder="C:\\"
+                    <Toggle
+                      label={t('Kurumsal sessiz kurulum')}
+                      hint={t('Açık olduğunda eksik paket yöneticileri açılışta onay sormadan arka planda kurulur. Varsayılan kapalıdır.')}
+                      checked={settings.enterpriseSilentPrereqs}
+                      onChange={(value) => patchSettings({ enterpriseSilentPrereqs: value })}
                     />
+                    <div className="prereq-list">
+                      {prerequisites.map((item) => (
+                        <div className="prereq-item" key={item.id}>
+                          <div>
+                            <strong>{item.name}</strong>
+                            <small>{item.description}</small>
+                            <small className="mono">{item.version || '—'}</small>
+                          </div>
+                          <div className="prereq-meta">
+                            <span className={`badge ${item.installed ? 'badge-green' : 'badge-danger'}`}>
+                              {item.installed ? t('Kurulu') : t('Eksik')}
+                            </span>
+                            <span className="muted small">{item.required ? t('Zorunlu') : t('İsteğe bağlı')}</span>
+                            <span className="muted small">{item.bundled ? t('Gömülü onarım betiği') : t('İnternetten indir')}</span>
+                            {!item.installed && item.installable && (
+                              <button
+                                className="link-btn primary"
+                                disabled={Boolean(prereqBusy)}
+                                onClick={() => requestPrerequisiteInstall([item])}
+                              >
+                                <UiIcon label="Kur" />
+                                {prereqBusy === item.id ? '…' : t('Kur')}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      {!prerequisites.length && <p className="muted small">…</p>}
+                    </div>
+                  </div>
+
+                  <>
+                    <div className="card settings-card">
+                      <h2>
+                        <UiIcon label="Kayıt defteri .reg yedeği" />
+                        {t('Kayıt defteri .reg yedeği')}
+                      </h2>
+                      <p className="muted small">{t('Silinen kayıt girdileri için .reg yedekleri bu klasöre yazılır.')}</p>
+                      <div className="setting-row path-setting">
+                        <code className="path-value" title={backupPath}>
+                          {backupPath || '—'}
+                        </code>
+                        <button className="btn" disabled={!backupPath} onClick={() => void api.openPath(backupPath)}>
+                          <UiIcon label="Yedek klasörünü aç" />
+                          {t('Yedek klasörünü aç')}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="card settings-card">
+                      <h2>
+                        <UiIcon label="Güvenlik duvarı kural yedeği" />
+                        {t('Güvenlik duvarı kural yedeği')}
+                      </h2>
+                      <p className="muted small">{t('Silinen güvenlik duvarı kurallarının JSON yedekleri bu klasöre yazılır.')}</p>
+                      <div className="setting-row path-setting">
+                        <code className="path-value" title={firewallBackupPath}>
+                          {firewallBackupPath || '—'}
+                        </code>
+                        <button className="btn" disabled={!firewallBackupPath} onClick={() => void api.openPath(firewallBackupPath)}>
+                          <UiIcon label="Yedek klasörünü aç" />
+                          {t('Yedek klasörünü aç')}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                  <div className="card settings-card">
+                    <h2>
+                      <UiIcon label="winget durumu" />
+                      {t('winget durumu')}
+                    </h2>
+                    <dl className="summary">
+                      <div>
+                        <dt>{t('Durum')}</dt>
+                        <dd>{settings.wingetAvailable ? t('Kullanılabilir') : t('Bulunamadı')}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('Sürüm')}</dt>
+                        <dd className="mono">{settings.wingetVersion || '—'}</dd>
+                      </div>
+                    </dl>
+                    <p className="muted small">
+                      {t('Uygulama yönetici izinleriyle çalışır; winget bilgisi yalnızca bu bölümde gösterilir.')}
+                    </p>
                     <button
                       className="btn"
                       onClick={() =>
-                        void api.pickScanFolders().then((folders) => {
-                          if (folders[0]) setAnalysisRoot(folders[0]);
+                        void run(t('Kaynaklar güncelleniyor'), async () => {
+                          const code = await api.wingetSourceUpdate();
+                          notify(
+                            code === 0 ? 'ok' : 'error',
+                            code === 0 ? t('winget kaynakları güncellendi.') : tf('Kaynak güncelleme hatası (kod {code}).', { code }),
+                          );
+                          await refreshSettings();
                         })
                       }
                     >
-                      <UiIcon label="Klasör seç" />
-                      {t('Klasör seç')}
-                    </button>
-                    <button
-                      className="btn btn-primary"
-                      disabled={!analysisRoot.trim()}
-                      onClick={() =>
-                        void run(t('Disk taranıyor'), async () => setAnalysisResult(await api.diskAnalysis(analysisRoot.trim())))
-                      }
-                    >
-                      <UiIcon label="Tara" />
-                      {t('Tara')}
+                      <UiIcon label="Kaynakları güncelle" />
+                      {t('Kaynakları güncelle')}
                     </button>
                   </div>
-                </div>
-                {analysisResult && (
-                  <>
-                    <div className="stats-grid">
-                      <div className="stat">
-                        <span>{t('Toplam boyut')}</span>
-                        <b>{sizeText(analysisResult.total)}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Dosya')}</span>
-                        <b>{analysisResult.files.toLocaleString('tr-TR')}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Klasör')}</span>
-                        <b>{analysisResult.folders.toLocaleString('tr-TR')}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Süre')}</span>
-                        <b>{(analysisResult.durationMs / 1000).toFixed(1)} sn</b>
-                      </div>
+                  <div className="card settings-card">
+                    <div className="card-top">
+                      <h2 style={{ margin: 0 }}>
+                        <UiIcon label="Son işlemler" />
+                        {t('Son işlemler')}
+                      </h2>
+                      <button className="link-btn" onClick={() => setLogs([])}>
+                        <UiIcon label="Temizle" />
+                        {t('Temizle')}
+                      </button>
                     </div>
+                    <div className="mini-list">
+                      {logs
+                        .slice(-12)
+                        .reverse()
+                        .map((entry, index) => (
+                          <div key={`${entry.time}-${index}`} className="mini-row">
+                            <span className="time">{entry.time}</span>
+                            <span className="tag">{entry.scope}</span>
+                            <span className="line" title={entry.line}>
+                              {entry.line}
+                            </span>
+                          </div>
+                        ))}
+                      {!logs.length && <p className="muted">{t('Henüz işlem yok.')}</p>}
+                    </div>
+                  </div>
+                  <div className="card settings-card">
+                    <div className="card-top">
+                      <h2 style={{ margin: 0 }}>
+                        <UiIcon label="Ayarları dışa aktar" />
+                        {t('Ayarları dışa aktar / İçeri aktar')}
+                      </h2>
+                    </div>
+                    <p className="muted small">
+                      {t('Tüm uygulama ayarlarını JSON dosyası olarak yedekleyebilir veya başka bir bilgisayara aktarabilirsiniz.')}
+                    </p>
+                    <div className="inline-form">
+                      <button className="btn" disabled={settingsImportBusy} onClick={() => void exportSettings()}>
+                        <UiIcon label="Ayarları dışa aktar" />
+                        {settingsImportBusy ? 'İşleniyor…' : 'Ayarları Dışa Aktar'}
+                      </button>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 12 }}>
+                        <input
+                          type="file"
+                          accept=".json"
+                          style={{ display: 'none' }}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) void importSettings(file);
+                          }}
+                        />
+                        <button className="btn" disabled={settingsImportBusy}>
+                          <UiIcon label="Dosya seç" />
+                          {t('Dosya Seç ve İçe Aktar')}
+                        </button>
+                      </label>
+                    </div>
+                  </div>
+                  <div className="card settings-card">
+                    <div className="card-top">
+                      <h2 style={{ margin: 0 }}>
+                        <UiIcon label="API Sunucusu" />
+                        {t('Yerel API Sunucusu')}
+                      </h2>
+                      <span className="badge">{apiServerStatus?.running ? t('Çalışıyor') : t('Durdurulmuş')}</span>
+                    </div>
+                    <p className="muted small">{t('Yalnızca 127.0.0.1 üzerinden erişilebilir. Harici erişim yoktur.')}</p>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('API Sunucusu')}</strong>
+                        <small>{t('Yerel HTTP API sunucusunu etkinleştirir.')}</small>
+                      </div>
+                      <Toggle
+                        label={t('Etkin')}
+                        hint={t('API sunucusunu başlatır veya durdurur.')}
+                        checked={settings.apiServerEnabled}
+                        onChange={(value) => {
+                          patchSettings({ apiServerEnabled: value });
+                          if (value) {
+                            void api
+                              .apiServerStart()
+                              .then(() => setApiServerStatus({ ok: true, enabled: true, port: settings.apiServerPort, running: true }))
+                              .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }));
+                          } else {
+                            void api
+                              .apiServerStop()
+                              .then(() => setApiServerStatus({ ok: true, enabled: false, port: settings.apiServerPort, running: false }))
+                              .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }));
+                          }
+                        }}
+                      />
+                    </div>
+                    <div className="setting-row">
+                      <div>
+                        <strong>{t('Port')}</strong>
+                        <small>{t('API sunucusu için port numarası (örn. 8765).')}</small>
+                      </div>
+                      <input
+                        type="number"
+                        min="1024"
+                        max="65535"
+                        value={settings.apiServerPort}
+                        disabled={settings.apiServerEnabled}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          if (Number.isFinite(value) && value >= 1024 && value <= 65535) patchSettings({ apiServerPort: value });
+                        }}
+                      />
+                    </div>
+                    <div className="inline-form">
+                      <button
+                        className="btn"
+                        disabled={settingsImportBusy || settings.apiServerEnabled}
+                        onClick={() =>
+                          void api
+                            .apiServerStart()
+                            .then(() => setApiServerStatus({ ok: true, enabled: true, port: settings.apiServerPort, running: true }))
+                            .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }))
+                        }
+                      >
+                        <UiIcon label="Başlat" />
+                        {t('Başlat')}
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={settingsImportBusy || !settings.apiServerEnabled}
+                        onClick={() =>
+                          void api
+                            .apiServerStop()
+                            .then(() => setApiServerStatus({ ok: true, enabled: false, port: settings.apiServerPort, running: false }))
+                            .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }))
+                        }
+                      >
+                        <UiIcon label="Durdur" />
+                        {t('Durdur')}
+                      </button>
+                    </div>
+                    <p className="muted small">{tf('Örnek: http://127.0.0.1:{port}/api/health', { port: settings.apiServerPort })}</p>
+                  </div>
+                  <div className="card settings-card">
+                    <div className="card-top">
+                      <h2 style={{ margin: 0 }}>
+                        <UiIcon label="Çıkış Raporu" />
+                        {t('Çıkış Raporları')}
+                      </h2>
+                    </div>
+                    <p className="muted small">
+                      {t('Uygulama çöküş anında oluşturulan hata raporları. Raporlar yerelde saklanır ve dışarıya gönderilmez.')}
+                    </p>
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn"
+                        disabled={settingsImportBusy}
+                        onClick={() =>
+                          void api.crashReportsList().then((r) => {
+                            if (r.ok) setCrashReports(r.reports);
+                            else notify('error', r.message || 'Bilinmeyen hata');
+                          })
+                        }
+                      >
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                      <button
+                        className="btn btn-danger-ghost"
+                        disabled={settingsImportBusy || crashReports.length === 0}
+                        onClick={() =>
+                          void api.crashReportsDeleteAll().then((r) => {
+                            if (r.ok) {
+                              notify('ok', r.message);
+                              setCrashReports([]);
+                            } else notify('error', r.message);
+                          })
+                        }
+                      >
+                        <UiIcon label="Tümünü Sil" />
+                        {t('Tümünü Sil')}
+                      </button>
+                    </div>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t('Zaman')}</th>
+                            <th>{t('Versiyon')}</th>
+                            <th>{t('Platform')}</th>
+                            <th>{t('Hata')}</th>
+                            <th>{t('İşlem')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {crashReports.map((report) => (
+                            <tr key={report.id}>
+                              <td className="mono small">{new Date(report.timestamp).toLocaleString('tr-TR')}</td>
+                              <td className="mono small">{report.version}</td>
+                              <td className="mono small">{report.platform}</td>
+                              <td className="mono small" title={report.errorMessage}>
+                                {report.errorMessage?.length > 50 ? report.errorMessage.slice(0, 50) + '…' : report.errorMessage}
+                              </td>
+                              <td>
+                                <button
+                                  className="btn btn-small btn-danger-ghost"
+                                  onClick={() =>
+                                    void api.crashReportsDelete(report.id).then((r) => {
+                                      if (r.ok) {
+                                        notify('ok', r.message);
+                                        setCrashReports(crashReports.filter((cr) => cr.id !== report.id));
+                                      } else notify('error', r.message);
+                                    })
+                                  }
+                                >
+                                  Sil
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                          {!crashReports.length && (
+                            <tr>
+                              <td colSpan={5} className="empty">
+                                {t('Henüz çöküş raporu yok.')}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {tab === 'packages' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Yazılım listesi yedeği" />
+                        {t('Yazılım listesi yedeği')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'winget ile kurulu paketlerin listesini yedekler; yeni bir Windows kurulumundan sonra seçtiğiniz paketleri geri yükler.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn btn-primary"
+                        onClick={() =>
+                          void run(t('Paket listesi yedekleniyor'), async () => {
+                            const result = await api.packageExport();
+                            notify(result.ok ? 'ok' : 'error', result.message);
+                            setPackageBackups(await api.packageBackupList());
+                          })
+                        }
+                      >
+                        <UiIcon label="Yeni yedek oluştur" />
+                        {t('Yeni yedek oluştur')}
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={!packageBackups?.folder}
+                        onClick={() => packageBackups && void api.openPath(packageBackups.folder)}
+                      >
+                        <UiIcon label="Yedek klasörünü aç" />
+                        {t('Yedek klasörünü aç')}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void run(t('Liste dosyası okunuyor'), async () => {
+                            const picked = await api.pickPackageList();
+                            if (!picked.length) return;
+                            const entries = await api.packageReadBackup(picked[0]);
+                            setPackageFile(picked[0]);
+                            setPackageEntries(entries);
+                            setSelectedPackages(new Set(entries.map((entry) => entry.id)));
+                          })
+                        }
+                      >
+                        <UiIcon label="Liste dosyası seç" />
+                        {t('Liste dosyası seç')}
+                      </button>
+                      <label className="retention-control">
+                        {t('Saklanacak yedek sayısı')}
+                        <input
+                          className="search"
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={settings?.backupRetention ?? 10}
+                          onChange={(event) => {
+                            const value = Number(event.target.value);
+                            if (Number.isFinite(value) && value >= 1 && value <= 50) patchSettings({ backupRetention: Math.floor(value) });
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <div className="notice">
+                    <div>
+                      <b>{t('Yedek nasıl çalışır?')}</b>
+                      <p className="muted">
+                        {t(
+                          'Dışa aktarma winget export JSON dosyası üretir. Geri yüklemede yalnızca işaretlediğiniz kimlikler geçici bir dosyaya yazılır ve winget import ile kurulur; program verileri yedeklenmez.',
+                        )}
+                      </p>
+                      <p className="muted">{t('Yeni yedek oluşturulduğunda yalnızca en yeni dosyalar korunur; eski yedekler silinir.')}</p>
+                    </div>
+                  </div>
+                  <div className="card">
+                    <div className="card-top">
+                      <h3 style={{ margin: 0 }}>
+                        <UiIcon label="Kayıtlı yedekler" />
+                        {t('Kayıtlı yedekler')}
+                      </h3>
+                      <span className="muted small">
+                        {packageBackups?.files.length ?? 0} {t('dosya')}
+                      </span>
+                    </div>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t('Dosya')}</th>
+                            <th>{t('Tarih')}</th>
+                            <th>{t('Paket')}</th>
+                            <th>{t('Boyut')}</th>
+                            <th>{t('İşlem')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(packageBackups?.files || []).map((file) => (
+                            <tr key={file.path} className={packageFile === file.path ? 'selected-row' : ''}>
+                              <td className="mono small">{file.name}</td>
+                              <td className="small">{new Date(file.createdAt).toLocaleString('tr-TR')}</td>
+                              <td>{file.count}</td>
+                              <td className="mono small">{sizeText(file.size)}</td>
+                              <td>
+                                <button
+                                  className="btn btn-small"
+                                  onClick={() =>
+                                    void run(t('Yedek okunuyor'), async () => {
+                                      const entries = await api.packageReadBackup(file.path);
+                                      setPackageFile(file.path);
+                                      setPackageEntries(entries);
+                                      setSelectedPackages(new Set(entries.map((entry) => entry.id)));
+                                    })
+                                  }
+                                >
+                                  <UiIcon label="İncele" />
+                                  {t('İncele')}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                          {!packageBackups?.files.length && (
+                            <tr>
+                              <td colSpan={5} className="empty">
+                                {t('Henüz yedek yok. Yeni yedek oluşturun.')}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  {packageEntries.length > 0 && (
                     <div className="card">
                       <div className="card-top">
                         <h3 style={{ margin: 0 }}>
-                          <UiIcon label="Alan haritası" />
-                          {t('Alan haritası')}
+                          <UiIcon label="Geri yüklenecek paketler" />
+                          {t('Geri yüklenecek paketler')}
                         </h3>
                         <div className="row-actions">
                           <button
-                            className={`chip ${analysisView === 'treemap' ? 'chip-active' : ''}`}
-                            onClick={() => setAnalysisView('treemap')}
+                            className="btn btn-small"
+                            onClick={() => setSelectedPackages(new Set(packageEntries.map((entry) => entry.id)))}
                           >
-                            {t('Treemap')}
+                            <UiIcon label="Tümünü seç" />
+                            {t('Tümünü seç')}
+                          </button>
+                          <button className="btn btn-small" onClick={() => setSelectedPackages(new Set())}>
+                            <UiIcon label="Hiçbirini seçme" />
+                            {t('Hiçbirini seçme')}
                           </button>
                           <button
-                            className={`chip ${analysisView === 'sunburst' ? 'chip-active' : ''}`}
-                            onClick={() => setAnalysisView('sunburst')}
+                            className="btn btn-primary btn-small"
+                            disabled={!selectedPackages.size}
+                            onClick={() => {
+                              const count = selectedPackages.size;
+                              const file = packageFile;
+                              setConfirm({
+                                title: t('Paketleri geri yükle'),
+                                message: tf('{count} paket winget import ile kurulacak. İşlem uzun sürebilir ve internet gerektirir.', {
+                                  count,
+                                }),
+                                options: [
+                                  { label: t('Vazgeç'), value: 'cancel' },
+                                  { label: t('Geri yükle'), value: 'import', kind: 'primary' },
+                                ],
+                                onChoose: (value) => {
+                                  if (value !== 'import') return;
+                                  void run(t('Paketler geri yükleniyor'), async () => {
+                                    const result = await api.packageImport(file, [...selectedPackages]);
+                                    notify(result.ok ? 'ok' : 'error', result.message);
+                                  });
+                                },
+                              });
+                            }}
                           >
-                            {t('Güneş patlaması')}
+                            <UiIcon label="Seçilenleri geri yükle" />
+                            {t('Seçilenleri geri yükle')}
                           </button>
-                          {analysisView === 'sunburst' && (
-                            <select
-                              value={sunburstDepth}
-                              onChange={(event) => setSunburstDepth(Number(event.target.value))}
-                              aria-label={t('Halka derinliği')}
-                            >
-                              <option value="1">1</option>
-                              <option value="2">2</option>
-                              <option value="3">3</option>
-                            </select>
-                          )}
-                          <span className="muted small">{analysisResult.root}</span>
                         </div>
                       </div>
-                      {analysisView === 'treemap' ? (
-                        <div className="treemap">
-                          {treemap(analysisResult.tree).map((cell) => (
-                            <button
-                              key={cell.node.path}
-                              className="treemap-cell"
-                              style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
-                              title={`${cell.node.name} — ${sizeText(cell.node.size)}`}
-                              onClick={() => void api.openPath(cell.node.path)}
-                            >
-                              <span>{cell.node.name}</span>
-                              <small>{sizeText(cell.node.size)}</small>
-                            </button>
-                          ))}
-                          {!analysisResult.tree.length && <p className="empty">{t('Gösterilecek klasör yok.')}</p>}
-                        </div>
-                      ) : (
-                        <Sunburst
-                          nodes={analysisResult.tree}
-                          total={analysisResult.total}
-                          depth={sunburstDepth}
-                          onOpen={(target) => void api.openPath(target)}
-                          t={t}
-                        />
-                      )}
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th className="col-check">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPackages.size === packageEntries.length}
+                                  onChange={() => toggleAll(packageEntries, (entry) => entry.id, selectedPackages, setSelectedPackages)}
+                                />
+                              </th>
+                              <th>{t('Paket')}</th>
+                              <th>{t('Kimlik')}</th>
+                              <th>{t('Sürüm')}</th>
+                              <th>{t('Kaynak')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {packageEntries.map((entry) => (
+                              <tr key={entry.id}>
+                                <td>
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedPackages.has(entry.id)}
+                                    onChange={() => toggle(setSelectedPackages, entry.id)}
+                                  />
+                                </td>
+                                <td>
+                                  <b>{entry.name}</b>
+                                </td>
+                                <td className="mono small">{entry.id}</td>
+                                <td className="mono small">{entry.version || '—'}</td>
+                                <td className="small">{entry.source}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                    {analysisResult.changes && analysisResult.changes.length > 0 && (
-                      <div className="card">
-                        <div className="card-top">
-                          <h3 style={{ margin: 0 }}>
-                            <UiIcon label="Önceki taramaya göre" />
-                            {t('Önceki taramaya göre değişim')}
-                          </h3>
-                          {analysisResult.previousAt && (
-                            <span className="muted small">{new Date(analysisResult.previousAt).toLocaleString()}</span>
-                          )}
+                  )}
+                </section>
+              )}
+
+              {tab === 'duplicates' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Dosya tarayıcı" />
+                        {t('Dosya tarayıcı')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Yinelenen, büyük ve boş dosyaları bulur. Korumalı sistem yolları, sembolik bağlantılar ve hariç tutulanlar atlanır.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void api.pickScanFolders().then((folders) => {
+                            if (folders.length) setFileRoots(folders);
+                          })
+                        }
+                      >
+                        <UiIcon label="Taranacak klasörler" />
+                        {t('Taranacak klasörler')}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void api.pickScanFolders().then((folders) => {
+                            if (folders.length) setReferenceRoots(folders);
+                          })
+                        }
+                      >
+                        <UiIcon label="Referans klasörler" />
+                        {t('Referans klasörler')}
+                      </button>
+                      <button
+                        className="btn btn-primary"
+                        disabled={!fileRoots.length}
+                        onClick={() =>
+                          void run(t('Dosyalar taranıyor'), async () => {
+                            const result = await api.fileScan({
+                              roots: fileRoots,
+                              referenceRoots,
+                              minSize: Math.max(1, Number(fileMinSize) || 128) * 1024 * 1024,
+                              maxResults: 200_000,
+                            });
+                            setFileResult(result);
+                            setSelectedFiles(new Set());
+                          })
+                        }
+                      >
+                        <UiIcon label="Tara" />
+                        {t('Tara')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="notice">
+                    <div>
+                      <b>{t('Referans klasörler')}</b>
+                      <p className="muted">
+                        {t(
+                          'Buradaki dosyalar taramada görünür ama asla silinmez. Örneğin yedeklerinizin olduğu klasörü referans olarak ekleyin.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="chips">
+                      {fileRoots.map((root) => (
+                        <span className="chip" key={root} title={root}>
+                          {root}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="chips">
+                      {referenceRoots.map((root) => (
+                        <span className="chip active" key={root} title={root}>
+                          {root}
+                        </span>
+                      ))}
+                    </div>
+                    <label className="inline-field">
+                      {t('En küçük boyut (MB)')}
+                      <input
+                        type="number"
+                        min="1"
+                        max="1024"
+                        value={fileMinSize}
+                        onChange={(event) => setFileMinSize(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  {fileResult && (
+                    <>
+                      <div className="stats-grid">
+                        <div className="stat">
+                          <span>{t('Taranan dosya')}</span>
+                          <b>{fileResult.scanned.toLocaleString('tr-TR')}</b>
                         </div>
-                        <div className="mini-list">
-                          {analysisResult.changes.map((row) => (
-                            <div key={row.path} className="mini-row" title={row.path}>
-                              <span className="line">{row.name}</span>
-                              <span className="mono small" style={{ color: row.delta >= 0 ? 'var(--danger)' : 'var(--green)' }}>
-                                {row.delta >= 0 ? '+' : '−'}
-                                {sizeText(Math.abs(row.delta))}
-                              </span>
-                            </div>
-                          ))}
+                        <div className="stat">
+                          <span>{t('Yinelenen grup')}</span>
+                          <b>{fileResult.duplicates.length}</b>
+                        </div>
+                        <div className="stat">
+                          <span>{t('Geri kazanılabilir')}</span>
+                          <b>{sizeText(fileResult.wasted)}</b>
+                        </div>
+                        <div className="stat">
+                          <span>{t('Süre')}</span>
+                          <b>{(fileResult.durationMs / 1000).toFixed(1)} sn</b>
                         </div>
                       </div>
-                    )}
-                    <div className="two-column">
+                      <div className="toolbar">
+                        <div>
+                          <b>{tf('{count} dosya seçili', { count: selectedFiles.size })}</b>
+                        </div>
+                        <div className="toolbar-actions">
+                          <button
+                            className="btn btn-small"
+                            onClick={() => {
+                              const keep = new Set<string>();
+                              fileResult.duplicates.forEach((group) => group.files.slice(1).forEach((file) => keep.add(file)));
+                              setSelectedFiles(keep);
+                            }}
+                          >
+                            <UiIcon label="Yinelenenlerde ilk dosyayı koru" />
+                            {t('Yinelenenlerde ilk dosyayı koru')}
+                          </button>
+                          <>
+                            <button
+                              className="btn btn-danger-ghost btn-small"
+                              disabled={!selectedFiles.size}
+                              onClick={() => askFileDelete('permanent')}
+                            >
+                              <UiIcon label="Kalıcı sil" />
+                              {t('Kalıcı sil')}
+                            </button>
+                            <button
+                              className="btn btn-primary btn-small"
+                              disabled={!selectedFiles.size}
+                              onClick={() => askFileDelete('recycle')}
+                            >
+                              <UiIcon label="Geri Dönüşüm Kutusu'na taşı" />
+                              {t("Geri Dönüşüm Kutusu'na taşı")}
+                            </button>
+                          </>
+                        </div>
+                      </div>
                       <div className="card">
                         <h3>
-                          <UiIcon label="Uzantılara göre" />
-                          {t('Uzantılara göre')}
+                          <UiIcon label="Yinelenen dosyalar" />
+                          {t('Yinelenen dosyalar')}
                         </h3>
-                        <div className="mini-list">
-                          {analysisResult.extensions.slice(0, 12).map((row) => (
-                            <div key={row.extension} className="mini-row">
-                              <span className="tag">{row.extension}</span>
-                              <span className="line">
-                                {row.files} {t('dosya')}
-                              </span>
-                              <span className="mono small">{sizeText(row.size)}</span>
+                        <div className="leftover-list">
+                          {fileResult.duplicates.map((group: DuplicateGroup) => (
+                            <div key={group.hash} className="duplicate-group">
+                              <div className="muted small mono" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                {sizeText(group.size)} · {group.files.length} {t('kopya')} · SHA-256{' '}
+                                <span className="mono" style={{ flex: 1, minWidth: 0 }}>
+                                  {group.hash.slice(0, 16)}…
+                                </span>{' '}
+                                <button className="link-btn" onClick={() => void copyToClipboard(group.hash)} title={t('Kopyala')}>
+                                  📋
+                                </button>
+                              </div>
+                              {group.files.map((file) => (
+                                <label key={file} className="leftover-row">
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedFiles.has(file)}
+                                    onChange={() => toggle(setSelectedFiles, file)}
+                                  />
+                                  <span className="path" title={file}>
+                                    {file}
+                                  </span>
+                                </label>
+                              ))}
                             </div>
                           ))}
+                          {!fileResult.duplicates.length && <p className="empty">{t('Yinelenen dosya bulunamadı.')}</p>}
                         </div>
                       </div>
                       <div className="card">
@@ -7977,725 +7598,953 @@ export default function App() {
                           <UiIcon label="En büyük dosyalar" />
                           {t('En büyük dosyalar')}
                         </h3>
-                        <div className="mini-list">
-                          {analysisResult.topFiles.slice(0, 12).map((file) => (
-                            <button
-                              key={file.path}
-                              className="mini-row link-row"
-                              onClick={() => void api.openPath(file.path)}
-                              title={file.path}
-                            >
-                              <UiIcon icon="FileText" />
-                              <span className="line">{file.path.split('\\').pop()}</span>
+                        <div className="leftover-list">
+                          {fileResult.large.map((file) => (
+                            <label key={file.path} className="leftover-row">
+                              <input
+                                type="checkbox"
+                                checked={selectedFiles.has(file.path)}
+                                onChange={() => toggle(setSelectedFiles, file.path)}
+                              />
+                              <span className="path" title={file.path}>
+                                {file.path}
+                              </span>
                               <span className="mono small">{sizeText(file.size)}</span>
-                            </button>
+                            </label>
                           ))}
-                          {!analysisResult.topFiles.length && <p className="empty">{t('20 MB üzeri dosya yok.')}</p>}
+                          {!fileResult.large.length && <p className="empty">{t('20 MB üzeri dosya bulunamadı.')}</p>}
                         </div>
                       </div>
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
+                      <div className="card">
+                        <h3>
+                          <UiIcon label="Boş dosya ve klasörler" />
+                          {t('Boş dosya ve klasörler')}
+                        </h3>
+                        <div className="leftover-list">
+                          {fileResult.empty.map((item) => (
+                            <label key={item.path} className="leftover-row">
+                              <input
+                                type="checkbox"
+                                checked={selectedFiles.has(item.path)}
+                                onChange={() => toggle(setSelectedFiles, item.path)}
+                              />
+                              <span className={`kind kind-${item.kind === 'folder' ? 'folder' : 'file'}`}>
+                                {t(item.kind === 'folder' ? 'KLASÖR' : 'DOSYA')}
+                              </span>
+                              <span className="path" title={item.path}>
+                                {item.path}
+                              </span>
+                            </label>
+                          ))}
+                          {!fileResult.empty.length && <p className="empty">{t('Boş öğe bulunamadı.')}</p>}
+                        </div>
+                      </div>
+                      {!!fileResult.errors.length && (
+                        <div className="notice">
+                          <p className="muted small">{fileResult.errors.slice(0, 10).join('\n')}</p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </section>
+              )}
 
-            {tab === 'repair' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Sistem onarımı" />
-                      {t('Sistem onarımı')}
-                    </h2>
+              {tab === 'analysis' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Disk analizi" />
+                        {t('Disk analizi')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Klasör boyutlarını, en büyük dosyaları ve uzantı dağılımını gösterir. Salt okunur tarama yapar; hiçbir şey silmez.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <input
+                        className="path-input"
+                        value={analysisRoot}
+                        onChange={(event) => setAnalysisRoot(event.target.value)}
+                        placeholder="C:\\"
+                      />
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          void api.pickScanFolders().then((folders) => {
+                            if (folders[0]) setAnalysisRoot(folders[0]);
+                          })
+                        }
+                      >
+                        <UiIcon label="Klasör seç" />
+                        {t('Klasör seç')}
+                      </button>
+                      <button
+                        className="btn btn-primary"
+                        disabled={!analysisRoot.trim()}
+                        onClick={() =>
+                          void run(t('Disk taranıyor'), async () => setAnalysisResult(await api.diskAnalysis(analysisRoot.trim())))
+                        }
+                      >
+                        <UiIcon label="Tara" />
+                        {t('Tara')}
+                      </button>
+                    </div>
+                  </div>
+                  {analysisResult && (
+                    <>
+                      <div className="stats-grid">
+                        <div className="stat">
+                          <span>{t('Toplam boyut')}</span>
+                          <b>{sizeText(analysisResult.total)}</b>
+                        </div>
+                        <div className="stat">
+                          <span>{t('Dosya')}</span>
+                          <b>{analysisResult.files.toLocaleString('tr-TR')}</b>
+                        </div>
+                        <div className="stat">
+                          <span>{t('Klasör')}</span>
+                          <b>{analysisResult.folders.toLocaleString('tr-TR')}</b>
+                        </div>
+                        <div className="stat">
+                          <span>{t('Süre')}</span>
+                          <b>{(analysisResult.durationMs / 1000).toFixed(1)} sn</b>
+                        </div>
+                      </div>
+                      <div className="card">
+                        <div className="card-top">
+                          <h3 style={{ margin: 0 }}>
+                            <UiIcon label="Alan haritası" />
+                            {t('Alan haritası')}
+                          </h3>
+                          <div className="row-actions">
+                            <button
+                              className={`chip ${analysisView === 'treemap' ? 'chip-active' : ''}`}
+                              onClick={() => setAnalysisView('treemap')}
+                            >
+                              {t('Treemap')}
+                            </button>
+                            <button
+                              className={`chip ${analysisView === 'sunburst' ? 'chip-active' : ''}`}
+                              onClick={() => setAnalysisView('sunburst')}
+                            >
+                              {t('Güneş patlaması')}
+                            </button>
+                            {analysisView === 'sunburst' && (
+                              <select
+                                value={sunburstDepth}
+                                onChange={(event) => setSunburstDepth(Number(event.target.value))}
+                                aria-label={t('Halka derinliği')}
+                              >
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                              </select>
+                            )}
+                            <span className="muted small">{analysisResult.root}</span>
+                          </div>
+                        </div>
+                        {analysisView === 'treemap' ? (
+                          <div className="treemap">
+                            {treemap(analysisResult.tree).map((cell) => (
+                              <button
+                                key={cell.node.path}
+                                className="treemap-cell"
+                                style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
+                                title={`${cell.node.name} — ${sizeText(cell.node.size)}`}
+                                onClick={() => void api.openPath(cell.node.path)}
+                              >
+                                <span>{cell.node.name}</span>
+                                <small>{sizeText(cell.node.size)}</small>
+                              </button>
+                            ))}
+                            {!analysisResult.tree.length && <p className="empty">{t('Gösterilecek klasör yok.')}</p>}
+                          </div>
+                        ) : (
+                          <Sunburst
+                            nodes={analysisResult.tree}
+                            total={analysisResult.total}
+                            depth={sunburstDepth}
+                            onOpen={(target) => void api.openPath(target)}
+                            t={t}
+                          />
+                        )}
+                      </div>
+                      {analysisResult.changes && analysisResult.changes.length > 0 && (
+                        <div className="card">
+                          <div className="card-top">
+                            <h3 style={{ margin: 0 }}>
+                              <UiIcon label="Önceki taramaya göre" />
+                              {t('Önceki taramaya göre değişim')}
+                            </h3>
+                            {analysisResult.previousAt && (
+                              <span className="muted small">{new Date(analysisResult.previousAt).toLocaleString()}</span>
+                            )}
+                          </div>
+                          <div className="mini-list">
+                            {analysisResult.changes.map((row) => (
+                              <div key={row.path} className="mini-row" title={row.path}>
+                                <span className="line">{row.name}</span>
+                                <span className="mono small" style={{ color: row.delta >= 0 ? 'var(--danger)' : 'var(--green)' }}>
+                                  {row.delta >= 0 ? '+' : '−'}
+                                  {sizeText(Math.abs(row.delta))}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <div className="two-column">
+                        <div className="card">
+                          <h3>
+                            <UiIcon label="Uzantılara göre" />
+                            {t('Uzantılara göre')}
+                          </h3>
+                          <div className="mini-list">
+                            {analysisResult.extensions.slice(0, 12).map((row) => (
+                              <div key={row.extension} className="mini-row">
+                                <span className="tag">{row.extension}</span>
+                                <span className="line">
+                                  {row.files} {t('dosya')}
+                                </span>
+                                <span className="mono small">{sizeText(row.size)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="card">
+                          <h3>
+                            <UiIcon label="En büyük dosyalar" />
+                            {t('En büyük dosyalar')}
+                          </h3>
+                          <div className="mini-list">
+                            {analysisResult.topFiles.slice(0, 12).map((file) => (
+                              <button
+                                key={file.path}
+                                className="mini-row link-row"
+                                onClick={() => void api.openPath(file.path)}
+                                title={file.path}
+                              >
+                                <UiIcon icon="FileText" />
+                                <span className="line">{file.path.split('\\').pop()}</span>
+                                <span className="mono small">{sizeText(file.size)}</span>
+                              </button>
+                            ))}
+                            {!analysisResult.topFiles.length && <p className="empty">{t('20 MB üzeri dosya yok.')}</p>}
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
+
+              {tab === 'repair' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Sistem onarımı" />
+                        {t('Sistem onarımı')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Salt okunur tanılama, Windows onarım komutları, Update/ağ sıfırlama, bakım işlemleri ve WinRE rehberi tek yerde. Yönetici izni gerektirir.',
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="notice">
+                    <b>
+                      <UiIcon label="Önemli" />
+                      {t('Önemli')}
+                    </b>
                     <p className="muted">
                       {t(
-                        'Salt okunur tanılama, Windows onarım komutları, Update/ağ sıfırlama, bakım işlemleri ve WinRE rehberi tek yerde. Yönetici izni gerektirir.',
+                        'SFC ve DISM tamamlanması 30 dakikayı bulabilir. İşlem sırasında bilgisayarı kapatmayın. Değişiklik yapan işlemlerde yedek alınamazsa hiçbir değişiklik yapılmaz.',
                       )}
                     </p>
                   </div>
-                </div>
-                <div className="notice">
-                  <b>
-                    <UiIcon label="Önemli" />
-                    {t('Önemli')}
-                  </b>
-                  <p className="muted">
-                    {t(
-                      'SFC ve DISM tamamlanması 30 dakikayı bulabilir. İşlem sırasında bilgisayarı kapatmayın. Değişiklik yapan işlemlerde yedek alınamazsa hiçbir değişiklik yapılmaz.',
-                    )}
-                  </p>
-                </div>
-                <div className="card">
-                  <div className="card-top">
-                    <h3 style={{ margin: 0 }}>
-                      <UiIcon label="Yedekler" />
-                      {t('Yedekler')}
-                    </h3>
-                    <button className="btn" disabled={!repairBackupPath} onClick={() => void api.openPath(repairBackupPath)}>
-                      <UiIcon label="Yedek klasörünü aç" />
-                      {t('Yedek klasörünü aç')}
-                    </button>
+                  <div className="card">
+                    <div className="card-top">
+                      <h3 style={{ margin: 0 }}>
+                        <UiIcon label="Yedekler" />
+                        {t('Yedekler')}
+                      </h3>
+                      <button className="btn" disabled={!repairBackupPath} onClick={() => void api.openPath(repairBackupPath)}>
+                        <UiIcon label="Yedek klasörünü aç" />
+                        {t('Yedek klasörünü aç')}
+                      </button>
+                    </div>
+                    <code className="path-value" title={repairBackupPath}>
+                      {repairBackupPath || '—'}
+                    </code>
                   </div>
-                  <code className="path-value" title={repairBackupPath}>
-                    {repairBackupPath || '—'}
-                  </code>
-                </div>
-                {REPAIR_GROUPS.map((group) => (
-                  <div className="repair-group" key={group.title}>
-                    <h3>
-                      <UiIcon icon="Wrench" />
-                      {t(group.title)}
-                    </h3>
-                    <p className="muted">{t(group.description)}</p>
-                    <div className="feature-grid">
-                      {group.actions.map((action) => (
-                        <div className="card" key={action.id}>
-                          <div className="card-top">
-                            <div className="feature-icon">
-                              <Glyph name={action.icon} size={20} />
+                  {REPAIR_GROUPS.map((group) => (
+                    <div className="repair-group" key={group.title}>
+                      <h3>
+                        <UiIcon icon="Wrench" />
+                        {t(group.title)}
+                      </h3>
+                      <p className="muted">{t(group.description)}</p>
+                      <div className="feature-grid">
+                        {group.actions.map((action) => (
+                          <div className="card" key={action.id}>
+                            <div className="card-top">
+                              <div className="feature-icon">
+                                <Glyph name={action.icon} size={20} />
+                              </div>
+                              {action.readOnly ? (
+                                <span className="badge badge-green">{t('salt okunur')}</span>
+                              ) : action.backup ? (
+                                <span className="badge badge-warn">{t('yedek zorunlu')}</span>
+                              ) : null}
                             </div>
-                            {action.readOnly ? (
-                              <span className="badge badge-green">{t('salt okunur')}</span>
-                            ) : action.backup ? (
-                              <span className="badge badge-warn">{t('yedek zorunlu')}</span>
-                            ) : null}
+                            <h3>
+                              <UiIcon label={action.title} />
+                              {t(action.title)}
+                            </h3>
+                            <p className="muted">{t(action.detail)}</p>
+                            <button
+                              className={`btn ${action.danger ? 'btn-danger' : action.readOnly ? '' : 'btn-primary'}`}
+                              onClick={() => startRepair(action)}
+                            >
+                              <UiIcon label={action.danger ? 'Yeniden başlat' : 'Başlat'} />
+                              {action.danger ? t('Yeniden başlat') : t('Başlat')}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="repair-group">
+                    <h3>
+                      <UiIcon icon="LifeBuoy" />
+                      {t('WinRE komut rehberi')}
+                    </h3>
+                    <p className="muted">
+                      {t(
+                        'Aşağıdaki komutlar yalnızca Windows Kurtarma Ortamı’nda (Gelişmiş başlatma → Komut İstemi) çalıştırılmalıdır. Açık sistemde chkdsk /f, bootrec veya bcdboot kullanmayın.',
+                      )}
+                    </p>
+                    <div className="card">
+                      <div className="card-top">
+                        <h3 style={{ margin: 0 }}>
+                          <UiIcon label="Komutlar" />
+                          {t('Komutlar')}
+                        </h3>
+                        <button
+                          className="btn"
+                          onClick={() =>
+                            void run(
+                              t('Komutları kopyala'),
+                              async () => {
+                                await navigator.clipboard.writeText(WINRE_COMMANDS);
+                              },
+                              t('Komutlar panoya kopyalandı.'),
+                            )
+                          }
+                        >
+                          <UiIcon label="Komutları kopyala" />
+                          {t('Komutları kopyala')}
+                        </button>
+                      </div>
+                      <pre className="log-block">{WINRE_COMMANDS}</pre>
+                    </div>
+                    <div className="feature-grid">
+                      {[BCD_ACTION, RESTART_ACTION].map((action) => (
+                        <div className="card" key={action.id}>
+                          <div className="feature-icon">
+                            <Glyph name={action.icon} size={20} />
                           </div>
                           <h3>
                             <UiIcon label={action.title} />
                             {t(action.title)}
                           </h3>
                           <p className="muted">{t(action.detail)}</p>
-                          <button
-                            className={`btn ${action.danger ? 'btn-danger' : action.readOnly ? '' : 'btn-primary'}`}
-                            onClick={() => startRepair(action)}
-                          >
-                            <UiIcon label={action.danger ? 'Yeniden başlat' : 'Başlat'} />
-                            {action.danger ? t('Yeniden başlat') : t('Başlat')}
+                          <button className={`btn ${action.danger ? 'btn-danger' : 'btn-primary'}`} onClick={() => startRepair(action)}>
+                            <UiIcon label={action.danger ? 'Yeniden başlat' : action.title} />
+                            {action.danger ? t('Yeniden başlat') : t(action.title)}
                           </button>
                         </div>
                       ))}
                     </div>
                   </div>
-                ))}
-                <div className="repair-group">
-                  <h3>
-                    <UiIcon icon="LifeBuoy" />
-                    {t('WinRE komut rehberi')}
-                  </h3>
-                  <p className="muted">
-                    {t(
-                      'Aşağıdaki komutlar yalnızca Windows Kurtarma Ortamı’nda (Gelişmiş başlatma → Komut İstemi) çalıştırılmalıdır. Açık sistemde chkdsk /f, bootrec veya bcdboot kullanmayın.',
-                    )}
-                  </p>
-                  <div className="card">
-                    <div className="card-top">
-                      <h3 style={{ margin: 0 }}>
-                        <UiIcon label="Komutlar" />
-                        {t('Komutlar')}
-                      </h3>
+                  {repairResult && (
+                    <div className="card">
+                      <div className="card-top">
+                        <h3 style={{ margin: 0 }}>
+                          <UiIcon label="Son işlem" />
+                          {t('Son işlem')}
+                        </h3>
+                        <span className={`badge ${repairResult.ok ? 'badge-green' : 'badge-warn'}`}>
+                          {repairResult.ok ? t('tamamlandı') : t('sorun var')}
+                        </span>
+                      </div>
+                      <p className="muted small">
+                        {repairResult.message} · {(repairResult.durationMs / 1000).toFixed(1)} sn
+                      </p>
+                      {repairResult.backupPath && <p className="muted small">{tf('Yedek: {path}', { path: repairResult.backupPath })}</p>}
+                      <pre className="log-block">{repairResult.lines.slice(-80).join('\n')}</pre>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {tab === 'autoruns' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Gelişmiş başlangıç" />
+                        {t('Gelişmiş başlangıç')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Zamanlı görevler, servisler, Winlogon, AppInit, IFEO ve WMI aboneliklerini listeler. Kritik girdiler otomatik değiştirilmez.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <select value={autorunFilter} onChange={(event) => setAutorunFilter(event.target.value as typeof autorunFilter)}>
+                        {(['all', 'task', 'service', 'winlogon', 'appinit', 'ifeo', 'wmi', 'elevated'] as const).map((value) => (
+                          <option key={value} value={value}>
+                            {value === 'all' ? t('Tümü') : value === 'elevated' ? t('Yüksek yetkili') : value}
+                          </option>
+                        ))}
+                      </select>
                       <button
-                        className="btn"
-                        onClick={() =>
-                          void run(
-                            t('Komutları kopyala'),
-                            async () => {
-                              await navigator.clipboard.writeText(WINRE_COMMANDS);
-                            },
-                            t('Komutlar panoya kopyalandı.'),
-                          )
-                        }
+                        className="btn btn-primary"
+                        onClick={() => void run(t('Başlangıç girdileri taranıyor'), async () => setAutoruns(await api.autorunScan()))}
                       >
-                        <UiIcon label="Komutları kopyala" />
-                        {t('Komutları kopyala')}
+                        <UiIcon label="Tara" />
+                        {t('Tara')}
                       </button>
                     </div>
-                    <pre className="log-block">{WINRE_COMMANDS}</pre>
+                  </div>
+                  {autoruns && (
+                    <>
+                      <div className="stats-grid">
+                        <div className="stat">
+                          <span>{t('Toplam girdi')}</span>
+                          <b>{autoruns.items.length}</b>
+                        </div>
+                        <div className="stat">
+                          <span>{t('Etkin')}</span>
+                          <b>{autoruns.items.filter((item) => item.enabled).length}</b>
+                        </div>
+                        <div className="stat">
+                          <span>{t('Yüksek yetkili')}</span>
+                          <b>{autoruns.items.filter((item) => item.risk === 'elevated').length}</b>
+                        </div>
+                        <div className="stat">
+                          <span>{t('Süre')}</span>
+                          <b>{(autoruns.durationMs / 1000).toFixed(1)} sn</b>
+                        </div>
+                      </div>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>{t('Tür')}</th>
+                              <th>{t('Ad')}</th>
+                              <th>{t('Komut / değer')}</th>
+                              <th>{t('Konum')}</th>
+                              <th>{t('Durum')}</th>
+                              <th>{t('İşlem')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {autoruns.items
+                              .filter(
+                                (item) =>
+                                  autorunFilter === 'all' ||
+                                  (autorunFilter === 'elevated' ? item.risk === 'elevated' : item.category === autorunFilter),
+                              )
+                              .map((item) => (
+                                <tr key={item.id}>
+                                  <td>
+                                    <span className="badge">{item.category}</span>
+                                  </td>
+                                  <td>
+                                    <b>{item.name}</b>
+                                    {item.risk === 'elevated' && <span className="badge badge-warn">{t('yüksek')}</span>}
+                                  </td>
+                                  <td className="small mono" title={item.command}>
+                                    {item.command.slice(0, 120) || '—'}
+                                  </td>
+                                  <td className="small muted">{item.location || '—'}</td>
+                                  <td>
+                                    {item.enabled ? (
+                                      <span className="badge badge-green">{t('açık')}</span>
+                                    ) : (
+                                      <span className="badge">{t('kapalı')}</span>
+                                    )}
+                                    <div className="muted small">{item.state}</div>
+                                  </td>
+                                  <td className="row-actions">
+                                    <button
+                                      className="btn btn-small"
+                                      disabled={item.category === 'winlogon' || item.category === 'wmi'}
+                                      onClick={() => askAutorun(item, !item.enabled)}
+                                    >
+                                      <UiIcon label="Kapat" />
+                                      {item.enabled ? t('Kapat') : t('Aç')}
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {!!autoruns.errors.length && (
+                        <div className="notice">
+                          <p className="muted small">{autoruns.errors.join('\n')}</p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </section>
+              )}
+
+              {tab === 'privacy' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Gizlilik ayarları" />
+                        {t('Gizlilik ayarları')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Windows gizlilik ve arayüz ayarları. Her değişiklikten önce .reg yedeği alınır ve özgün değer saklanır; dilediğiniz ayarı tek tek geri alabilirsiniz.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn"
+                        onClick={() => void run(t('Ayarlar okunuyor'), async () => setPrivacyTweaks(await api.privacyList()))}
+                      >
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                    </div>
+                  </div>
+                  {(['telemetry', 'privacy', 'interface'] as const).map((category) => {
+                    const rows = privacyTweaks.filter((tweak) => tweak.category === category);
+                    if (!rows.length) return null;
+                    return (
+                      <div className="card" key={category}>
+                        <h3>
+                          <UiIcon icon={category === 'telemetry' ? 'Radio' : category === 'privacy' ? 'Lock' : 'Palette'} />
+                          {t(category === 'telemetry' ? 'Telemetri' : category === 'privacy' ? 'Gizlilik' : 'Arayüz')}
+                        </h3>
+                        <div className="mini-list privacy-list">
+                          {rows.map((tweak) => (
+                            <div className="setting-row" key={tweak.id}>
+                              <div>
+                                <strong>{t(tweak.title)}</strong>
+                                <small>{t(tweak.description)}</small>
+                                <div className="muted small mono">
+                                  {tweak.hive}\\{tweak.location} → {tweak.name}
+                                </div>
+                              </div>
+                              <div className="row-actions">
+                                <span className={`badge ${tweak.applied ? 'badge-green' : ''}`}>
+                                  {tweak.applied ? t('uygulandı') : t('varsayılan')}
+                                </span>
+                                <button className="btn btn-small" disabled={tweak.applied} onClick={() => askPrivacy(tweak, true)}>
+                                  <UiIcon label="Uygula" />
+                                  {t('Uygula')}
+                                </button>
+                                <button className="btn btn-small" disabled={!tweak.applied} onClick={() => askPrivacy(tweak, false)}>
+                                  <UiIcon label="Geri al" />
+                                  {t('Geri al')}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+
+              {tab === 'tweaks' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Sistem ayarları" />
+                        {t('Sistem ayarları')}
+                      </h2>
+                      <p className="muted">
+                        {tf('{count} tersine çevrilebilir Windows ve ağ ayarı; beş kategoride düzenlenir. Hiçbiri otomatik uygulanmaz.', {
+                          count: systemTweaks.length,
+                        })}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <select value={tweakCategory} onChange={(event) => setTweakCategory(event.target.value as TweakCategory | 'all')}>
+                        <option value="all">{t('Tüm kategoriler')}</option>
+                        {(Object.keys(TWEAK_CATEGORY_META) as TweakCategory[]).map((category) => (
+                          <option key={category} value={category}>
+                            {t(TWEAK_CATEGORY_META[category].label)}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        value={tweakQuery}
+                        onChange={(event) => setTweakQuery(event.target.value)}
+                        placeholder={t('Ayar ara…')}
+                        aria-label={t('Ayar ara')}
+                      />
+                      <button
+                        className="btn"
+                        onClick={() => void run(t('Ayarlar okunuyor'), async () => setSystemTweaks(await api.tweaksList()))}
+                      >
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                      <button
+                        className="btn"
+                        title={t('Uygulanmış ayarları yeni kullanıcıların varsayılan profiline taşıyan bir PowerShell paketi oluşturur.')}
+                        onClick={() =>
+                          void run(t('Sysprep paketi oluşturuluyor'), async () => {
+                            const result = await api.tweaksSysprep();
+                            notify(result.ok ? 'ok' : 'info', result.message);
+                          })
+                        }
+                      >
+                        <UiIcon label="Sysprep paketi oluştur" />
+                        {t('Sysprep paketi oluştur')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="notice">
+                    <b>
+                      <UiIcon label="Önemli" />
+                      {t('Önemli')}
+                    </b>
+                    <p className="muted">
+                      {t(
+                        'Her değişiklikten önce .reg yedeği alınır ve özgün değer JSON dosyasına kaydedilir. Yedek alınamazsa ayar değiştirilmez. UserChoice, COM/CLSID, sertifika depoları ve dosya ilişkilendirme sahipliği bu listede yer almaz.',
+                      )}
+                    </p>
+                    {tweakBackupPath && <code className="path-value">{tweakBackupPath}</code>}
+                  </div>
+                  {(tweakActionResult || profileResult) && (
+                    <div className="card">
+                      <div className="card-top">
+                        <h3 style={{ margin: 0 }}>
+                          <UiIcon label="Son işlem" />
+                          {t('Son işlem')}
+                        </h3>
+                        <span className={`badge ${(tweakActionResult?.ok ?? profileResult?.ok) ? 'badge-green' : 'badge-warn'}`}>
+                          {(tweakActionResult?.ok ?? profileResult?.ok) ? t('tamamlandı') : t('sorun var')}
+                        </span>
+                      </div>
+                      <p className="muted">{tweakActionResult?.message ?? profileResult?.message}</p>
+                      {tweakActionResult?.rebootRequired && (
+                        <p className="muted small">{t('Bu ayar için yeniden başlatma gerekebilir.')}</p>
+                      )}
+                      {!!profileResult?.failed.length && (
+                        <ul className="muted small">
+                          {profileResult.failed.map((item) => (
+                            <li key={item.id}>
+                              <code>{item.id}</code>: {item.message}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {(Object.keys(TWEAK_CATEGORY_META) as TweakCategory[]).map((category) => {
+                    const rows = systemTweaks.filter(
+                      (item) =>
+                        item.category === category &&
+                        (tweakCategory === 'all' || tweakCategory === category) &&
+                        (!tweakQuery ||
+                          `${item.title} ${item.description} ${item.id}`
+                            .toLocaleLowerCase('tr')
+                            .includes(tweakQuery.toLocaleLowerCase('tr'))),
+                    );
+                    if (!rows.length) return null;
+                    const meta = TWEAK_CATEGORY_META[category];
+                    return (
+                      <div className="card" key={category}>
+                        <div className="card-top">
+                          <h3>
+                            <UiIcon icon={meta.icon} />
+                            {t(meta.label)}
+                          </h3>
+                          <span className="badge">{rows.length}</span>
+                        </div>
+                        <p className="muted">{t(meta.description)}</p>
+                        <div className="mini-list privacy-list">
+                          {rows.map((tweak) => (
+                            <div className="setting-row" key={tweak.id}>
+                              <div>
+                                <strong>{t(tweak.title)}</strong>
+                                <small>{t(tweak.description)}</small>
+                                <div className="muted small mono">
+                                  {tweak.mode === 'registry'
+                                    ? `${tweak.hive}\\${tweak.location} → ${tweak.name} = ${tweak.value}`
+                                    : t('Komut tabanlı ayar')}
+                                </div>
+                                <div className="muted small mono">
+                                  {t('Şu anki değer:')} {tweak.current || '—'}
+                                </div>
+                              </div>
+                              <div className="row-actions">
+                                {tweak.admin && <span className="badge badge-warn">{t('yönetici')}</span>}
+                                {tweak.rebootRequired && <span className="badge">{t('yeniden başlatma')}</span>}
+                                <span className={`badge ${tweak.applied ? 'badge-green' : ''}`}>
+                                  {tweak.applied ? t('uygulandı') : t('varsayılan')}
+                                </span>
+                                <button className="btn btn-small" disabled={tweak.applied} onClick={() => askTweak(tweak, true)}>
+                                  <UiIcon label="Uygula" />
+                                  {t('Uygula')}
+                                </button>
+                                <button className="btn btn-small" disabled={!tweak.applied} onClick={() => askTweak(tweak, false)}>
+                                  <UiIcon label="Geri al" />
+                                  {t('Geri al')}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+
+              {tab === 'profiles' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="Optimizasyon profilleri" />
+                        {t('Optimizasyon profilleri')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Dört hazır profil, yalnızca onayladığınızda ve tek tek yedeklenerek uygulanır. Profilleri geri almak aynı ayarları özgün değerlerine döndürür.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn"
+                        onClick={() => void run(t('Profiller okunuyor'), async () => setProfiles(await api.profileList()))}
+                      >
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                    </div>
                   </div>
                   <div className="feature-grid">
-                    {[BCD_ACTION, RESTART_ACTION].map((action) => (
-                      <div className="card" key={action.id}>
-                        <div className="feature-icon">
-                          <Glyph name={action.icon} size={20} />
+                    {profiles.map((profile) => (
+                      <div className="card" key={profile.id}>
+                        <div className="card-top">
+                          <div className="feature-icon">
+                            <Glyph name={profile.icon} size={20} />
+                          </div>
+                          <span className="badge">{tf('{count} ayar', { count: profile.tweakIds.length })}</span>
                         </div>
                         <h3>
-                          <UiIcon label={action.title} />
-                          {t(action.title)}
+                          <UiIcon label={profile.title} />
+                          {t(profile.title)}
                         </h3>
-                        <p className="muted">{t(action.detail)}</p>
-                        <button className={`btn ${action.danger ? 'btn-danger' : 'btn-primary'}`} onClick={() => startRepair(action)}>
-                          <UiIcon label={action.danger ? 'Yeniden başlat' : action.title} />
-                          {action.danger ? t('Yeniden başlat') : t(action.title)}
-                        </button>
+                        <p className="muted">{t(profile.description)}</p>
+                        <div className="row-actions">
+                          <button className="btn btn-primary btn-small" onClick={() => askProfile(profile, true)}>
+                            <UiIcon label="Uygula" />
+                            {t('Uygula')}
+                          </button>
+                          <button className="btn btn-small" onClick={() => askProfile(profile, false)}>
+                            <UiIcon label="Geri al" />
+                            {t('Geri al')}
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
-                </div>
-                {repairResult && (
-                  <div className="card">
-                    <div className="card-top">
-                      <h3 style={{ margin: 0 }}>
-                        <UiIcon label="Son işlem" />
-                        {t('Son işlem')}
-                      </h3>
-                      <span className={`badge ${repairResult.ok ? 'badge-green' : 'badge-warn'}`}>
-                        {repairResult.ok ? t('tamamlandı') : t('sorun var')}
-                      </span>
-                    </div>
-                    <p className="muted small">
-                      {repairResult.message} · {(repairResult.durationMs / 1000).toFixed(1)} sn
-                    </p>
-                    {repairResult.backupPath && <p className="muted small">{tf('Yedek: {path}', { path: repairResult.backupPath })}</p>}
-                    <pre className="log-block">{repairResult.lines.slice(-80).join('\n')}</pre>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {tab === 'autoruns' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Gelişmiş başlangıç" />
-                      {t('Gelişmiş başlangıç')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Zamanlı görevler, servisler, Winlogon, AppInit, IFEO ve WMI aboneliklerini listeler. Kritik girdiler otomatik değiştirilmez.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <select value={autorunFilter} onChange={(event) => setAutorunFilter(event.target.value as typeof autorunFilter)}>
-                      {(['all', 'task', 'service', 'winlogon', 'appinit', 'ifeo', 'wmi', 'elevated'] as const).map((value) => (
-                        <option key={value} value={value}>
-                          {value === 'all' ? t('Tümü') : value === 'elevated' ? t('Yüksek yetkili') : value}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      className="btn btn-primary"
-                      onClick={() => void run(t('Başlangıç girdileri taranıyor'), async () => setAutoruns(await api.autorunScan()))}
-                    >
-                      <UiIcon label="Tara" />
-                      {t('Tara')}
-                    </button>
-                  </div>
-                </div>
-                {autoruns && (
-                  <>
-                    <div className="stats-grid">
-                      <div className="stat">
-                        <span>{t('Toplam girdi')}</span>
-                        <b>{autoruns.items.length}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Etkin')}</span>
-                        <b>{autoruns.items.filter((item) => item.enabled).length}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Yüksek yetkili')}</span>
-                        <b>{autoruns.items.filter((item) => item.risk === 'elevated').length}</b>
-                      </div>
-                      <div className="stat">
-                        <span>{t('Süre')}</span>
-                        <b>{(autoruns.durationMs / 1000).toFixed(1)} sn</b>
-                      </div>
-                    </div>
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>{t('Tür')}</th>
-                            <th>{t('Ad')}</th>
-                            <th>{t('Komut / değer')}</th>
-                            <th>{t('Konum')}</th>
-                            <th>{t('Durum')}</th>
-                            <th>{t('İşlem')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {autoruns.items
-                            .filter(
-                              (item) =>
-                                autorunFilter === 'all' ||
-                                (autorunFilter === 'elevated' ? item.risk === 'elevated' : item.category === autorunFilter),
-                            )
-                            .map((item) => (
-                              <tr key={item.id}>
-                                <td>
-                                  <span className="badge">{item.category}</span>
-                                </td>
-                                <td>
-                                  <b>{item.name}</b>
-                                  {item.risk === 'elevated' && <span className="badge badge-warn">{t('yüksek')}</span>}
-                                </td>
-                                <td className="small mono" title={item.command}>
-                                  {item.command.slice(0, 120) || '—'}
-                                </td>
-                                <td className="small muted">{item.location || '—'}</td>
-                                <td>
-                                  {item.enabled ? (
-                                    <span className="badge badge-green">{t('açık')}</span>
-                                  ) : (
-                                    <span className="badge">{t('kapalı')}</span>
-                                  )}
-                                  <div className="muted small">{item.state}</div>
-                                </td>
-                                <td className="row-actions">
-                                  <button
-                                    className="btn btn-small"
-                                    disabled={item.category === 'winlogon' || item.category === 'wmi'}
-                                    onClick={() => askAutorun(item, !item.enabled)}
-                                  >
-                                    <UiIcon label="Kapat" />
-                                    {item.enabled ? t('Kapat') : t('Aç')}
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    {!!autoruns.errors.length && (
-                      <div className="notice">
-                        <p className="muted small">{autoruns.errors.join('\n')}</p>
-                      </div>
-                    )}
-                  </>
-                )}
-              </section>
-            )}
-
-            {tab === 'privacy' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Gizlilik ayarları" />
-                      {t('Gizlilik ayarları')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Windows gizlilik ve arayüz ayarları. Her değişiklikten önce .reg yedeği alınır ve özgün değer saklanır; dilediğiniz ayarı tek tek geri alabilirsiniz.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      onClick={() => void run(t('Ayarlar okunuyor'), async () => setPrivacyTweaks(await api.privacyList()))}
-                    >
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                  </div>
-                </div>
-                {(['telemetry', 'privacy', 'interface'] as const).map((category) => {
-                  const rows = privacyTweaks.filter((tweak) => tweak.category === category);
-                  if (!rows.length) return null;
-                  return (
-                    <div className="card" key={category}>
-                      <h3>
-                        <UiIcon icon={category === 'telemetry' ? 'Radio' : category === 'privacy' ? 'Lock' : 'Palette'} />
-                        {t(category === 'telemetry' ? 'Telemetri' : category === 'privacy' ? 'Gizlilik' : 'Arayüz')}
-                      </h3>
-                      <div className="mini-list privacy-list">
-                        {rows.map((tweak) => (
-                          <div className="setting-row" key={tweak.id}>
-                            <div>
-                              <strong>{t(tweak.title)}</strong>
-                              <small>{t(tweak.description)}</small>
-                              <div className="muted small mono">
-                                {tweak.hive}\\{tweak.location} → {tweak.name}
-                              </div>
-                            </div>
-                            <div className="row-actions">
-                              <span className={`badge ${tweak.applied ? 'badge-green' : ''}`}>
-                                {tweak.applied ? t('uygulandı') : t('varsayılan')}
-                              </span>
-                              <button className="btn btn-small" disabled={tweak.applied} onClick={() => askPrivacy(tweak, true)}>
-                                <UiIcon label="Uygula" />
-                                {t('Uygula')}
-                              </button>
-                              <button className="btn btn-small" disabled={!tweak.applied} onClick={() => askPrivacy(tweak, false)}>
-                                <UiIcon label="Geri al" />
-                                {t('Geri al')}
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-            )}
-
-            {tab === 'tweaks' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Sistem ayarları" />
-                      {t('Sistem ayarları')}
-                    </h2>
-                    <p className="muted">
-                      {tf('{count} tersine çevrilebilir Windows ve ağ ayarı; beş kategoride düzenlenir. Hiçbiri otomatik uygulanmaz.', {
-                        count: systemTweaks.length,
-                      })}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <select value={tweakCategory} onChange={(event) => setTweakCategory(event.target.value as TweakCategory | 'all')}>
-                      <option value="all">{t('Tüm kategoriler')}</option>
-                      {(Object.keys(TWEAK_CATEGORY_META) as TweakCategory[]).map((category) => (
-                        <option key={category} value={category}>
-                          {t(TWEAK_CATEGORY_META[category].label)}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      value={tweakQuery}
-                      onChange={(event) => setTweakQuery(event.target.value)}
-                      placeholder={t('Ayar ara…')}
-                      aria-label={t('Ayar ara')}
-                    />
-                    <button
-                      className="btn"
-                      onClick={() => void run(t('Ayarlar okunuyor'), async () => setSystemTweaks(await api.tweaksList()))}
-                    >
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                    <button
-                      className="btn"
-                      title={t('Uygulanmış ayarları yeni kullanıcıların varsayılan profiline taşıyan bir PowerShell paketi oluşturur.')}
-                      onClick={() =>
-                        void run(t('Sysprep paketi oluşturuluyor'), async () => {
-                          const result = await api.tweaksSysprep();
-                          notify(result.ok ? 'ok' : 'info', result.message);
-                        })
-                      }
-                    >
-                      <UiIcon label="Sysprep paketi oluştur" />
-                      {t('Sysprep paketi oluştur')}
-                    </button>
-                  </div>
-                </div>
-                <div className="notice">
-                  <b>
-                    <UiIcon label="Önemli" />
-                    {t('Önemli')}
-                  </b>
-                  <p className="muted">
-                    {t(
-                      'Her değişiklikten önce .reg yedeği alınır ve özgün değer JSON dosyasına kaydedilir. Yedek alınamazsa ayar değiştirilmez. UserChoice, COM/CLSID, sertifika depoları ve dosya ilişkilendirme sahipliği bu listede yer almaz.',
-                    )}
-                  </p>
-                  {tweakBackupPath && <code className="path-value">{tweakBackupPath}</code>}
-                </div>
-                {(tweakActionResult || profileResult) && (
-                  <div className="card">
-                    <div className="card-top">
-                      <h3 style={{ margin: 0 }}>
-                        <UiIcon label="Son işlem" />
-                        {t('Son işlem')}
-                      </h3>
-                      <span className={`badge ${(tweakActionResult?.ok ?? profileResult?.ok) ? 'badge-green' : 'badge-warn'}`}>
-                        {(tweakActionResult?.ok ?? profileResult?.ok) ? t('tamamlandı') : t('sorun var')}
-                      </span>
-                    </div>
-                    <p className="muted">{tweakActionResult?.message ?? profileResult?.message}</p>
-                    {tweakActionResult?.rebootRequired && <p className="muted small">{t('Bu ayar için yeniden başlatma gerekebilir.')}</p>}
-                    {!!profileResult?.failed.length && (
-                      <ul className="muted small">
-                        {profileResult.failed.map((item) => (
-                          <li key={item.id}>
-                            <code>{item.id}</code>: {item.message}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-                {(Object.keys(TWEAK_CATEGORY_META) as TweakCategory[]).map((category) => {
-                  const rows = systemTweaks.filter(
-                    (item) =>
-                      item.category === category &&
-                      (tweakCategory === 'all' || tweakCategory === category) &&
-                      (!tweakQuery ||
-                        `${item.title} ${item.description} ${item.id}`
-                          .toLocaleLowerCase('tr')
-                          .includes(tweakQuery.toLocaleLowerCase('tr'))),
-                  );
-                  if (!rows.length) return null;
-                  const meta = TWEAK_CATEGORY_META[category];
-                  return (
-                    <div className="card" key={category}>
+                  {profileResult && (
+                    <div className="card">
                       <div className="card-top">
-                        <h3>
-                          <UiIcon icon={meta.icon} />
-                          {t(meta.label)}
+                        <h3 style={{ margin: 0 }}>
+                          <UiIcon label="Profil sonucu" />
+                          {t('Profil sonucu')}
                         </h3>
-                        <span className="badge">{rows.length}</span>
+                        <span className={`badge ${profileResult.ok ? 'badge-green' : 'badge-warn'}`}>
+                          {profileResult.ok ? t('tamamlandı') : t('sorun var')}
+                        </span>
                       </div>
-                      <p className="muted">{t(meta.description)}</p>
-                      <div className="mini-list privacy-list">
-                        {rows.map((tweak) => (
-                          <div className="setting-row" key={tweak.id}>
-                            <div>
-                              <strong>{t(tweak.title)}</strong>
-                              <small>{t(tweak.description)}</small>
-                              <div className="muted small mono">
-                                {tweak.mode === 'registry'
-                                  ? `${tweak.hive}\\${tweak.location} → ${tweak.name} = ${tweak.value}`
-                                  : t('Komut tabanlı ayar')}
-                              </div>
-                              <div className="muted small mono">
-                                {t('Şu anki değer:')} {tweak.current || '—'}
-                              </div>
-                            </div>
-                            <div className="row-actions">
-                              {tweak.admin && <span className="badge badge-warn">{t('yönetici')}</span>}
-                              {tweak.rebootRequired && <span className="badge">{t('yeniden başlatma')}</span>}
-                              <span className={`badge ${tweak.applied ? 'badge-green' : ''}`}>
-                                {tweak.applied ? t('uygulandı') : t('varsayılan')}
-                              </span>
-                              <button className="btn btn-small" disabled={tweak.applied} onClick={() => askTweak(tweak, true)}>
-                                <UiIcon label="Uygula" />
-                                {t('Uygula')}
-                              </button>
-                              <button className="btn btn-small" disabled={!tweak.applied} onClick={() => askTweak(tweak, false)}>
-                                <UiIcon label="Geri al" />
-                                {t('Geri al')}
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-            )}
-
-            {tab === 'profiles' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="Optimizasyon profilleri" />
-                      {t('Optimizasyon profilleri')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Dört hazır profil, yalnızca onayladığınızda ve tek tek yedeklenerek uygulanır. Profilleri geri almak aynı ayarları özgün değerlerine döndürür.',
+                      <p className="muted">{profileResult.message}</p>
+                      <p className="muted small">
+                        {t('Uygulanan ayarlar:')} {profileResult.applied.join(', ') || '—'}
+                      </p>
+                      <p className="muted small">
+                        {t('Yedekler:')} {profileResult.backupPath}
+                      </p>
+                      {!!profileResult.failed.length && (
+                        <ul className="muted small">
+                          {profileResult.failed.map((item) => (
+                            <li key={item.id}>
+                              <code>{item.id}</code>: {item.message}
+                            </li>
+                          ))}
+                        </ul>
                       )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn"
-                      onClick={() => void run(t('Profiller okunuyor'), async () => setProfiles(await api.profileList()))}
-                    >
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                  </div>
-                </div>
-                <div className="feature-grid">
-                  {profiles.map((profile) => (
-                    <div className="card" key={profile.id}>
-                      <div className="card-top">
-                        <div className="feature-icon">
-                          <Glyph name={profile.icon} size={20} />
-                        </div>
-                        <span className="badge">{tf('{count} ayar', { count: profile.tweakIds.length })}</span>
-                      </div>
-                      <h3>
-                        <UiIcon label={profile.title} />
-                        {t(profile.title)}
-                      </h3>
-                      <p className="muted">{t(profile.description)}</p>
-                      <div className="row-actions">
-                        <button className="btn btn-primary btn-small" onClick={() => askProfile(profile, true)}>
-                          <UiIcon label="Uygula" />
-                          {t('Uygula')}
-                        </button>
-                        <button className="btn btn-small" onClick={() => askProfile(profile, false)}>
-                          <UiIcon label="Geri al" />
-                          {t('Geri al')}
-                        </button>
-                      </div>
                     </div>
-                  ))}
-                </div>
-                {profileResult && (
-                  <div className="card">
-                    <div className="card-top">
-                      <h3 style={{ margin: 0 }}>
-                        <UiIcon label="Profil sonucu" />
-                        {t('Profil sonucu')}
-                      </h3>
-                      <span className={`badge ${profileResult.ok ? 'badge-green' : 'badge-warn'}`}>
-                        {profileResult.ok ? t('tamamlandı') : t('sorun var')}
-                      </span>
-                    </div>
-                    <p className="muted">{profileResult.message}</p>
-                    <p className="muted small">
-                      {t('Uygulanan ayarlar:')} {profileResult.applied.join(', ') || '—'}
-                    </p>
-                    <p className="muted small">
-                      {t('Yedekler:')} {profileResult.backupPath}
-                    </p>
-                    {!!profileResult.failed.length && (
-                      <ul className="muted small">
-                        {profileResult.failed.map((item) => (
-                          <li key={item.id}>
-                            <code>{item.id}</code>: {item.message}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {tab === 'dns' && (
-              <section className="page">
-                <div className="toolbar">
-                  <div>
-                    <h2>
-                      <UiIcon label="DNS karşılaştırma" />
-                      {t('DNS karşılaştırma')}
-                    </h2>
-                    <p className="muted">
-                      {t(
-                        'Beş herkese açık DNS sağlayıcısının gecikmesi ölçülür; en düşük yanıt süresi seçilerek tek tıkla uygulanabilir. Değişiklikten önce arabirim kayıt defteri yedeği alınır.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="toolbar-actions">
-                    <button
-                      className="btn btn-primary"
-                      onClick={() => void run(t('DNS sunucuları ölçülüyor'), async () => setDnsBenchmark(await api.dnsBenchmark()))}
-                    >
-                      <UiIcon label="Ölç" />
-                      {t('Ölç')}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() => void run(t('DNS durumu okunuyor'), async () => setDnsCurrentState(await api.dnsCurrent()))}
-                    >
-                      <UiIcon label="Yenile" />
-                      {t('Yenile')}
-                    </button>
-                    <button className="btn" onClick={askDnsReset}>
-                      <UiIcon label="DHCP’ye sıfırla" />
-                      {t('DHCP’ye sıfırla')}
-                    </button>
-                  </div>
-                </div>
-                <div className="notice">
-                  <b>
-                    <UiIcon label="Önemli" />
-                    {t('Önemli')}
-                  </b>
-                  <p className="muted">
-                    {t(
-                      'Ölçüm salt okunurdur; yalnızca nslookup sorgusu yapar. DNS değiştirme işlemi yönetici izni gerektirir ve etkin tüm ağ bağdaştırıcılarına uygulanır.',
-                    )}
-                  </p>
-                </div>
-                <div className="card">
-                  <div className="card-top">
-                    <h3 style={{ margin: 0 }}>
-                      <UiIcon label="Sağlayıcılar" />
-                      {t('Sağlayıcılar')}
-                    </h3>
-                    <span className="badge">{dnsProviders.length}</span>
-                  </div>
-                  <table className="dns-table">
-                    <thead>
-                      <tr>
-                        <th>{t('Sağlayıcı')}</th>
-                        <th>{t('Birincil')}</th>
-                        <th>{t('İkincil')}</th>
-                        <th>{t('Gecikme')}</th>
-                        <th>{t('Durum')}</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dnsProviders.map((provider) => {
-                        const row = dnsBenchmark?.rows.find((item) => item.id === provider.id);
-                        const measured = (dnsBenchmark?.rows ?? []).filter((item) => item.ok && item.latencyMs !== null);
-                        const best = measured.length ? Math.min(...measured.map((item) => item.latencyMs as number)) : null;
-                        return (
-                          <tr key={provider.id}>
-                            <td>
-                              <strong>{provider.name}</strong>
-                            </td>
-                            <td className="mono">{provider.primary}</td>
-                            <td className="mono">{provider.secondary}</td>
-                            <td>{row?.latencyMs !== null && row?.latencyMs !== undefined ? tf('{ms} ms', { ms: row.latencyMs }) : '—'}</td>
-                            <td>
-                              {row ? (
-                                <span className={`badge ${row.ok && row.latencyMs === best ? 'badge-green' : row.ok ? '' : 'badge-warn'}`}>
-                                  {row.ok ? (row.latencyMs === best ? t('en hızlı') : t('yanıt verdi')) : t('yanıt yok')}
-                                </span>
-                              ) : (
-                                <span className="muted">{t('ölçülmedi')}</span>
-                              )}
-                            </td>
-                            <td>
-                              <button className="btn btn-small" onClick={() => askDnsSwitch(provider)}>
-                                <UiIcon label="Uygula" />
-                                {t('Uygula')}
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  {dnsBenchmark && (
-                    <p className="muted small">
-                      {tf(
-                        '{sample} için {count} sağlayıcı ölçüldü; toplam {ms} ms. Her sağlayıcı iki kez sorgulandı, en düşük değer gösterildi.',
-                        { sample: dnsBenchmark.sample, count: dnsBenchmark.rows.length, ms: dnsBenchmark.durationMs },
-                      )}
-                    </p>
                   )}
-                </div>
-                <div className="card">
-                  <div className="card-top">
-                    <h3 style={{ margin: 0 }}>
-                      <UiIcon label="Mevcut DNS sunucuları" />
-                      {t('Mevcut DNS sunucuları')}
-                    </h3>
-                    <span className="badge">{dnsCurrentState?.adapters.length ?? 0}</span>
+                </section>
+              )}
+
+              {tab === 'dns' && (
+                <section className="page">
+                  <div className="toolbar">
+                    <div>
+                      <h2>
+                        <UiIcon label="DNS karşılaştırma" />
+                        {t('DNS karşılaştırma')}
+                      </h2>
+                      <p className="muted">
+                        {t(
+                          'Beş herkese açık DNS sağlayıcısının gecikmesi ölçülür; en düşük yanıt süresi seçilerek tek tıkla uygulanabilir. Değişiklikten önce arabirim kayıt defteri yedeği alınır.',
+                        )}
+                      </p>
+                    </div>
+                    <div className="toolbar-actions">
+                      <button
+                        className="btn btn-primary"
+                        onClick={() => void run(t('DNS sunucuları ölçülüyor'), async () => setDnsBenchmark(await api.dnsBenchmark()))}
+                      >
+                        <UiIcon label="Ölç" />
+                        {t('Ölç')}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() => void run(t('DNS durumu okunuyor'), async () => setDnsCurrentState(await api.dnsCurrent()))}
+                      >
+                        <UiIcon label="Yenile" />
+                        {t('Yenile')}
+                      </button>
+                      <button className="btn" onClick={askDnsReset}>
+                        <UiIcon label="DHCP’ye sıfırla" />
+                        {t('DHCP’ye sıfırla')}
+                      </button>
+                    </div>
                   </div>
-                  <p className="muted">{dnsCurrentState?.message || t('Etkin bağdaştırıcılar okunuyor…')}</p>
-                  <div className="mini-list">
-                    {(dnsCurrentState?.adapters ?? []).map((adapter) => (
-                      <div className="setting-row" key={adapter.index}>
-                        <div>
-                          <strong>{adapter.name}</strong>
-                          <small>
-                            {t('Arayüz')} #{adapter.index}
-                          </small>
+                  <div className="notice">
+                    <b>
+                      <UiIcon label="Önemli" />
+                      {t('Önemli')}
+                    </b>
+                    <p className="muted">
+                      {t(
+                        'Ölçüm salt okunurdur; yalnızca nslookup sorgusu yapar. DNS değiştirme işlemi yönetici izni gerektirir ve etkin tüm ağ bağdaştırıcılarına uygulanır.',
+                      )}
+                    </p>
+                  </div>
+                  <div className="card">
+                    <div className="card-top">
+                      <h3 style={{ margin: 0 }}>
+                        <UiIcon label="Sağlayıcılar" />
+                        {t('Sağlayıcılar')}
+                      </h3>
+                      <span className="badge">{dnsProviders.length}</span>
+                    </div>
+                    <table className="dns-table">
+                      <thead>
+                        <tr>
+                          <th>{t('Sağlayıcı')}</th>
+                          <th>{t('Birincil')}</th>
+                          <th>{t('İkincil')}</th>
+                          <th>{t('Gecikme')}</th>
+                          <th>{t('Durum')}</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dnsProviders.map((provider) => {
+                          const row = dnsBenchmark?.rows.find((item) => item.id === provider.id);
+                          const measured = (dnsBenchmark?.rows ?? []).filter((item) => item.ok && item.latencyMs !== null);
+                          const best = measured.length ? Math.min(...measured.map((item) => item.latencyMs as number)) : null;
+                          return (
+                            <tr key={provider.id}>
+                              <td>
+                                <strong>{provider.name}</strong>
+                              </td>
+                              <td className="mono">{provider.primary}</td>
+                              <td className="mono">{provider.secondary}</td>
+                              <td>
+                                {row?.latencyMs !== null && row?.latencyMs !== undefined ? tf('{ms} ms', { ms: row.latencyMs }) : '—'}
+                              </td>
+                              <td>
+                                {row ? (
+                                  <span
+                                    className={`badge ${row.ok && row.latencyMs === best ? 'badge-green' : row.ok ? '' : 'badge-warn'}`}
+                                  >
+                                    {row.ok ? (row.latencyMs === best ? t('en hızlı') : t('yanıt verdi')) : t('yanıt yok')}
+                                  </span>
+                                ) : (
+                                  <span className="muted">{t('ölçülmedi')}</span>
+                                )}
+                              </td>
+                              <td>
+                                <button className="btn btn-small" onClick={() => askDnsSwitch(provider)}>
+                                  <UiIcon label="Uygula" />
+                                  {t('Uygula')}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    {dnsBenchmark && (
+                      <p className="muted small">
+                        {tf(
+                          '{sample} için {count} sağlayıcı ölçüldü; toplam {ms} ms. Her sağlayıcı iki kez sorgulandı, en düşük değer gösterildi.',
+                          { sample: dnsBenchmark.sample, count: dnsBenchmark.rows.length, ms: dnsBenchmark.durationMs },
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  <div className="card">
+                    <div className="card-top">
+                      <h3 style={{ margin: 0 }}>
+                        <UiIcon label="Mevcut DNS sunucuları" />
+                        {t('Mevcut DNS sunucuları')}
+                      </h3>
+                      <span className="badge">{dnsCurrentState?.adapters.length ?? 0}</span>
+                    </div>
+                    <p className="muted">{dnsCurrentState?.message || t('Etkin bağdaştırıcılar okunuyor…')}</p>
+                    <div className="mini-list">
+                      {(dnsCurrentState?.adapters ?? []).map((adapter) => (
+                        <div className="setting-row" key={adapter.index}>
+                          <div>
+                            <strong>{adapter.name}</strong>
+                            <small>
+                              {t('Arayüz')} #{adapter.index}
+                            </small>
+                          </div>
+                          <code className="mono">{adapter.servers.join(', ') || 'DHCP'}</code>
                         </div>
-                        <code className="mono">{adapter.servers.join(', ') || 'DHCP'}</code>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                    {dnsSwitchResult && <p className="muted small">{dnsSwitchResult}</p>}
                   </div>
-                  {dnsSwitchResult && <p className="muted small">{dnsSwitchResult}</p>}
-                </div>
-              </section>
-            )}
+                </section>
+              )}
+            </ErrorBoundary>
           </div>
         </main>
 
