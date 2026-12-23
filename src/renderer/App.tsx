@@ -4,9 +4,10 @@ import { Avatar } from './components/Avatar';
 import { ConfirmDialog, type ConfirmState } from './components/ConfirmDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Meter } from './components/Meter';
-import { ProcessRow } from './components/ProcessRow';
 import { Toggle } from './components/Toggle';
 import { sizeText } from './lib/format';
+import { PowerTab } from './tabs/PowerTab';
+import { ProcessesTab } from './tabs/ProcessesTab';
 import { CATALOG, CATEGORIES, KITS, favicon, kitItems, recKey, type RecommendedSoftware } from '../shared/catalog';
 import { catalogText } from '../shared/catalogI18n';
 import { APP_LINKS, DEFAULT_UPDATE_SOURCE, UPDATABLE_SOURCES } from '../shared/constants';
@@ -1035,10 +1036,6 @@ export default function App() {
       prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'pid' || key === 'name' ? 'asc' : 'desc' },
     );
   };
-  const processSortMark = (key: 'pid' | 'name' | 'cpu' | 'memory') =>
-    processSort.key === key ? (processSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
-  const processAriaSort = (key: 'pid' | 'name' | 'cpu' | 'memory'): 'ascending' | 'descending' | 'none' =>
-    processSort.key === key ? (processSort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
   // Güç Planı
   const [powerPlans, setPowerPlans] = useState<PowerPlan[]>([]);
   const [powerLoading, setPowerLoading] = useState(false);
@@ -6108,153 +6105,27 @@ export default function App() {
               )}
 
               {tab === 'processes' && (
-                <section className="page">
-                  <div className="toolbar">
-                    <div>
-                      <h2>
-                        <UiIcon icon="Activity" />
-                        {t('İşlem Yöneticisi')}
-                      </h2>
-                      <p className="muted">{t('Çalışan işlemleri listeler. Yüksek CPU veya bellek kullanan işlemleri görebilirsiniz.')}</p>
-                    </div>
-                    <div className="toolbar-actions">
-                      <input
-                        className="search"
-                        placeholder={t('İşlem, komut satırı veya kullanıcı ara…')}
-                        value={processQuery}
-                        onChange={(event) => setProcessQuery(event.target.value)}
-                      />
-                      <span className="badge">
-                        {visibleProcesses.length === processes.length ? processes.length : `${visibleProcesses.length}/${processes.length}`}
-                      </span>
-                      <button className="btn" disabled={processesLoading} onClick={() => void refreshProcesses()}>
-                        <UiIcon label="Yenile" />
-                        {t('Yenile')}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th aria-sort={processAriaSort('pid')}>
-                            <button
-                              type="button"
-                              className={`th-sort ${processSort.key === 'pid' ? 'active' : ''}`}
-                              onClick={() => toggleProcessSort('pid')}
-                            >
-                              {t('PID')}
-                              {processSortMark('pid')}
-                            </button>
-                          </th>
-                          <th aria-sort={processAriaSort('name')}>
-                            <button
-                              type="button"
-                              className={`th-sort ${processSort.key === 'name' ? 'active' : ''}`}
-                              onClick={() => toggleProcessSort('name')}
-                            >
-                              {t('İşlem')}
-                              {processSortMark('name')}
-                            </button>
-                          </th>
-                          <th aria-sort={processAriaSort('cpu')}>
-                            <button
-                              type="button"
-                              className={`th-sort ${processSort.key === 'cpu' ? 'active' : ''}`}
-                              onClick={() => toggleProcessSort('cpu')}
-                            >
-                              {t('CPU')}
-                              {processSortMark('cpu')}
-                            </button>
-                          </th>
-                          <th aria-sort={processAriaSort('memory')}>
-                            <button
-                              type="button"
-                              className={`th-sort ${processSort.key === 'memory' ? 'active' : ''}`}
-                              onClick={() => toggleProcessSort('memory')}
-                            >
-                              {t('Bellek')}
-                              {processSortMark('memory')}
-                            </button>
-                          </th>
-                          <th>{t('Komut Satırı')}</th>
-                          <th>{t('Kullanıcı')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visibleProcesses.map((proc) => (
-                          <ProcessRow key={proc.pid} proc={proc} />
-                        ))}
-                        {!visibleProcesses.length && !processesLoading && (
-                          <tr>
-                            <td colSpan={6} className="empty">
-                              {t(processes.length ? 'Filtreye uyan işlem yok.' : 'İşlem bulunamadı.')}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  {processesLoading && <p className="muted">{t('İşlemler yükleniyor…')}</p>}
-                </section>
+                <ProcessesTab
+                  processes={processes}
+                  visible={visibleProcesses}
+                  query={processQuery}
+                  onQueryChange={setProcessQuery}
+                  loading={processesLoading}
+                  onRefresh={() => void refreshProcesses()}
+                  sort={processSort}
+                  onToggleSort={toggleProcessSort}
+                  t={t}
+                />
               )}
 
               {tab === 'power' && (
-                <section className="page">
-                  <div className="toolbar">
-                    <div>
-                      <h2>
-                        <UiIcon icon="Battery" />
-                        {t('Güç Planı')}
-                      </h2>
-                      <p className="muted">{t('Windows güç planlarını listeler ve aktif güç planını değiştirebilirsiniz.')}</p>
-                    </div>
-                    <div className="toolbar-actions">
-                      <button className="btn" disabled={powerLoading} onClick={() => void refreshPowerPlans()}>
-                        <UiIcon label="Yenile" />
-                        {t('Yenile')}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t('Güç Planı')}</th>
-                          <th>{t('GUID')}</th>
-                          <th>{t('Durum')}</th>
-                          <th>{t('İşlem')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {powerPlans.map((plan) => (
-                          <tr key={plan.guid}>
-                            <td>{plan.name}</td>
-                            <td className="mono small">{plan.guid}</td>
-                            <td>
-                              {plan.active ? (
-                                <span className="badge badge-green">{t('Aktif')}</span>
-                              ) : (
-                                <button className="btn btn-small" onClick={() => void setPowerPlan(plan.guid)}>
-                                  {t('Etkinleştir')}
-                                </button>
-                              )}
-                            </td>
-                            <td></td>
-                          </tr>
-                        ))}
-                        {!powerPlans.length && !powerLoading && (
-                          <tr>
-                            <td colSpan={4} className="empty">
-                              {t('Güç planı bulunamadı.')}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  {powerLoading && <p className="muted">{t('Güç planları yükleniyor…')}</p>}
-                </section>
+                <PowerTab
+                  plans={powerPlans}
+                  loading={powerLoading}
+                  onRefresh={() => void refreshPowerPlans()}
+                  onActivate={(guid) => void setPowerPlan(guid)}
+                  t={t}
+                />
               )}
 
               {tab === 'debugging' && (
