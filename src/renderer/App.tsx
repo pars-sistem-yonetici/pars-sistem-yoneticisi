@@ -8,6 +8,7 @@ import { Toggle } from './components/Toggle';
 import { sizeText } from './lib/format';
 import { PowerTab } from './tabs/PowerTab';
 import { ProcessesTab } from './tabs/ProcessesTab';
+import { DebuggingTab } from './tabs/DebuggingTab';
 import { CATALOG, CATEGORIES, KITS, favicon, kitItems, recKey, type RecommendedSoftware } from '../shared/catalog';
 import { catalogText } from '../shared/catalogI18n';
 import { APP_LINKS, DEFAULT_UPDATE_SOURCE, UPDATABLE_SOURCES } from '../shared/constants';
@@ -6128,61 +6129,7 @@ export default function App() {
                 />
               )}
 
-              {tab === 'debugging' && (
-                <section className="page">
-                  <div className="card">
-                    <h2>
-                      <UiIcon label="Hata Ayıklama" />
-                      {t('Hata Ayıklama')}
-                    </h2>
-                    <p className="muted small">
-                      {t(
-                        '"Kuruluşunuz tarafından yönetiliyor" bildirimini düzelten .reg dosyaları. Dosyayı kaydedip elle içe aktarabilir veya uygulayabilirsiniz. Uygulama öncesi ilgili anahtarların .reg yedeği alınır; yedek başarısız olursa değişiklik yapılmaz.',
-                      )}
-                    </p>
-                  </div>
-                  <div className="reg-grid">
-                    {managedFixes.map((fix) => (
-                      <div className="card settings-card" key={fix.id}>
-                        <div className="card-top">
-                          <h2 style={{ margin: 0 }}>
-                            <UiIcon icon="🐛" />
-                            {t(fix.title)}
-                          </h2>
-                          <span className="badge">{fix.bundled ? t('Paket dosyası') : t('Üretilen içerik')}</span>
-                        </div>
-                        <p className="muted small">{t(fix.description)}</p>
-                        <p className="muted small reg-warning">{t(fix.warning)}</p>
-                        <div className="setting-row">
-                          <div>
-                            <strong>{t('Dosya')}</strong>
-                            <small className="mono">{fix.fileName}</small>
-                          </div>
-                          <span className="muted small">
-                            {fix.keys.length} {t('ilke anahtarı')}
-                          </span>
-                        </div>
-                        <details>
-                          <summary>{t('.reg içeriğini göster')}</summary>
-                          <pre className="reg-preview">
-                            <code>{fix.content}</code>
-                          </pre>
-                        </details>
-                        <div className="row-actions">
-                          <button className="btn" onClick={() => saveRegFix(fix.id)}>
-                            <UiIcon label="Dosyayı kaydet" />
-                            {t('Dosyayı kaydet')}
-                          </button>
-                          <button className="btn btn-primary" onClick={() => applyRegFix(fix.id)}>
-                            <UiIcon label="Uygula" />
-                            {t('Uygula')}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
+              {tab === 'debugging' && <DebuggingTab fixes={managedFixes} onSave={saveRegFix} onApply={applyRegFix} t={t} />}
 
               {tab === 'settings' && settings && (
                 <section className="page narrow">
