@@ -97,7 +97,7 @@ export async function scanLeftoversBatch(targets: LeftoverScanTarget[], options:
     const target = targets[index];
     const items: Leftover[] = [];
 
-    // 1) installLocation klasörü (kayıt defterinden gelen, kaldırma sonrası hâlâ varsa)
+  // 1) installLocation klasörü (kayıt defterinden gelen, kaldırma sonrası hala varsa)
     const installLeftover = installLocationLeftover(target);
     if (installLeftover) {
       items.push(installLeftover);

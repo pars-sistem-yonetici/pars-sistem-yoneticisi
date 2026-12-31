@@ -1005,17 +1005,22 @@ button:focus-visible {
   flex: 0 0 auto;
   flex-wrap: nowrap;
 }
-.top-stats span {
-  background: var(--soft);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 6px 12px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.top-stats b {
-  color: var(--text);
-}
+  .top-stats span {
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 12px;
+    color: var(--muted);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1;
+  }
+  .top-stats b {
+    color: var(--text);
+    vertical-align: middle;
+  }
 .update-chip {
   border: 1px solid rgba(var(--scan-accent-rgb), 0.55);
   border-radius: 999px;
@@ -1110,17 +1115,14 @@ button:focus-visible {
 }
 
 /* Güncelleme indirilirken üst çubukta görülen canlı durum. */
-.update-download {
-  flex: 0 0 190px;
-  width: 190px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 5px 10px;
-  border: 1px solid rgba(var(--scan-accent-rgb), 0.45);
-  border-radius: 10px;
-  background: rgba(var(--scan-accent-rgb), 0.12);
-}
+  .update-download {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+  }
 .update-download .ui-icon {
   display: inline-flex;
   padding: 0;
@@ -1129,15 +1131,17 @@ button:focus-visible {
   background: none;
   color: var(--scan-highlight);
 }
-.update-download-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--scan-highlight);
-  font-size: 11px;
-  line-height: 14px;
-}
+  .update-download-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .update-download-head b,
+  .update-download-head strong {
+    vertical-align: middle;
+  }
 .update-download-head b {
   font-weight: 600;
   white-space: nowrap;
@@ -3998,14 +4002,22 @@ kbd,
 .top-stats .update-download {
   align-self: center;
 }
-.update-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-}
+  .update-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .update-chip svg,
+  .update-chip .ui-icon {
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
 /* İndirme bloğu üst çubuğu büyütmesin: iki satıra sığacak kadar kompakt. */
 .update-download {
   padding: 3px 8px;

@@ -1,4 +1,4 @@
-﻿import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { categoryIcon, Glyph, UiIcon } from './uiIcons';
 import { Avatar } from './components/Avatar';
 import { ConfirmDialog, type ConfirmState } from './components/ConfirmDialog';
@@ -91,10 +91,10 @@ import type {
 } from '../shared/types';
 
 const api: AppApi = window.api;
-/** Platform yetenekleri preload Ã¼zerinden gelir. */
+/** Platform yetenekleri preload üzerinden gelir. */
 const CAPABILITIES = api.capabilities();
 const ALLOWED_SOURCES: Array<'all' | PackageSource> = ['all', ...CAPABILITIES.packageSources];
-/** GÃ¼ncellemeler sekmesi yalnÄ±zca uygulama iÃ§inden gÃ¼ncellenebilen kaynaklarÄ± gÃ¶sterir. */
+/** Güncellemeler sekmesi yalnızca uygulama içinden güncellenebilen kaynakları gösterir. */
 const UPDATE_DOCK_SOURCES: Array<'all' | PackageSource> = [
   'all',
   ...CAPABILITIES.packageSources.filter((source) => UPDATABLE_SOURCES.includes(source)),
@@ -106,52 +106,52 @@ const REG_SCOPE_LABELS: Record<RegScanScope, string> = {
   uninstall: 'Uninstall girdileri',
   'app-paths': 'App Paths',
   'com-shell': 'COM / Shell',
-  'com-hijack': 'COM geÃ§ersiz kÄ±lma',
-  'file-assoc': 'Dosya iliÅŸkilendirme',
-  service: 'Hizmet yollarÄ±',
+  'com-hijack': 'COM geçersiz kılma',
+  'file-assoc': 'Dosya ilişkilendirme',
+  service: 'Hizmet yolları',
   'shared-dll': 'SharedDLLs',
-  font: 'YazÄ± tipleri',
+  font: 'Yazı tipleri',
   odbc: 'ODBC',
 };
 
 const REG_RISK_LABELS: Record<RegRisk, string> = {
   info: 'Bilgi',
-  warning: 'UyarÄ±',
+  warning: 'Uyarı',
   critical: 'Kritik',
 };
 
 const SCHEDULE_INFO: Record<ScheduleKind, { description: string; icon: string }> = {
   'weekly-full': {
-    description: 'Her hafta belirlenen gÃ¼nde kapsamlÄ± temizlik (Windows Update indirmeleri hariÃ§).',
+    description: 'Her hafta belirlenen günde kapsamlı temizlik (Windows Update indirmeleri hariç).',
     icon: 'CalendarClock',
   },
-  'daily-light': { description: 'Her gÃ¼n geÃ§ici dosyalar, Ã¶nbellekler ve DNS temizliÄŸi.', icon: 'CalendarClock' },
+  'daily-light': { description: 'Her gün geçici dosyalar, önbellekler ve DNS temizliği.', icon: 'CalendarClock' },
   'monthly-deep': { description: 'Ayda bir kez Windows Update indirmeleri dahil derin temizlik.', icon: 'CalendarClock' },
-  custom: { description: 'BelirlediÄŸiniz aralÄ±kla tekrarlanan Ã¶zel temizlik.', icon: 'CalendarClock' },
+  custom: { description: 'Belirlediğiniz aralıkla tekrarlanan özel temizlik.', icon: 'CalendarClock' },
   'update-check': {
-    description: 'Belirtilen saatte tÃ¼m kaynaklarda gÃ¼ncelleme taramasÄ± yapar; kurulum iÃ§in ayrÄ±ca onay gerekir.',
+    description: 'Belirtilen saatte tüm kaynaklarda güncelleme taraması yapar; kurulum için ayrıca onay gerekir.',
     icon: 'RefreshCw',
   },
   'package-backup': {
-    description: 'Belirtilen gÃ¼nde winget paket listesini yedekler; eski yedekler saklama sÄ±nÄ±rÄ±na gÃ¶re azaltÄ±lÄ±r.',
+    description: 'Belirtilen günde winget paket listesini yedekler; eski yedekler saklama sınırına göre azaltılır.',
     icon: 'CalendarClock',
   },
 };
 
 const ALL_MALWARE_ENGINES: Array<{ id: MalwareEngine; label: string }> = [
-  { id: 'signatures', label: 'Ä°mzalar' },
+  { id: 'signatures', label: 'İmzalar' },
   { id: 'heuristics', label: 'Sezgisel analiz' },
   { id: 'scripts', label: 'Betik analizi' },
-  { id: 'integrity', label: 'Sistem bÃ¼tÃ¼nlÃ¼ÄŸÃ¼' },
-  { id: 'persistence', label: 'KalÄ±cÄ±lÄ±k taramasÄ±' },
-  { id: 'defender', label: 'Defender korumasÄ±' },
+  { id: 'integrity', label: 'Sistem bütünlüğü' },
+  { id: 'persistence', label: 'Kalıcılık taraması' },
+  { id: 'defender', label: 'Defender koruması' },
   { id: 'hosts', label: 'HOSTS ve DNS' },
-  { id: 'browser', label: 'TarayÄ±cÄ± eklentileri' },
+  { id: 'browser', label: 'Tarayıcı eklentileri' },
 ];
-/** Defender yalnÄ±zca Windows'ta vardÄ±r; motor listesi buna gÃ¶re filtrelenir. */
+/** Defender yalnızca Windows'ta vardır; motor listesi buna göre filtrelenir. */
 const MALWARE_ENGINES = ALL_MALWARE_ENGINES.filter((engine) => CAPABILITIES.malwareEngines.includes(engine.id));
 
-/** Aksan renkleri: aÃ§Ä±k ve koyu tema iÃ§in ayrÄ± paletler. */
+/** Aksan renkleri: açık ve koyu tema için ayrı paletler. */
 const ACCENTS: Record<
   AccentColor,
   {
@@ -180,29 +180,29 @@ const ACCENTS: Record<
     dark: { accent: '#fb7185', rgb: '251, 113, 133', active: '#fecdd3', text: '#2a0710', from: '#fb7185', to: '#e11d48' },
   },
 };
-const ACCENT_LABELS: Record<AccentColor, string> = { amber: 'Amber', blue: 'Mavi', green: 'YeÅŸil', violet: 'Mor', rose: 'GÃ¼l' };
+const ACCENT_LABELS: Record<AccentColor, string> = { amber: 'Amber', blue: 'Mavi', green: 'Yeşil', violet: 'Mor', rose: 'Gül' };
 
 const MALWARE_SEVERITY_FILTERS: Array<{ id: 'all' | MalwareSeverity; label: string }> = [
-  { id: 'all', label: 'TÃ¼mÃ¼' },
-  { id: 'critical', label: 'KRÄ°TÄ°K' },
+  { id: 'all', label: 'Tümü' },
+  { id: 'critical', label: 'KRİTİK' },
   { id: 'medium', label: 'ORTA' },
-  { id: 'low', label: 'DÃ¼ÅŸÃ¼k' },
+  { id: 'low', label: 'Düşük' },
   { id: 'info', label: 'Bilgi' },
 ];
 
 const TWEAK_CATEGORY_META: Record<TweakCategory, { label: string; icon: string; description: string }> = {
-  network: { label: 'AÄŸ & Gecikme', icon: 'Globe', description: 'TCP, NIC, DNS Ã¶nbelleÄŸi ve eski protokol ayarlarÄ±.' },
+  network: { label: 'Ağ & Gecikme', icon: 'Globe', description: 'TCP, NIC, DNS önbelleği ve eski protokol ayarları.' },
   performance: {
     label: 'Sistem & Performans',
     icon: 'Zap',
-    description: 'GÃ¼Ã§ planÄ±, dosya sistemi, gÃ¶rsel efektler ve arka plan yÃ¼kÃ¼.',
+    description: 'Güç planı, dosya sistemi, görsel efektler ve arka plan yükü.',
   },
-  interface: { label: 'ArayÃ¼z & Deneyim', icon: 'Palette', description: 'GÃ¶rev Ã§ubuÄŸu, Gezgin, tema ve gÃ¶rÃ¼nÃ¼rlÃ¼k ayarlarÄ±.' },
-  privacy: { label: 'Gizlilik & Telemetri', icon: 'Lock', description: 'TanÄ±lama, reklam kimliÄŸi, konum ve yapay zekÃ¢ Ã¶zellikleri.' },
+  interface: { label: 'Arayüz & Deneyim', icon: 'Palette', description: 'Görev çubuğu, Gezgin, tema ve görünürlük ayarları.' },
+  privacy: { label: 'Gizlilik & Telemetri', icon: 'Lock', description: 'Tanılama, reklam kimliği, konum ve yapay zeka özellikleri.' },
   services: {
-    label: 'Servis YÃ¶netimi',
+    label: 'Servis Yönetimi',
     icon: 'Settings',
-    description: 'Gereksiz Windows hizmetleri; Ã¶zgÃ¼n baÅŸlangÄ±Ã§ tÃ¼rÃ¼ saklanÄ±r.',
+    description: 'Gereksiz Windows hizmetleri; özgün başlangıç türü saklanır.',
   },
 };
 
@@ -221,209 +221,209 @@ interface RepairAction {
 
 const REPAIR_GROUPS: Array<{ title: string; description: string; actions: RepairAction[] }> = [
   {
-    title: 'Temel onarÄ±mlar',
+    title: 'Temel onarımlar',
     description:
-      'Windows yerleÅŸik onarÄ±m komutlarÄ± ve tek tÄ±kla sÄ±ralÄ± akÄ±ÅŸ. Uzun sÃ¼rebilir; iÅŸlem sÄ±rasÄ±nda bilgisayarÄ± kapatmayÄ±n.',
+      'Windows yerleşik onarım komutları ve tek tıkla sıralı akış. Uzun sürebilir; işlem sırasında bilgisayarı kapatmayın.',
     actions: [
       {
         id: 'sfc',
         icon: 'ScanSearch',
-        title: 'Sistem dosyasÄ± denetimi',
-        detail: 'sfc /scannow â€” bozuk Windows sistem dosyalarÄ±nÄ± tarar ve onarÄ±r.',
+        title: 'Sistem dosyası denetimi',
+        detail: 'sfc /scannow — bozuk Windows sistem dosyalarını tarar ve onarır.',
       },
       {
         id: 'dism',
         icon: 'Hammer',
-        title: 'Windows gÃ¶rÃ¼ntÃ¼sÃ¼ onarÄ±mÄ±',
-        detail: 'DISM /RestoreHealth â€” bileÅŸen deposunu Windows Update ile onarÄ±r.',
+        title: 'Windows görüntüsü onarımı',
+        detail: 'DISM /RestoreHealth — bileşen deposunu Windows Update ile onarır.',
       },
       {
         id: 'restore-point',
         icon: 'RotateCcwClock',
-        title: 'Geri yÃ¼kleme noktasÄ±',
-        detail: 'Checkpoint-Computer â€” deÄŸiÅŸiklik Ã¶ncesinde geri dÃ¶nÃ¼ÅŸ noktasÄ± oluÅŸturur.',
+        title: 'Geri yükleme noktası',
+        detail: 'Checkpoint-Computer — değişiklik öncesinde geri dönüş noktası oluşturur.',
       },
       {
         id: 'full-sequence',
         icon: 'Zap',
-        title: 'Tek tÄ±kla sÄ±ralÄ± onarÄ±m',
+        title: 'Tek tıkla sıralı onarım',
         backup: true,
         detail:
-          'Geri yÃ¼kleme noktasÄ± â†’ DISM /RestoreHealth â†’ sfc /scannow â†’ sfc /verifyonly. Bir adÄ±m baÅŸarÄ±sÄ±z olursa devam edilmez.',
+          'Geri yükleme noktası → DISM /RestoreHealth → sfc /scannow → sfc /verifyonly. Bir adım başarısız olursa devam edilmez.',
         confirm:
-          'Ã–nce geri yÃ¼kleme noktasÄ± oluÅŸturulacak; oluÅŸturulamazsa hiÃ§bir deÄŸiÅŸiklik yapÄ±lmayacak. ArdÄ±ndan DISM, SFC ve doÄŸrulama sÄ±rayla Ã§alÄ±ÅŸacak. Devam edilsin mi?',
+          'Önce geri yükleme noktası oluşturulacak; oluşturulamazsa hiçbir değişiklik yapılmayacak. Ardından DISM, SFC ve doğrulama sırayla çalışacak. Devam edilsin mi?',
       },
     ],
   },
   {
-    title: 'Salt okunur tanÄ±lama',
-    description: 'YalnÄ±zca rapor Ã¼retir; sistem dosyasÄ±, kayÄ±t defteri veya hizmet deÄŸiÅŸtirmez. Onay dÄ±ÅŸÄ±nda ek iÅŸlem gerekmez.',
+    title: 'Salt okunur tanılama',
+    description: 'Yalnızca rapor üretir; sistem dosyası, kayıt defteri veya hizmet değiştirmez. Onay dışında ek işlem gerekmez.',
     actions: [
       {
         id: 'dism-check',
         icon: 'Search',
-        title: 'DISM hÄ±zlÄ± durum kontrolÃ¼',
-        detail: 'DISM /CheckHealth â€” gÃ¶rÃ¼ntÃ¼nÃ¼n bozuk bayraklÄ± olup olmadÄ±ÄŸÄ±nÄ± saniyeler iÃ§inde bildirir.',
+        title: 'DISM hızlı durum kontrolü',
+        detail: 'DISM /CheckHealth — görüntünün bozuk bayraklı olup olmadığını saniyeler içinde bildirir.',
         readOnly: true,
       },
       {
         id: 'dism-scan',
         icon: 'Microscope',
-        title: 'DISM bileÅŸen deposu taramasÄ±',
-        detail: 'DISM /ScanHealth â€” bileÅŸen deposunu tarar, onarmaz; birkaÃ§ dakika sÃ¼rebilir.',
+        title: 'DISM bileşen deposu taraması',
+        detail: 'DISM /ScanHealth — bileşen deposunu tarar, onarmaz; birkaç dakika sürebilir.',
         readOnly: true,
       },
       {
         id: 'dism-analyze',
         icon: 'PieChart',
-        title: 'BileÅŸen deposu analizi',
-        detail: 'DISM /AnalyzeComponentStore â€” WinSxS boyutunu ve temizlenebilecek paketleri gÃ¶sterir.',
+        title: 'Bileşen deposu analizi',
+        detail: 'DISM /AnalyzeComponentStore — WinSxS boyutunu ve temizlenebilecek paketleri gösterir.',
         readOnly: true,
       },
       {
         id: 'sfc-verify',
         icon: 'Stethoscope',
-        title: 'Sistem dosyasÄ± doÄŸrulamasÄ±',
-        detail: 'sfc /verifyonly â€” dosyalarÄ± tarar, dÃ¼zeltmeden rapor verir.',
+        title: 'Sistem dosyası doğrulaması',
+        detail: 'sfc /verifyonly — dosyaları tarar, düzeltmeden rapor verir.',
         readOnly: true,
       },
       {
         id: 'chkdsk-scan',
         icon: 'HardDrive',
-        title: 'Disk Ã§evrimiÃ§i taramasÄ±',
-        detail: 'chkdsk <sistem sÃ¼rÃ¼cÃ¼sÃ¼> /scan â€” sistem aÃ§Ä±kken gÃ¼venli tarama; /f ve /r kullanÄ±lmaz.',
+        title: 'Disk çevrimiçi taraması',
+        detail: 'chkdsk <sistem sürücüsü> /scan — sistem açıkken güvenli tarama; /f ve /r kullanılmaz.',
         readOnly: true,
       },
     ],
   },
   {
-    title: 'Windows Update ve aÄŸ',
-    description: 'Servisler durdurulup klasÃ¶rler ".old" adÄ±yla korunur; kayÄ±t defteri yedeÄŸi alÄ±namazsa deÄŸiÅŸiklik yapÄ±lmaz.',
+    title: 'Windows Update ve ağ',
+    description: 'Servisler durdurulup klasörler ".old" adıyla korunur; kayıt defteri yedeği alınamazsa değişiklik yapılmaz.',
     actions: [
       {
         id: 'update-reset',
         icon: 'ArrowUp',
-        title: 'Windows Update bileÅŸenlerini sÄ±fÄ±rla',
+        title: 'Windows Update bileşenlerini sıfırla',
         detail:
-          'wuauserv, cryptsvc, bits, msiserver durdurulur; SoftwareDistribution ve catroot2 silinmez, ".old" olarak yeniden adlandÄ±rÄ±lÄ±r.',
+          'wuauserv, cryptsvc, bits, msiserver durdurulur; SoftwareDistribution ve catroot2 silinmez, ".old" olarak yeniden adlandırılır.',
         backup: true,
         rebootRequired: true,
       },
       {
         id: 'network-reset',
         icon: 'Globe',
-        title: 'AÄŸ yÄ±ÄŸÄ±nÄ±nÄ± sÄ±fÄ±rla',
-        detail: 'netsh winsock reset, netsh int ip reset, ipconfig /flushdns ve /registerdns. BaÄŸlantÄ± geÃ§ici olarak kesilebilir.',
+        title: 'Ağ yığınını sıfırla',
+        detail: 'netsh winsock reset, netsh int ip reset, ipconfig /flushdns ve /registerdns. Bağlantı geçici olarak kesilebilir.',
         backup: true,
         rebootRequired: true,
       },
     ],
   },
   {
-    title: 'BakÄ±m onarÄ±mlarÄ±',
-    description: 'Ã–nbellek ve kuyruk temizliÄŸi. Yedek zorunlu olan iÅŸlemlerde yedek baÅŸarÄ±sÄ±zsa temizlik yapÄ±lmaz.',
+    title: 'Bakım onarımları',
+    description: 'Önbellek ve kuyruk temizliği. Yedek zorunlu olan işlemlerde yedek başarısızsa temizlik yapılmaz.',
     actions: [
       {
         id: 'component-cleanup',
         icon: 'Boxes',
-        title: 'BileÅŸen deposu temizliÄŸi',
+        title: 'Bileşen deposu temizliği',
         detail:
-          'DISM /StartComponentCleanup â€” eski bileÅŸenleri kaldÄ±rÄ±r. /ResetBase kullanÄ±lmaz; gÃ¼ncellemeler kaldÄ±rÄ±labilir kalÄ±r.',
+          'DISM /StartComponentCleanup — eski bileşenleri kaldırır. /ResetBase kullanılmaz; güncellemeler kaldırılabilir kalır.',
         backup: true,
       },
       {
         id: 'store-cache',
         icon: 'ShoppingBag',
-        title: 'Store Ã¶nbelleÄŸini sÄ±fÄ±rla',
-        detail: 'wsreset.exe â€” Microsoft Store Ã¶nbelleÄŸini temizler; yeniden oturum aÃ§ma isteyebilir.',
+        title: 'Store önbelleğini sıfırla',
+        detail: 'wsreset.exe — Microsoft Store önbelleğini temizler; yeniden oturum açma isteyebilir.',
       },
       {
         id: 'search-index',
         icon: 'Search',
-        title: 'Windows Search dizinini yeniden oluÅŸtur',
-        detail: 'WSearch durdurulur, dizin sÄ±fÄ±rlanÄ±r ve servis yeniden baÅŸlatÄ±lÄ±r. Yeniden indeksleme birkaÃ§ dakika sÃ¼rer.',
+        title: 'Windows Search dizinini yeniden oluştur',
+        detail: 'WSearch durdurulur, dizin sıfırlanır ve servis yeniden başlatılır. Yeniden indeksleme birkaç dakika sürer.',
         backup: true,
       },
       {
         id: 'print-spooler',
         icon: 'Printer',
-        title: 'YazÄ±cÄ± kuyruÄŸunu temizle',
-        detail: 'Spooler durdurulur, bekleyen yazdÄ±rma dosyalarÄ± Ã¶nce yedeklenip sonra silinir; servis yeniden baÅŸlatÄ±lÄ±r.',
+        title: 'Yazıcı kuyruğunu temizle',
+        detail: 'Spooler durdurulur, bekleyen yazdırma dosyaları önce yedeklenip sonra silinir; servis yeniden başlatılır.',
         backup: true,
       },
     ],
   },
   {
-    title: 'GeliÅŸmiÅŸ onarÄ±mlar',
+    title: 'Gelişmiş onarımlar',
     description:
-      'SÃ¼rÃ¼cÃ¼, sayaÃ§, zaman ve Ã¶nyÃ¼kleme ayarlarÄ±. DeÄŸiÅŸtirilen her deÄŸer iÃ§in .reg, JSON, ACL veya BCD yedeÄŸi zorunludur.',
+      'Sürücü, sayaç, zaman ve önyükleme ayarları. Değiştirilen her değer için .reg, JSON, ACL veya BCD yedeği zorunludur.',
     actions: [
       {
         id: 'nic-latency',
         icon: 'Wifi',
-        title: 'NIC dÃ¼ÅŸÃ¼k gecikme ayarlarÄ±',
+        title: 'NIC düşük gecikme ayarları',
         detail:
-          'Etkin aÄŸ baÄŸdaÅŸtÄ±rÄ±cÄ±larÄ±nda kesme moderasasyonu, akÄ±ÅŸ kontrolÃ¼ ve gÃ¼Ã§ tasarrufu Ã¶zelliklerini kapatÄ±r; Ã¶zgÃ¼n deÄŸerler JSONâ€™a kaydedilir.',
+          'Etkin ağ bağdaştırıcılarında kesme moderasasyonu, akış kontrolü ve güç tasarrufu özelliklerini kapatır; özgün değerler JSON’a kaydedilir.',
         backup: true,
         rebootRequired: true,
       },
       {
         id: 'nic-latency-revert',
         icon: 'Undo2',
-        title: 'NIC ayarlarÄ±nÄ± geri yÃ¼kle',
-        detail: 'Son NIC dÃ¼ÅŸÃ¼k gecikme Ã§alÄ±ÅŸtÄ±rmasÄ±nda kaydedilen Ã¶zgÃ¼n sÃ¼rÃ¼cÃ¼ deÄŸerlerini geri yazar.',
+        title: 'NIC ayarlarını geri yükle',
+        detail: 'Son NIC düşük gecikme çalıştırmasında kaydedilen özgün sürücü değerlerini geri yazar.',
         backup: true,
         rebootRequired: true,
       },
       {
         id: 'prefetch-cleanup',
         icon: 'Mop',
-        title: 'Prefetch Ã¶nbelleÄŸi temizliÄŸi',
-        detail: 'C:\\Windows\\Prefetch iÃ§indeki .pf dosyalarÄ± Ã¶nce yedeklenir, doÄŸrulanÄ±r ve sonra silinir.',
+        title: 'Prefetch önbelleği temizliği',
+        detail: 'C:\\Windows\\Prefetch içindeki .pf dosyaları önce yedeklenir, doğrulanır ve sonra silinir.',
         backup: true,
       },
       {
         id: 'counters-wmi',
         icon: 'TrendingUp',
-        title: 'Performans sayaÃ§larÄ± / WMI',
-        detail: 'WMI deposunu yedekler, lodctr /R ve winmgmt /resyncperf ile performans sayaÃ§larÄ±nÄ± yeniden kaydeder.',
+        title: 'Performans sayaçları / WMI',
+        detail: 'WMI deposunu yedekler, lodctr /R ve winmgmt /resyncperf ile performans sayaçlarını yeniden kaydeder.',
         backup: true,
       },
       {
         id: 'installer-perms',
         icon: 'KeyRound',
-        title: 'Installer 2502/2503 yetki onarÄ±mÄ±',
-        detail: 'C:\\Windows\\Temp ve Installer klasÃ¶rlerine yÃ¶netici tam yetkisi verir; Ã¶zgÃ¼n ACLâ€™ler icacls /save ile yedeklenir.',
+        title: 'Installer 2502/2503 yetki onarımı',
+        detail: 'C:\\Windows\\Temp ve Installer klasörlerine yönetici tam yetkisi verir; özgün ACL’ler icacls /save ile yedeklenir.',
         backup: true,
       },
       {
         id: 'time-sync',
         icon: 'Clock',
         title: 'NTP zaman senkronizasyonu',
-        detail: 'W32Time ayarlarÄ±nÄ± yedekler ve w32tm /resync /force ile saati NTP sunucusuna senkronize eder.',
+        detail: 'W32Time ayarlarını yedekler ve w32tm /resync /force ile saati NTP sunucusuna senkronize eder.',
         backup: true,
       },
       {
         id: 'safe-mode-status',
         icon: 'Search',
-        title: 'GÃ¼venli Mod durumunu sorgula',
+        title: 'Güvenli Mod durumunu sorgula',
         detail:
-          'bcdedit /enum {current} komutuyla sonraki aÃ§Ä±lÄ±ÅŸÄ±n GÃ¼venli Modâ€™a ayarlÄ± olup olmadÄ±ÄŸÄ±nÄ± salt okunur bildirir.',
+          'bcdedit /enum {current} komutuyla sonraki açılışın Güvenli Mod’a ayarlı olup olmadığını salt okunur bildirir.',
         readOnly: true,
       },
       {
         id: 'safe-mode-on',
         icon: 'LifeBuoy',
-        title: 'GÃ¼venli Modâ€™u etkinleÅŸtir',
-        detail: 'BCD yedeÄŸi alÄ±ndÄ±ktan sonra bcdedit /set {current} safeboot minimal uygulanÄ±r; sonraki aÃ§Ä±lÄ±ÅŸ GÃ¼venli Modâ€™dur.',
+        title: 'Güvenli Mod’u etkinleştir',
+        detail: 'BCD yedeği alındıktan sonra bcdedit /set {current} safeboot minimal uygulanır; sonraki açılış Güvenli Mod’dur.',
         backup: true,
         rebootRequired: true,
       },
       {
         id: 'safe-mode-off',
         icon: 'Check',
-        title: 'GÃ¼venli Modâ€™u kaldÄ±r',
-        detail: 'BCD yedeÄŸi alÄ±ndÄ±ktan sonra bcdedit /deletevalue {current} safeboot ile normal aÃ§Ä±lÄ±ÅŸ geri yÃ¼klenir.',
+        title: 'Güvenli Mod’u kaldır',
+        detail: 'BCD yedeği alındıktan sonra bcdedit /deletevalue {current} safeboot ile normal açılış geri yüklenir.',
         backup: true,
         rebootRequired: true,
       },
@@ -442,22 +442,22 @@ const WINRE_COMMANDS = [
 const BCD_ACTION: RepairAction = {
   id: 'bcd-backup',
   icon: 'Save',
-  title: 'BCD yedeÄŸi al',
+  title: 'BCD yedeği al',
   backup: true,
-  detail: 'bcdedit /export ile Ã¶nyÃ¼kleme yapÄ±landÄ±rmasÄ±nÄ± yedekler. GeliÅŸmiÅŸ baÅŸlatmada komut uygulamadan Ã¶nce bunu kullanÄ±n.',
+  detail: 'bcdedit /export ile önyükleme yapılandırmasını yedekler. Gelişmiş başlatmada komut uygulamadan önce bunu kullanın.',
 };
 
 const RESTART_ACTION: RepairAction = {
   id: 'advanced-restart',
   icon: 'RotateCw',
-  title: 'GeliÅŸmiÅŸ baÅŸlatmaya yeniden baÅŸlat',
+  title: 'Gelişmiş başlatmaya yeniden başlat',
   backup: true,
   danger: true,
   rebootRequired: true,
-  detail: 'shutdown /r /o ile Windows Kurtarma OrtamÄ±â€™na yeniden baÅŸlatÄ±r. Ã–nce BCD yedeÄŸi alÄ±nÄ±r.',
+  detail: 'shutdown /r /o ile Windows Kurtarma Ortamı’na yeniden başlatır. Önce BCD yedeği alınır.',
   confirm:
-    'Bilgisayar 10 saniye iÃ§inde GeliÅŸmiÅŸ baÅŸlatma seÃ§enekleriyle yeniden baÅŸlayacak. KaydedilmemiÅŸ iÅŸler kapanacak; Ã¶nce BCD yedeÄŸi alÄ±nacak. Devam edilsin mi?',
-  warning: 'Bu iÅŸlem oturumu kapatÄ±r. TÃ¼m dosyalarÄ±nÄ±zÄ± kaydettiÄŸinizden emin olun.',
+    'Bilgisayar 10 saniye içinde Gelişmiş başlatma seçenekleriyle yeniden başlayacak. Kaydedilmemiş işler kapanacak; önce BCD yedeği alınacak. Devam edilsin mi?',
+  warning: 'Bu işlem oturumu kapatır. Tüm dosyalarınızı kaydettiğinizden emin olun.',
 };
 
 interface Toast {
@@ -493,54 +493,54 @@ interface LeftoverTarget {
 
 const TABS_ALL: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'home', label: 'Anasayfa', icon: 'House' },
-  { id: 'updates', label: 'GÃ¼ncellemeler', icon: 'ArrowUp' },
+  { id: 'updates', label: 'Güncellemeler', icon: 'ArrowUp' },
   { id: 'apps', label: 'Kurulu Uygulamalar', icon: 'LayoutGrid' },
-  { id: 'packages', label: 'YazÄ±lÄ±m YedeÄŸi', icon: 'Save' },
-  { id: 'bloatware', label: 'Gereksiz YazÄ±lÄ±m Temizleyici', icon: 'Trash2' },
-  { id: 'startup', label: 'BaÅŸlangÄ±Ã§', icon: 'Power' },
-  { id: 'firewall', label: 'GÃ¼venlik DuvarÄ±', icon: 'Shield' },
-  { id: 'malware', label: 'KÃ¶tÃ¼ AmaÃ§lÄ± YazÄ±lÄ±m', icon: 'Virus' },
+  { id: 'packages', label: 'Yazılım Yedeği', icon: 'Save' },
+  { id: 'bloatware', label: 'Gereksiz Yazılım Temizleyici', icon: 'Trash2' },
+  { id: 'startup', label: 'Başlangıç', icon: 'Power' },
+  { id: 'firewall', label: 'Güvenlik Duvarı', icon: 'Shield' },
+  { id: 'malware', label: 'Kötü Amaçlı Yazılım', icon: 'Virus' },
   { id: 'disk', label: 'Disk Temizleme', icon: 'HardDrive' },
-  { id: 'duplicates', label: 'Dosya TarayÄ±cÄ±', icon: 'Copy' },
+  { id: 'duplicates', label: 'Dosya Tarayıcı', icon: 'Copy' },
   { id: 'analysis', label: 'Disk Analizi', icon: 'PieChart' },
-  { id: 'repair', label: 'Sistem OnarÄ±mÄ±', icon: 'Wrench' },
-  { id: 'drivers', label: 'SÃ¼rÃ¼cÃ¼ler', icon: 'Hammer' },
-  { id: 'recommended', label: 'Uygulama KÃ¼tÃ¼phanesi', icon: 'Sparkles' },
-  { id: 'registry', label: 'KayÄ±t Defteri', icon: 'Settings' },
+  { id: 'repair', label: 'Sistem Onarımı', icon: 'Wrench' },
+  { id: 'drivers', label: 'Sürücüler', icon: 'Hammer' },
+  { id: 'recommended', label: 'Uygulama Kütüphanesi', icon: 'Sparkles' },
+  { id: 'registry', label: 'Kayıt Defteri', icon: 'Settings' },
   { id: 'schedule', label: 'Zamanlama', icon: 'CalendarClock' },
   { id: 'search', label: 'Uygulama Ara', icon: 'Search' },
-  { id: 'autoruns', label: 'GeliÅŸmiÅŸ BaÅŸlangÄ±Ã§', icon: 'Rocket' },
-  { id: 'privacy', label: 'Gizlilik AyarlarÄ±', icon: 'ScanSearch' },
-  { id: 'tweaks', label: 'Sistem AyarlarÄ±', icon: 'Target' },
+  { id: 'autoruns', label: 'Gelişmiş Başlangıç', icon: 'Rocket' },
+  { id: 'privacy', label: 'Gizlilik Ayarları', icon: 'ScanSearch' },
+  { id: 'tweaks', label: 'Sistem Ayarları', icon: 'Target' },
   { id: 'profiles', label: 'Optimizasyon Profilleri', icon: 'Zap' },
-  { id: 'dns', label: 'DNS KarÅŸÄ±laÅŸtÄ±rma', icon: 'Globe' },
-  { id: 'contextmenu', label: 'SaÄŸ tÄ±k menÃ¼sÃ¼', icon: 'Menu' },
-  { id: 'processes', label: 'Ä°ÅŸlem YÃ¶neticisi', icon: 'Activity' },
-  { id: 'power', label: 'GÃ¼Ã§ PlanÄ±', icon: 'Battery' },
-  { id: 'debugging', label: 'Hata AyÄ±klama', icon: 'Bug' },
+  { id: 'dns', label: 'DNS Karşılaştırma', icon: 'Globe' },
+  { id: 'contextmenu', label: 'Sağ tık menüsü', icon: 'Menu' },
+  { id: 'processes', label: 'İşlem Yöneticisi', icon: 'Activity' },
+  { id: 'power', label: 'Güç Planı', icon: 'Battery' },
+  { id: 'debugging', label: 'Hata Ayıklama', icon: 'Bug' },
   { id: 'settings', label: 'Ayarlar', icon: 'Settings' },
 ];
 const TABS = TABS_ALL.filter((item) => CAPABILITIES.tabs.includes(item.id));
 
 const TAB_GROUPS_ALL: Array<{ id: string; label: string; icon: string; tabs: Tab[] }> = [
   { id: 'general', label: 'Genel', icon: 'Compass', tabs: ['search', 'recommended'] },
-  { id: 'software', label: 'YazÄ±lÄ±m YÃ¶netimi', icon: 'Package', tabs: ['updates', 'apps', 'packages', 'drivers'] },
+  { id: 'software', label: 'Yazılım Yönetimi', icon: 'Package', tabs: ['updates', 'apps', 'packages', 'drivers'] },
   {
     id: 'maintenance',
-    label: 'Sistem BakÄ±mÄ±',
+    label: 'Sistem Bakımı',
     icon: 'Wrench',
     tabs: ['disk', 'duplicates', 'analysis', 'repair', 'registry', 'bloatware', 'startup', 'schedule'],
   },
-  { id: 'optimization', label: 'Optimizasyon & AÄŸ', icon: 'Zap', tabs: ['tweaks', 'profiles', 'dns'] },
-  { id: 'security', label: 'GÃ¼venlik', icon: 'Shield', tabs: ['firewall', 'malware', 'autoruns', 'privacy', 'processes', 'power'] },
-  // SaÄŸ tÄ±k menÃ¼sÃ¼ ve hata ayÄ±klama tek grupta: kiÅŸiselleÅŸtirme + tanÄ±lama.
-  { id: 'config', label: 'YapÄ±landÄ±rma', icon: 'Settings', tabs: ['debugging', 'contextmenu'] },
+  { id: 'optimization', label: 'Optimizasyon & Ağ', icon: 'Zap', tabs: ['tweaks', 'profiles', 'dns'] },
+  { id: 'security', label: 'Güvenlik', icon: 'Shield', tabs: ['firewall', 'malware', 'autoruns', 'privacy', 'processes', 'power'] },
+  // Sağ tık menüsü ve hata ayıklama tek grupta: kişiselleştirme + tanılama.
+  { id: 'config', label: 'Yapılandırma', icon: 'Settings', tabs: ['debugging', 'contextmenu'] },
 ];
 const TAB_GROUPS = TAB_GROUPS_ALL.map((group) => ({ ...group, tabs: group.tabs.filter((id) => CAPABILITIES.tabs.includes(id)) })).filter(
   (group) => group.tabs.length > 0,
 );
 
-/** Anasayfa baÄŸÄ±msÄ±z sekmedir; hiÃ§bir gruba ait deÄŸildir. */
+/** Anasayfa bağımsız sekmedir; hiçbir gruba ait değildir. */
 function groupForTab(id: Tab): string {
   if (id === 'home') return '';
   return TAB_GROUPS.find((group) => group.tabs.includes(id))?.id ?? '';
@@ -555,7 +555,7 @@ interface TreemapCell {
   depth: number;
 }
 
-/** Basit, deterministik treemap: alan oranÄ±na gÃ¶re sÄ±ralÄ± ÅŸerit yerleÅŸimi. */
+/** Basit, deterministik treemap: alan oranına göre sıralı şerit yerleşimi. */
 function treemap(nodes: DiskTreeNode[], width = 100, height = 100): TreemapCell[] {
   const visible = [...nodes].filter((node) => node.size > 0).sort((a, b) => b.size - a.size);
   const total = visible.reduce((sum, node) => sum + node.size, 0);
@@ -586,7 +586,7 @@ function polarPoint(cx: number, cy: number, radius: number, angle: number): { x:
   return { x: cx + radius * Math.cos(rad), y: cy + radius * Math.sin(rad) };
 }
 
-/** Ä°ki yarÄ±Ã§ap ve aÃ§Ä± aralÄ±ÄŸÄ± iÃ§in halka dilimi (SVG path) Ã¼retir. */
+/** İki yarıçap ve açı aralığı için halka dilimi (SVG path) üretir. */
 function arcPath(cx: number, cy: number, inner: number, outer: number, start: number, end: number): string {
   const sweep = Math.min(359.99, Math.max(0.01, end - start));
   const p1 = polarPoint(cx, cy, outer, start);
@@ -597,7 +597,7 @@ function arcPath(cx: number, cy: number, inner: number, outer: number, start: nu
   return `M ${p1.x} ${p1.y} A ${outer} ${outer} 0 ${large} 1 ${p2.x} ${p2.y} L ${p3.x} ${p3.y} A ${inner} ${inner} 0 ${large} 0 ${p4.x} ${p4.y} Z`;
 }
 
-/** Disk aÄŸacÄ±ndan halkalÄ± (sunburst) dilimler Ã¼retir; her halka Ã¼st dilimin aÃ§Ä±sÄ±nÄ± bÃ¶ler. */
+/** Disk ağacından halkalı (sunburst) dilimler üretir; her halka üst dilimin açısını böler. */
 function sunburstArcs(nodes: DiskTreeNode[], depth: number): SunburstArc[] {
   const arcs: SunburstArc[] = [];
   const addRing = (items: DiskTreeNode[], level: number, inner: number, outer: number, start: number, span: number, hue: number) => {
@@ -639,9 +639,9 @@ function Sunburst({
   t: (text: string) => string;
 }) {
   const arcs = useMemo(() => sunburstArcs(nodes, depth), [nodes, depth]);
-  if (!arcs.length) return <p className="empty">{t('GÃ¶sterilecek klasÃ¶r yok.')}</p>;
+  if (!arcs.length) return <p className="empty">{t('Gösterilecek klasör yok.')}</p>;
   return (
-    <svg className="sunburst" viewBox="0 0 200 200" role="img" aria-label={t('Disk kullanÄ±mÄ± gÃ¼neÅŸ patlamasÄ± grafiÄŸi')}>
+    <svg className="sunburst" viewBox="0 0 200 200" role="img" aria-label={t('Disk kullanımı güneş patlaması grafiği')}>
       {arcs.map((arc) => (
         <path key={arc.key} d={arc.d} fill={arc.color} className="sunburst-arc" onClick={() => onOpen(arc.path)}>
           <title>{arc.title}</title>
@@ -662,12 +662,12 @@ function appKey(app: InstalledApp): string {
   return app.ident || `${app.name}|${app.publisher}`;
 }
 
-/** Kurulu kimlikleri hem dÃ¼z hem kaynaklÄ± biÃ§imde tutar; katalog recKey() ile eÅŸleÅŸir. */
+/** Kurulu kimlikleri hem düz hem kaynaklı biçimde tutar; katalog recKey() ile eşleşir. */
 function installedIdSet(list: InstalledApp[]): Set<string> {
   return new Set(list.flatMap((app) => (app.ident ? [app.ident, `winget:${app.ident}`] : [])));
 }
 
-/** Katalog adÄ±yla kurulu uygulama adÄ±nÄ± karÅŸÄ±laÅŸtÄ±rmak iÃ§in sadeleÅŸtirir ("7-Zip (x64)" â†’ "7 zip x64"). */
+/** Katalog adıyla kurulu uygulama adını karşılaştırmak için sadeleştirir ("7-Zip (x64)" → "7 zip x64"). */
 function catalogMatchKey(value: string): string {
   return value
     .toLowerCase()
@@ -679,7 +679,7 @@ function pkgKey(pkg: Package): string {
   return `${pkg.source || 'winget'}:${pkg.ident || pkg.name}`;
 }
 
-/** KÄ±sa kaynak kimliklerini arayÃ¼zde okunabilir adla gÃ¶sterir. */
+/** Kısa kaynak kimliklerini arayüzde okunabilir adla gösterir. */
 function sourceLabel(source?: string): string {
   switch (source) {
     case 'choco':
@@ -722,7 +722,7 @@ function localeName(code: string, lang: string): string {
   }
 }
 
-/** Paket yÃ¶neticisi ve kategori filtreleri iÃ§in yatay dock seÃ§ici. */
+/** Paket yöneticisi ve kategori filtreleri için yatay dock seçici. */
 function SourceDock({
   value,
   onChange,
@@ -755,7 +755,7 @@ function SourceDock({
     psgallery: 'Boxes',
   };
   const labels: Record<'all' | PackageSource, string> = {
-    all: t('TÃ¼mÃ¼'),
+    all: t('Tümü'),
     winget: 'winget',
     choco: 'Chocolatey',
     npm: 'npm',
@@ -775,7 +775,7 @@ function SourceDock({
       <div className="dock-items">
         {sources.map((source) => {
           const status = statuses.find((manager) => manager.source === source);
-          const meta = source === 'all' ? '' : status ? (status.available ? t('kullanÄ±labilir') : t('kurulu deÄŸil')) : t('kurulu deÄŸil');
+          const meta = source === 'all' ? '' : status ? (status.available ? t('kullanılabilir') : t('kurulu değil')) : t('kurulu değil');
           return (
             <button
               key={source}
@@ -784,7 +784,7 @@ function SourceDock({
               aria-pressed={value === source}
               disabled={source !== 'all' && !status?.available}
               onClick={() => onChange(source)}
-              title={source === 'all' ? t('TÃ¼m kaynaklar') : `${labels[source]} Â· ${status?.version || meta}`}
+              title={source === 'all' ? t('Tüm kaynaklar') : `${labels[source]} · ${status?.version || meta}`}
             >
               <UiIcon icon={icons[source]} />
               <span className="dock-btn-label">{labels[source]}</span>
@@ -834,7 +834,7 @@ function CategoryDock({
   );
 }
 
-/** GÃ¼ncelleme satÄ±rÄ± iÃ§in Ã¶nce kurulu uygulama ikonunu, sonra katalog favicon'unu kullanÄ±r. */
+/** Güncelleme satırı için önce kurulu uygulama ikonunu, sonra katalog favicon'unu kullanır. */
 function updateIcon(pkg: Package, installed: InstalledApp[]): string | undefined {
   const fromInstalled = installed.find((app) => app.ident === pkg.ident)?.icon;
   if (fromInstalled) return fromInstalled;
@@ -843,7 +843,7 @@ function updateIcon(pkg: Package, installed: InstalledApp[]): string | undefined
   return catalogItem ? favicon(catalogItem) : undefined;
 }
 
-/** Ad Ã¼zerinden kurulu uygulamanÄ±n kayÄ±t defterinden alÄ±nmÄ±ÅŸ gerÃ§ek ikonunu bulur. */
+/** Ad üzerinden kurulu uygulamanın kayıt defterinden alınmış gerçek ikonunu bulur. */
 function appIconForName(name: string, installed: InstalledApp[]): string | undefined {
   const key = name.toLocaleLowerCase('tr-TR').trim();
   if (!key) return undefined;
@@ -934,7 +934,7 @@ export default function App() {
       setPaletteQuery('');
       setPaletteIndex(0);
     } else {
-      // Palet kapanÄ±nca odaÄŸÄ± aÃ§an Ã¶ÄŸeye geri ver (klavye kullanÄ±mÄ± iÃ§in).
+      // Palet kapanınca odağı açan öğeye geri ver (klavye kullanımı için).
       paletteReturnFocus.current?.focus?.();
       paletteReturnFocus.current = null;
     }
@@ -1003,12 +1003,12 @@ export default function App() {
   const [regScopes, setRegScopes] = useState<RegScanScope[]>([...REG_SCAN_SCOPES]);
   const [regFilter, setRegFilter] = useState<'all' | 'broken' | 'warning' | 'critical'>('all');
 
-  // Paket yedeÄŸi
+  // Paket yedeği
   const [packageBackups, setPackageBackups] = useState<PackageBackupOverview | null>(null);
   const [packageEntries, setPackageEntries] = useState<PackageBackupEntry[]>([]);
   const [selectedPackages, setSelectedPackages] = useState<Set<string>>(new Set());
   const [packageFile, setPackageFile] = useState('');
-  // Dosya tarayÄ±cÄ±
+  // Dosya tarayıcı
   const [fileRoots, setFileRoots] = useState<string[]>([]);
   const [referenceRoots, setReferenceRoots] = useState<string[]>([]);
   const [fileMinSize, setFileMinSize] = useState('128');
@@ -1019,14 +1019,14 @@ export default function App() {
   const [analysisResult, setAnalysisResult] = useState<DiskAnalysisResult | null>(null);
   const [analysisView, setAnalysisView] = useState<'treemap' | 'sunburst'>('treemap');
   const [sunburstDepth, setSunburstDepth] = useState(2);
-  // Sistem onarÄ±mÄ±
+  // Sistem onarımı
   const [repairResult, setRepairResult] = useState<RepairResult | null>(null);
   const [repairBackupPath, setRepairBackupPath] = useState('');
-  // Ayarlar dÄ±ÅŸa aktar/Ä°Ã§eri aktar
+  // Ayarlar dışa aktar/İçeri aktar
   const [settingsImportBusy, setSettingsImportBusy] = useState(false);
   const [apiServerStatus, setApiServerStatus] = useState<{ ok: boolean; enabled: boolean; port: number; running: boolean } | null>(null);
   const [crashReports, setCrashReports] = useState<CrashReport[]>([]);
-  // Ä°ÅŸlem YÃ¶neticisi
+  // İşlem Yöneticisi
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
   const [processesLoading, setProcessesLoading] = useState(false);
   const [processQuery, setProcessQuery] = useState('');
@@ -1054,15 +1054,15 @@ export default function App() {
       prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'pid' || key === 'name' ? 'asc' : 'desc' },
     );
   };
-  // GÃ¼Ã§ PlanÄ±
+  // Güç Planı
   const [powerPlans, setPowerPlans] = useState<PowerPlan[]>([]);
   const [powerLoading, setPowerLoading] = useState(false);
-  // GeliÅŸmiÅŸ baÅŸlangÄ±Ã§
+  // Gelişmiş başlangıç
   const [autoruns, setAutoruns] = useState<AutorunScanResult | null>(null);
   const [autorunFilter, setAutorunFilter] = useState<'all' | AutorunItem['category'] | 'elevated'>('all');
   // Gizlilik
   const [privacyTweaks, setPrivacyTweaks] = useState<PrivacyTweak[]>([]);
-  // Sistem ayarlarÄ± & optimizasyon profilleri
+  // Sistem ayarları & optimizasyon profilleri
   const [systemTweaks, setSystemTweaks] = useState<SystemTweak[]>([]);
   const [tweakCategory, setTweakCategory] = useState<TweakCategory | 'all'>('all');
   const [tweakQuery, setTweakQuery] = useState('');
@@ -1070,7 +1070,7 @@ export default function App() {
   const [tweakActionResult, setTweakActionResult] = useState<TweakActionResult | null>(null);
   const [profiles, setProfiles] = useState<OptimizationProfile[]>([]);
   const [profileResult, setProfileResult] = useState<ProfileApplyResult | null>(null);
-  // DNS karÅŸÄ±laÅŸtÄ±rma ve deÄŸiÅŸtirme
+  // DNS karşılaştırma ve değiştirme
   const [dnsProviders, setDnsProviders] = useState<DnsProvider[]>([]);
   const [dnsCurrentState, setDnsCurrentState] = useState<DnsCurrentResult | null>(null);
   const [dnsBenchmark, setDnsBenchmark] = useState<DnsBenchmarkResult | null>(null);
@@ -1079,7 +1079,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Package[]>([]);
   const [installedIds, setInstalledIds] = useState<Set<string>>(new Set());
-  // Katalog kartÄ± kurulu mu: winget kimliÄŸi ya da ad eÅŸleÅŸmesi ("7-Zip 26.06 (x64)" ~ "7-Zip").
+  // Katalog kartı kurulu mu: winget kimliği ya da ad eşleşmesi ("7-Zip 26.06 (x64)" ~ "7-Zip").
   const installedCatalog = useMemo(() => {
     const keys = new Set(installedIds);
     const names = apps.map((app) => catalogMatchKey(app.name)).filter(Boolean);
@@ -1093,7 +1093,7 @@ export default function App() {
     }
     return result;
   }, [apps, installedIds]);
-  const [recCategory, setRecCategory] = useState('TÃ¼mÃ¼');
+  const [recCategory, setRecCategory] = useState('Tümü');
   const [recQuery, setRecQuery] = useState('');
   const [selectedRec, setSelectedRec] = useState<Set<string>>(new Set());
   const [recSource, setRecSource] = useState<'all' | PackageSource>('all');
@@ -1127,28 +1127,28 @@ export default function App() {
   const [undoLogEntries, setUndoLogEntries] = useState<import('../shared/types').UndoEntry[]>([]);
   const [diagBusy, setDiagBusy] = useState(false);
 
-  // Sistem saÄŸlÄ±k skoru (0-100)
+  // Sistem sağlık skoru (0-100)
   const healthScore = useMemo(() => {
     let score = 0;
-    // GÃ¼ncellemeler: %30
+    // Güncellemeler: %30
     const pendingUpdates = updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length;
     score += pendingUpdates === 0 ? 30 : Math.max(0, 30 - pendingUpdates * 5);
     // Malware: %25
     const criticalMalware = malwareFindings.filter((f) => f.severity === 'critical').length;
     score += criticalMalware === 0 ? 25 : Math.max(0, 25 - criticalMalware * 8);
-    // Disk: %20 (dolu disk yÃ¼zdesi %85 Ã¼zeri dÃ¼ÅŸÃ¼k)
+    // Disk: %20 (dolu disk yüzdesi %85 üzeri düşük)
     const lowDiskDrives = driveSnapshots.filter((s) => s.diskPercent > 85).length;
     score += lowDiskDrives === 0 ? 20 : Math.max(0, 20 - lowDiskDrives * 6);
-    // KayÄ±t defteri: %15
+    // Kayıt defteri: %15
     const brokenReg = regIssues.filter((i) => i.risk === 'critical').length;
     score += brokenReg === 0 ? 15 : Math.max(0, 15 - brokenReg * 3);
-    // BaÅŸlangÄ±Ã§: %10
+    // Başlangıç: %10
     const startupItemsCount = startupItems.length;
     score += startupItemsCount <= 5 ? 10 : Math.max(0, 10 - Math.floor(startupItemsCount / 5));
     return Math.min(100, Math.max(0, score));
   }, [updates, ignoredUpdates, malwareFindings, driveSnapshots, regIssues, startupItems]);
 
-  // HTML rapor dÄ±ÅŸa aktarma
+  // HTML rapor dışa aktarma
   const [reportBusy, setReportBusy] = useState(false);
 
   const notify = useCallback((kind: Toast['kind'], text: string) => {
@@ -1177,7 +1177,7 @@ export default function App() {
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<title>Pars Sistem YÃ¶neticisi - Sistem Raporu</title>
+<title>Pars Sistem Yöneticisi - Sistem Raporu</title>
 <style>
   body { font-family: 'Segoe UI', system-ui, sans-serif; background: #171719; color: #f4f4f5; margin: 20px; }
   h1 { color: #d9a441; border-bottom: 2px solid #d9a441; padding-bottom: 8px; }
@@ -1196,36 +1196,36 @@ export default function App() {
 </style>
 </head>
 <body>
-  <h1>Pars Sistem YÃ¶neticisi - Sistem Raporu</h1>
-  <p class="muted">OluÅŸturulma: ${new Date().toLocaleString('tr-TR')}</p>
+  <h1>Pars Sistem Yöneticisi - Sistem Raporu</h1>
+  <p class="muted">Oluşturulma: ${new Date().toLocaleString('tr-TR')}</p>
 
   <div class="card">
-    <h2>Sistem SaÄŸlÄ±k Skoru: <span class="score">${healthScore}</span>/100</span></h2>
+    <h2>Sistem Sağlık Skoru: <span class="score">${healthScore}</span>/100</span></h2>
     <table>
-      <tr><th>Kategori</th><th>DeÄŸer</th><th>Durum</th></tr>
-      <tr><td>GÃ¼ncellemeler</td><td>${pendingUpdates.length} bekliyor</td><td><span class="badge ${pendingUpdates.length === 0 ? 'badge-green' : 'badge-warn'}">${pendingUpdates.length === 0 ? 'GÃ¼ncel' : 'GÃ¼ncelleme gerekli'}</span></td></tr>
+      <tr><th>Kategori</th><th>Değer</th><th>Durum</th></tr>
+      <tr><td>Güncellemeler</td><td>${pendingUpdates.length} bekliyor</td><td><span class="badge ${pendingUpdates.length === 0 ? 'badge-green' : 'badge-warn'}">${pendingUpdates.length === 0 ? 'Güncel' : 'Güncelleme gerekli'}</span></td></tr>
       <tr><td>Kritik Malware</td><td>${criticalMalware.length} bulgu</td><td><span class="badge ${criticalMalware.length === 0 ? 'badge-green' : 'badge-danger'}">${criticalMalware.length === 0 ? 'Temiz' : 'Tehdit var'}</span></td></tr>
-      <tr><td>Dolu Disk</td><td>${lowDiskDrives.length} disk</td><td><span class="badge ${lowDiskDrives.length === 0 ? 'badge-green' : 'badge-warn'}">${lowDiskDrives.length === 0 ? 'Yeterli' : 'Doluluk yÃ¼ksek'}</span></td></tr>
-      <tr><td>KayÄ±t Defteri Sorunu</td><td>${criticalReg.length} girdi</td><td><span class="badge ${criticalReg.length === 0 ? 'badge-green' : 'badge-warn'}">${criticalReg.length === 0 ? 'Temiz' : 'BakÄ±m gerekli'}</span></td></tr>
+      <tr><td>Dolu Disk</td><td>${lowDiskDrives.length} disk</td><td><span class="badge ${lowDiskDrives.length === 0 ? 'badge-green' : 'badge-warn'}">${lowDiskDrives.length === 0 ? 'Yeterli' : 'Doluluk yüksek'}</span></td></tr>
+      <tr><td>Kayıt Defteri Sorunu</td><td>${criticalReg.length} girdi</td><td><span class="badge ${criticalReg.length === 0 ? 'badge-green' : 'badge-warn'}">${criticalReg.length === 0 ? 'Temiz' : 'Bakım gerekli'}</span></td></tr>
     </table>
   </div>
 
   <div class="card">
-    <h2>Sistem Ã–zeti</h2>
+    <h2>Sistem Özeti</h2>
     <table>
-      <tr><th>Ã–zellik</th><th>DeÄŸer</th></tr>
-      <tr><td>Ä°ÅŸletim Sistemi</td><td>${CAPABILITIES.kind}</td></tr>
+      <tr><th>Özellik</th><th>Değer</th></tr>
+      <tr><td>İşletim Sistemi</td><td>${CAPABILITIES.kind}</td></tr>
       <tr><td>Kurulu Uygulama</td><td>${apps.length}</td></tr>
-      <tr><td>GÃ¼ncelleme Bekleyen</td><td>${pendingUpdates.length}</td></tr>
-      <tr><td>SÃ¼rÃ¼cÃ¼ GÃ¼ncellemesi</td><td>${driverScan?.updates.length ?? 0}</td></tr>
-      <tr><td>KayÄ±t Sorunu</td><td>${regIssues.length || regStats?.broken || 0}</td></tr>
-      <tr><td>Bekleyen Yeniden BaÅŸlatma</td><td>${pendingRestarts.length}</td></tr>
+      <tr><td>Güncelleme Bekleyen</td><td>${pendingUpdates.length}</td></tr>
+      <tr><td>Sürücü Güncellemesi</td><td>${driverScan?.updates.length ?? 0}</td></tr>
+      <tr><td>Kayıt Sorunu</td><td>${regIssues.length || regStats?.broken || 0}</td></tr>
+      <tr><td>Bekleyen Yeniden Başlatma</td><td>${pendingRestarts.length}</td></tr>
       <tr><td>Tarama Edilen (Malware)</td><td>${malwareInspected}</td></tr>
     </table>
   </div>
 
   <div class="card">
-    <h2>GÃ¼ncellemeler (${pendingUpdates.length})</h2>
+    <h2>Güncellemeler (${pendingUpdates.length})</h2>
     <table>
       <tr><th>Uygulama</th><th>Mevcut</td><th>Yeni</td><th>Kaynak</th></tr>
       ${pendingUpdates
@@ -1237,21 +1237,21 @@ export default function App() {
   </div>
 
   <div class="card">
-    <h2>Kritik Malware BulgularÄ± (${criticalMalware.length})</h2>
+    <h2>Kritik Malware Bulguları (${criticalMalware.length})</h2>
     <table>
-      <tr><th>BaÅŸlÄ±k</th><th>Motor</th><th>Yol</th></tr>
+      <tr><th>Başlık</th><th>Motor</th><th>Yol</th></tr>
       ${criticalMalware
         .slice(0, 20)
-        .map((f) => `<tr><td>${f.title}</td><td>${f.engine}</td><td class="muted small">${f.path ?? 'â€”'}</td></tr>`)
+        .map((f) => `<tr><td>${f.title}</td><td>${f.engine}</td><td class="muted small">${f.path ?? '—'}</td></tr>`)
         .join('')}
       ${criticalMalware.length > 20 ? `<tr><td colspan="3" class="muted">...ve ${criticalMalware.length - 20} daha</td></tr>` : ''}
     </table>
   </div>
 
   <div class="card">
-    <h2>Kritik KayÄ±t Defteri Girdileri (${criticalReg.length})</h2>
+    <h2>Kritik Kayıt Defteri Girdileri (${criticalReg.length})</h2>
     <table>
-      <tr><th>Kategori</th><th>Ad</th><th>KÃ¶k</th></tr>
+      <tr><th>Kategori</th><th>Ad</th><th>Kök</th></tr>
       ${criticalReg
         .slice(0, 20)
         .map((i) => `<tr><td>${i.category}</td><td>${i.name}</td><td>${i.label}</td></tr>`)
@@ -1263,12 +1263,12 @@ export default function App() {
   <div class="card">
     <h2>Diskler</h2>
     <table>
-      <tr><th>Disk</th><th>Doluluk</th><th>BoÅŸ / Toplam</th></tr>
+      <tr><th>Disk</th><th>Doluluk</th><th>Boş / Toplam</th></tr>
       ${driveSnapshots.map((d) => `<tr><td>${d.diskPath}</td><td>${d.diskPercent.toFixed(0)}%</td><td class="muted small">${sizeText(d.diskFree)} / ${sizeText(d.diskTotal)}</td></tr>`).join('')}
     </table>
   </div>
 
-  <p class="muted" style="margin-top: 24px;">Bu rapor Pars Sistem YÃ¶neticisi tarafÄ±ndan oluÅŸturulmuÅŸtur. Hassas veri iÃ§ermez.</p>
+  <p class="muted" style="margin-top: 24px;">Bu rapor Pars Sistem Yöneticisi tarafından oluşturulmuştur. Hassas veri içermez.</p>
 </body>
 </html>`;
 
@@ -1283,7 +1283,7 @@ export default function App() {
       URL.revokeObjectURL(url);
       notify('ok', 'Sistem raporu indirildi');
     } catch (error) {
-      notify('error', `Rapor oluÅŸturulamadÄ±: ${(error as Error).message}`);
+      notify('error', `Rapor oluşturulamadı: ${(error as Error).message}`);
     } finally {
       setReportBusy(false);
     }
@@ -1305,7 +1305,7 @@ export default function App() {
         undoRef.current.delete(id);
       }, 30000);
       undoRef.current.set(id, timer);
-      notify('info', `${entry.title} â€” 30 saniye iÃ§inde geri alÄ±nabilir`);
+      notify('info', `${entry.title} — 30 saniye içinde geri alınabilir`);
     },
     [notify],
   );
@@ -1320,10 +1320,10 @@ export default function App() {
       setUndoStack((prev) => prev.filter((e) => e.id !== id));
       void Promise.resolve(entry.onUndo())
         .then(() => {
-          notify('ok', `${entry.title} geri alÄ±ndÄ±`);
+          notify('ok', `${entry.title} geri alındı`);
         })
         .catch((error: Error) => {
-          notify('error', `${entry.title} geri alÄ±namadÄ±: ${error.message}`);
+          notify('error', `${entry.title} geri alınamadı: ${error.message}`);
         });
     },
     [undoStack, notify],
@@ -1348,15 +1348,15 @@ export default function App() {
     async (text: string) => {
       try {
         await navigator.clipboard.writeText(text);
-        notify('ok', 'Panoya kopyalandÄ±');
+        notify('ok', 'Panoya kopyalandı');
       } catch {
-        notify('error', 'KopyalanamadÄ±');
+        notify('error', 'Kopyalanamadı');
       }
     },
     [notify],
   );
 
-  // AyarlarÄ± dÄ±ÅŸa aktar
+  // Ayarları dışa aktar
   const exportSettings = useCallback(async () => {
     try {
       const settings = await api.getSettings();
@@ -1369,20 +1369,20 @@ export default function App() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      notify('ok', 'Ayarlar dÄ±ÅŸa aktarÄ±ldÄ±');
+      notify('ok', 'Ayarlar dışa aktarıldı');
     } catch (error) {
-      notify('error', `Ayarlar dÄ±ÅŸa aktarÄ±lamadÄ±: ${(error as Error).message}`);
+      notify('error', `Ayarlar dışa aktarılamadı: ${(error as Error).message}`);
     }
   }, [notify]);
 
-  // AyarlarÄ± iÃ§eri aktar
+  // Ayarları içeri aktar
   const importSettings = useCallback(
     async (file: File) => {
       setSettingsImportBusy(true);
       try {
         const text = await file.text();
         const parsed = JSON.parse(text) as Partial<Settings>;
-        // Her anahtarÄ± ayrÄ± ayrÄ± set et
+        // Her anahtarı ayrı ayrı set et
         const keys: (keyof Settings)[] = [
           'language',
           'theme',
@@ -1411,19 +1411,19 @@ export default function App() {
           }
         }
         await refreshSettings?.();
-        notify('ok', 'Ayarlar iÃ§eri aktarÄ±ldÄ±');
+        notify('ok', 'Ayarlar içeri aktarıldı');
       } catch (error) {
-        notify('error', `Ayarlar iÃ§eri aktarÄ±lamadÄ±: ${(error as Error).message}`);
+        notify('error', `Ayarlar içeri aktarılamadı: ${(error as Error).message}`);
       } finally {
         setSettingsImportBusy(false);
       }
-      // refreshSettings bu bloÄŸun altÄ±nda tanÄ±mlÄ± ve kimliÄŸi sabit; kapanÄ±ÅŸ Ã§alÄ±ÅŸma anÄ±nda geÃ§erli.
+      // refreshSettings bu bloğun altında tanımlı ve kimliği sabit; kapanış çalışma anında geçerli.
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [notify],
   );
 
-  // Arka plan otomatik tarama (malware + kayÄ±t defteri)
+  // Arka plan otomatik tarama (malware + kayıt defteri)
   useEffect(() => {
     if (!settings?.autoScan) return;
     const intervalMs = (settings.autoScanInterval || 24) * 60 * 60 * 1000;
@@ -1466,7 +1466,7 @@ export default function App() {
     }
   }, []);
   const processesRequested = useRef(false);
-  // Sekme ilk aÃ§Ä±ldÄ±ÄŸÄ±nda listeyi bir kez otomatik yÃ¼kle.
+  // Sekme ilk açıldığında listeyi bir kez otomatik yükle.
   useEffect(() => {
     if (tab !== 'processes' || processesRequested.current) return;
     processesRequested.current = true;
@@ -1487,7 +1487,7 @@ export default function App() {
 
   const setPowerPlan = useCallback(
     async (guid: string) => {
-      // AnÄ±nda geri bildirim: seÃ§ilen plan aktif gÃ¶rÃ¼nÃ¼r, ardÄ±ndan gerÃ§ek durum tazelenir.
+      // Anında geri bildirim: seçilen plan aktif görünür, ardından gerçek durum tazelenir.
       setPowerPlans((prev) => prev.map((plan) => ({ ...plan, active: plan.guid === guid })));
       const result = await api.powerSet(guid);
       if (result.ok) {
@@ -1512,10 +1512,10 @@ export default function App() {
     return cleanup;
   }, []);
 
-  // Klavye kÄ±sayollarÄ±
+  // Klavye kısayolları
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // Input/textarea iÃ§indeysek kÄ±sayollarÄ± engelle
+      // Input/textarea içindeysek kısayolları engelle
       const target = event.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
 
@@ -1564,13 +1564,13 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [clearExpiredUndo]);
 
-  // Font boyutu Ã¶lÃ§eÄŸini CSS deÄŸiÅŸkenine uygula
+  // Font boyutu ölçeğini CSS değişkenine uygula
   useEffect(() => {
     const scale = settings?.fontSize === 'small' ? 0.9 : settings?.fontSize === 'large' ? 1.1 : 1;
     document.documentElement.style.setProperty('--font-scale', String(scale));
   }, [settings?.fontSize]);
 
-  // "Sistem" temasÄ±: iÅŸletim sisteminin aÃ§Ä±k/koyu tercihini izle.
+  // "Sistem" teması: işletim sisteminin açık/koyu tercihini izle.
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1669,7 +1669,7 @@ export default function App() {
     document.documentElement.dataset.theme = appliedTheme;
   }, [appliedTheme]);
 
-  // Aksan rengi: seÃ§ili palet, Ã§Ã¶zÃ¼len temaya gÃ¶re CSS deÄŸiÅŸkenlerine yazÄ±lÄ±r.
+  // Aksan rengi: seçili palet, çözülen temaya göre CSS değişkenlerine yazılır.
   useEffect(() => {
     const palette = ACCENTS[settings?.accent ?? 'amber'][appliedTheme === 'fluent' ? 'dark' : 'light'];
     const root = document.documentElement;
@@ -1761,7 +1761,7 @@ export default function App() {
       .catch(() => undefined);
   }, []);
 
-  // Sabit temizleme kategorileri sayfa aÃ§Ä±lmadan yÃ¼klenir; Tara yalnÄ±zca boyutlarÄ± gÃ¼nceller.
+  // Sabit temizleme kategorileri sayfa açılmadan yüklenir; Tara yalnızca boyutları günceller.
   useEffect(() => {
     let active = true;
     void api
@@ -1796,12 +1796,12 @@ export default function App() {
     [notify],
   );
 
-  /** KaldÄ±rma/gÃ¼ncelleme/sÃ¼rÃ¼cÃ¼ deÄŸiÅŸikliklerinden Ã¶nce isteÄŸe baÄŸlÄ± geri yÃ¼kleme noktasÄ± alÄ±r. */
+  /** Kaldırma/güncelleme/sürücü değişikliklerinden önce isteğe bağlı geri yükleme noktası alır. */
   async function ensureRestorePoint(): Promise<boolean> {
     if (settings?.restorePointBeforeChanges === false) return true;
     const result = await api.repairRun('restore-point');
     if (!result.ok) {
-      notify('info', tf('Geri yÃ¼kleme noktasÄ± oluÅŸturulamadÄ±: {message}', { message: result.message }));
+      notify('info', tf('Geri yükleme noktası oluşturulamadı: {message}', { message: result.message }));
       return false;
     }
     return true;
@@ -1813,7 +1813,7 @@ export default function App() {
     setMalwareProgress(null);
     setMalwareResult(null);
     setSelectedMalware(new Set());
-    void run(t('Tehdit taramasÄ± sÃ¼rÃ¼yor'), async () => {
+    void run(t('Tehdit taraması sürüyor'), async () => {
       const result = await api.malwareScan(malwareEngines, requestId);
       setMalwareResult(result);
       if (result.cancelled) notify('info', t('Tarama iptal edildi.'));
@@ -1847,8 +1847,8 @@ export default function App() {
     (results: MalwareActionResult[]) => {
       const ok = results.filter((result) => result.ok).length;
       const failed = results.find((result) => !result.ok);
-      const summary = tf('{ok}/{total} dosya iÅŸlemi tamamlandÄ±.', { ok, total: results.length });
-      notify(failed && !ok ? 'error' : ok === results.length ? 'ok' : 'info', failed ? `${summary} Â· ${failed.message}` : summary);
+      const summary = tf('{ok}/{total} dosya işlemi tamamlandı.', { ok, total: results.length });
+      notify(failed && !ok ? 'error' : ok === results.length ? 'ok' : 'info', failed ? `${summary} · ${failed.message}` : summary);
     },
     [notify, tf],
   );
@@ -1857,18 +1857,18 @@ export default function App() {
     const targets = malwareTargets(selectedMalware);
     if (!targets.length) return;
     setConfirm({
-      title: t('Karantinaya alma onayÄ±'),
+      title: t('Karantinaya alma onayı'),
       message: tf(
-        '{count} dosya karantinaya alÄ±nacak.\n\nDosyalar kullanÄ±cÄ± karantina klasÃ¶rÃ¼ne taÅŸÄ±nÄ±r ve geri yÃ¼klenebilir. Ä°ÅŸlem sonlandÄ±rÄ±lmaz, kayÄ±t defteri deÄŸiÅŸtirilmez.',
+        '{count} dosya karantinaya alınacak.\n\nDosyalar kullanıcı karantina klasörüne taşınır ve geri yüklenebilir. İşlem sonlandırılmaz, kayıt defteri değiştirilmez.',
         { count: targets.length },
       ),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
+        { label: t('Vazgeç'), value: 'cancel' },
         { label: t('Karantinaya al'), value: 'quarantine', kind: 'primary' },
       ],
       onChoose: (value) => {
         if (value !== 'quarantine') return;
-        void run(t('Dosyalar karantinaya alÄ±nÄ±yor'), async () => {
+        void run(t('Dosyalar karantinaya alınıyor'), async () => {
           reportMalwareActions(await api.malwareQuarantine(targets));
           await refreshQuarantine();
         });
@@ -1880,18 +1880,18 @@ export default function App() {
     const targets = malwareTargets(selectedMalware);
     if (!targets.length) return;
     setConfirm({
-      title: t('KalÄ±cÄ± silme onayÄ±'),
+      title: t('Kalıcı silme onayı'),
       message: tf(
-        '{count} dosya kalÄ±cÄ± olarak silinecek. Bu iÅŸlem geri alÄ±namaz.\n\nYalnÄ±zca korumalÄ± olmayan kullanÄ±cÄ± dosyalarÄ± silinir; iÅŸlem sonlandÄ±rma ve kayÄ±t defteri yazma yapÄ±lmaz.',
+        '{count} dosya kalıcı olarak silinecek. Bu işlem geri alınamaz.\n\nYalnızca korumalı olmayan kullanıcı dosyaları silinir; işlem sonlandırma ve kayıt defteri yazma yapılmaz.',
         { count: targets.length },
       ),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: t('KalÄ±cÄ± sil'), value: 'delete', kind: 'danger' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Kalıcı sil'), value: 'delete', kind: 'danger' },
       ],
       onChoose: (value) => {
         if (value !== 'delete') return;
-        void run(t('Dosyalar kalÄ±cÄ± olarak siliniyor'), async () => {
+        void run(t('Dosyalar kalıcı olarak siliniyor'), async () => {
           reportMalwareActions(await api.malwareDeleteFiles(targets));
           await refreshQuarantine();
         });
@@ -1903,15 +1903,15 @@ export default function App() {
     const ids = [...selectedQuarantine];
     if (!ids.length) return;
     setConfirm({
-      title: t('Geri yÃ¼kleme onayÄ±'),
-      message: tf('{count} dosya Ã¶zgÃ¼n konumuna geri yÃ¼klenecek. AynÄ± adda dosya varsa geri yÃ¼kleme atlanÄ±r.', { count: ids.length }),
+      title: t('Geri yükleme onayı'),
+      message: tf('{count} dosya özgün konumuna geri yüklenecek. Aynı adda dosya varsa geri yükleme atlanır.', { count: ids.length }),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: t('Geri yÃ¼kle'), value: 'restore', kind: 'primary' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Geri yükle'), value: 'restore', kind: 'primary' },
       ],
       onChoose: (value) => {
         if (value !== 'restore') return;
-        void run(t('Dosyalar geri yÃ¼kleniyor'), async () => {
+        void run(t('Dosyalar geri yükleniyor'), async () => {
           reportMalwareActions(await api.malwareQuarantineRestore(ids));
           await refreshQuarantine();
         });
@@ -1923,15 +1923,15 @@ export default function App() {
     const ids = [...selectedQuarantine];
     if (!ids.length) return;
     setConfirm({
-      title: t('Karantina silme onayÄ±'),
-      message: tf('Karantinadaki {count} dosya kalÄ±cÄ± olarak silinecek. Bu iÅŸlem geri alÄ±namaz.', { count: ids.length }),
+      title: t('Karantina silme onayı'),
+      message: tf('Karantinadaki {count} dosya kalıcı olarak silinecek. Bu işlem geri alınamaz.', { count: ids.length }),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: t('KalÄ±cÄ± sil'), value: 'delete', kind: 'danger' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Kalıcı sil'), value: 'delete', kind: 'danger' },
       ],
       onChoose: (value) => {
         if (value !== 'delete') return;
-        void run(t('Karantina kalÄ±cÄ± olarak temizleniyor'), async () => {
+        void run(t('Karantina kalıcı olarak temizleniyor'), async () => {
           reportMalwareActions(await api.malwareQuarantineDelete(ids));
           await refreshQuarantine();
         });
@@ -1994,27 +1994,27 @@ export default function App() {
     const message = action.confirm
       ? t(action.confirm)
       : action.readOnly
-        ? t('Salt okunur tarama baÅŸlatÄ±lacak. Sistemde deÄŸiÅŸiklik yapÄ±lmaz.')
+        ? t('Salt okunur tarama başlatılacak. Sistemde değişiklik yapılmaz.')
         : action.backup
           ? tf(
-              '{title} Ã§alÄ±ÅŸtÄ±rÄ±lacak. DeÄŸiÅŸiklikten Ã¶nce zorunlu yedek alÄ±nÄ±r; yedek alÄ±namazsa iÅŸlem yapÄ±lmaz.\nYedekler: {path}',
+              '{title} çalıştırılacak. Değişiklikten önce zorunlu yedek alınır; yedek alınamazsa işlem yapılmaz.\nYedekler: {path}',
               {
                 title: t(action.title),
                 path: backupLabel,
               },
             )
-          : t('Bu iÅŸlem Windows tarafÄ±ndan yÃ¶netici izniyle Ã§alÄ±ÅŸtÄ±rÄ±lÄ±r ve uzun sÃ¼rebilir. Devam edilsin mi?');
+          : t('Bu işlem Windows tarafından yönetici izniyle çalıştırılır ve uzun sürebilir. Devam edilsin mi?');
     setConfirm({
       title: t(action.title),
       message,
       warning: action.warning
         ? t(action.warning)
         : action.rebootRequired
-          ? t('Ä°ÅŸlem sonrasÄ±nda yeniden baÅŸlatma gerekebilir. KaydedilmemiÅŸ iÅŸlerinizi kaydedin.')
+          ? t('İşlem sonrasında yeniden başlatma gerekebilir. Kaydedilmemiş işlerinizi kaydedin.')
           : undefined,
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: action.danger ? t('Yeniden baÅŸlat') : t('BaÅŸlat'), value: 'start', kind: action.danger ? 'danger' : 'primary' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: action.danger ? t('Yeniden başlat') : t('Başlat'), value: 'start', kind: action.danger ? 'danger' : 'primary' },
       ],
       onChoose: (value) => {
         if (value !== 'start') return;
@@ -2023,7 +2023,7 @@ export default function App() {
           setRepairResult(result);
           let text = result.message;
           if (result.backupPath) text += ` ${tf('Yedek: {path}', { path: result.backupPath })}`;
-          if (result.rebootRequired) text += ` ${t('Yeniden baÅŸlatma gerekiyor.')}`;
+          if (result.rebootRequired) text += ` ${t('Yeniden başlatma gerekiyor.')}`;
           notify(result.ok ? 'ok' : 'error', text);
         });
       },
@@ -2037,12 +2037,12 @@ export default function App() {
       try {
         const result = await api.appUpdateCheck();
         setAppUpdate(result);
-        // BaÅŸlangÄ±Ã§ kontrolÃ¼nde sessizce "gÃ¼ncel" sanÄ±lmasÄ±n: kaynak hatasÄ± gÃ¶rÃ¼nÃ¼r olsun.
+        // Başlangıç kontrolünde sessizce "güncel" sanılmasın: kaynak hatası görünür olsun.
         if (result.error) notify('error', result.message);
         else if (announce) notify(result.available ? 'ok' : 'info', result.message);
         return result;
       } catch (error) {
-        notify('error', tf('GÃ¼ncelleme kontrolÃ¼ baÅŸarÄ±sÄ±z: {message}', { message: (error as Error).message }));
+        notify('error', tf('Güncelleme kontrolü başarısız: {message}', { message: (error as Error).message }));
         return null;
       } finally {
         setUpdateBusy(false);
@@ -2078,13 +2078,13 @@ export default function App() {
         }
         notify('ok', result.message);
         setConfirm({
-          title: t('GÃ¼ncellemeyi kur'),
+          title: t('Güncellemeyi kur'),
           message: info.portable
             ? t(
-                'Portable sÃ¼rÃ¼mde dosya kendiliÄŸinden deÄŸiÅŸtirilemez. Ä°ndirilenler klasÃ¶rÃ¼ aÃ§Ä±lacak; yeni exeâ€™yi eskisinin Ã¼zerine kopyalayÄ±p uygulamayÄ± yeniden baÅŸlatÄ±n.',
+                'Portable sürümde dosya kendiliğinden değiştirilemez. İndirilenler klasörü açılacak; yeni exe’yi eskisinin üzerine kopyalayıp uygulamayı yeniden başlatın.',
               )
             : t(
-                'Kurulum baÅŸlatÄ±lacak ve uygulama gÃ¼ncellendikten sonra kendiliÄŸinden yeniden aÃ§Ä±lacak. Devam etmek istiyor musunuz?',
+                'Kurulum başlatılacak ve uygulama güncellendikten sonra kendiliğinden yeniden açılacak. Devam etmek istiyor musunuz?',
               ),
           options: [
             { label: t('Sonra'), value: 'later' },
@@ -2108,15 +2108,15 @@ export default function App() {
   const promptAppUpdate = useCallback(
     (info: AppUpdateInfo) => {
       setConfirm({
-        title: t('Yeni sÃ¼rÃ¼m bulundu'),
-        message: tf('{current} â†’ {latest}\n\n{notes}', {
+        title: t('Yeni sürüm bulundu'),
+        message: tf('{current} → {latest}\n\n{notes}', {
           current: info.currentVersion,
           latest: info.latestVersion,
-          notes: info.notes || t('SÃ¼rÃ¼m notu yok.'),
+          notes: info.notes || t('Sürüm notu yok.'),
         }),
         options: [
           { label: t('Sonra'), value: 'later' },
-          { label: t('Ä°ndir'), value: 'download', kind: 'primary' },
+          { label: t('İndir'), value: 'download', kind: 'primary' },
         ],
         onChoose: (value) => {
           if (value === 'download') void downloadAppUpdate(info);
@@ -2137,7 +2137,7 @@ export default function App() {
 
   useEffect(() => {
     if (tab !== 'startup' || startupItems.length) return;
-    void run(t('BaÅŸlangÄ±Ã§ listesi yenileniyor'), async () => setStartupItems(await api.startupList())).catch(() => undefined);
+    void run(t('Başlangıç listesi yenileniyor'), async () => setStartupItems(await api.startupList())).catch(() => undefined);
   }, [tab, startupItems.length, run, t]);
 
   useEffect(() => {
@@ -2150,12 +2150,12 @@ export default function App() {
 
   useEffect(() => {
     if (tab !== 'bloatware' || bloatware.length) return;
-    void run(t('Ã–n yÃ¼klÃ¼ yazÄ±lÄ±mlar taranÄ±yor'), async () => setBloatware(await api.bloatwareScan())).catch(() => undefined);
+    void run(t('Ön yüklü yazılımlar taranıyor'), async () => setBloatware(await api.bloatwareScan())).catch(() => undefined);
   }, [tab, bloatware.length, run, t]);
 
   useEffect(() => {
     if (tab !== 'firewall' || firewallRules.length) return;
-    void run(t('GÃ¼venlik duvarÄ± kurallarÄ± denetleniyor'), async () => setFirewallRules(await api.firewallScan())).catch(() => undefined);
+    void run(t('Güvenlik duvarı kuralları denetleniyor'), async () => setFirewallRules(await api.firewallScan())).catch(() => undefined);
   }, [tab, firewallRules.length, run, t]);
 
   useEffect(() => {
@@ -2198,11 +2198,11 @@ export default function App() {
     void api
       .contextMenuStatus()
       .then(setContextMenu)
-      .catch(() => notify('error', t('SaÄŸ tÄ±k menÃ¼sÃ¼ durumu alÄ±namadÄ±.')));
+      .catch(() => notify('error', t('Sağ tık menüsü durumu alınamadı.')));
     void api
       .shellExtensions()
       .then(setShellExtensions)
-      .catch(() => notify('error', t('SaÄŸ tÄ±k eklentileri okunamadÄ±.')));
+      .catch(() => notify('error', t('Sağ tık eklentileri okunamadı.')));
   }, [tab, notify, t]);
 
   const refreshSnapshot = useCallback(async () => {
@@ -2214,7 +2214,7 @@ export default function App() {
     } catch {
       /* sessiz */
     }
-    // Her alt Ã§aÄŸrÄ± baÄŸÄ±msÄ±z: etiket veya tek sÃ¼rÃ¼cÃ¼ hatasÄ± disk kartÄ±nÄ± boÅŸaltmaz.
+    // Her alt çağrı bağımsız: etiket veya tek sürücü hatası disk kartını boşaltmaz.
     try {
       const list = await api.systemDrives();
       if (list.length) setDrives(list);
@@ -2368,7 +2368,7 @@ export default function App() {
     } catch (error) {
       notify(
         'error',
-        tf('{name} iÃ§in paket ayrÄ±ntÄ±larÄ± alÄ±namadÄ±: {message}', { name: pkg.name, message: (error as Error).message }),
+        tf('{name} için paket ayrıntıları alınamadı: {message}', { name: pkg.name, message: (error as Error).message }),
       );
     } finally {
       setPackageDetailLoading(false);
@@ -2387,8 +2387,8 @@ export default function App() {
     notify(
       'ok',
       onlyAvailable
-        ? tf('{name} iÃ§in {version} sÃ¼rÃ¼mÃ¼ yok sayÄ±lÄ±yor.', { name: pkg.name, version: pkg.available })
-        : tf('{name} iÃ§in gÃ¼ncellemeler yok sayÄ±lÄ±yor.', { name: pkg.name }),
+        ? tf('{name} için {version} sürümü yok sayılıyor.', { name: pkg.name, version: pkg.available })
+        : tf('{name} için güncellemeler yok sayılıyor.', { name: pkg.name }),
     );
   }
 
@@ -2396,7 +2396,7 @@ export default function App() {
     const rules = await api.unignoreUpdate({ ident: rule.ident, source: rule.source, available: rule.available });
     setIgnoredUpdates(rules);
     await refreshUpdates();
-    notify('ok', tf('{name} gÃ¼ncelleme listesine geri eklendi.', { name: rule.name }));
+    notify('ok', tf('{name} güncelleme listesine geri eklendi.', { name: rule.name }));
   }
 
   const refreshApps = useCallback(async () => {
@@ -2406,7 +2406,7 @@ export default function App() {
     setSelectedApps(new Set());
   }, []);
 
-  /** Kurulum sonrasÄ± kartlar anÄ±nda "kurulu" olur; gecikmeli tarama winget verisiyle doÄŸrular. */
+  /** Kurulum sonrası kartlar anında "kurulu" olur; gecikmeli tarama winget verisiyle doğrular. */
   const refreshAfterInstall = useCallback(async (installed: Array<{ ident: string; source: string }>) => {
     const optimistic = installed.flatMap((item) => [item.ident, `${item.source}:${item.ident}`]).filter(Boolean);
     setInstalledIds((prev) => new Set([...prev, ...optimistic]));
@@ -2417,11 +2417,11 @@ export default function App() {
       setInstalledIds((prev) => new Set([...prev, ...installedIdSet(list), ...optimistic]));
       setSelectedApps(new Set());
     } catch {
-      // DoÄŸrulama taramasÄ± baÅŸarÄ±sÄ±z olsa bile iyimser "kurulu" durumu korunur.
+      // Doğrulama taraması başarısız olsa bile iyimser "kurulu" durumu korunur.
     }
   }, []);
 
-  /** winget kaldÄ±rma iÅŸlemi bazen gecikmeli yansÄ±r; liste kaybolana kadar birkaÃ§ kez yenilenir. */
+  /** winget kaldırma işlemi bazen gecikmeli yansır; liste kaybolana kadar birkaç kez yenilenir. */
   const refreshAfterUninstall = useCallback(
     async (removed: InstalledApp[]) => {
       const keys = new Set(removed.map(appKey));
@@ -2463,11 +2463,11 @@ export default function App() {
       setPrereqBusy(items.map((item) => item.id).join(','));
       try {
         for (const item of items) {
-          notify('info', tf('Kurulum sÃ¼rÃ¼yor: {name}', { name: item.name }));
+          notify('info', tf('Kurulum sürüyor: {name}', { name: item.name }));
           const result = await api.prereqInstall(item.id);
           notify(
             result.ok ? 'ok' : 'error',
-            result.ok ? result.message : tf('Kurulum baÅŸarÄ±sÄ±z: {message}', { message: result.message }),
+            result.ok ? result.message : tf('Kurulum başarısız: {message}', { message: result.message }),
           );
         }
         await refreshPrerequisites();
@@ -2484,12 +2484,12 @@ export default function App() {
       const pending = items.filter((item) => !item.installed && item.installable);
       if (!pending.length || prereqBusy) return;
       setConfirm({
-        title: t('Kurulum onayÄ±'),
-        message: tf('Åu bileÅŸenler kurulacak: {names}\n\nKurulum arka planda ve sessiz yÃ¼rÃ¼r; sonuÃ§ bildirilecektir.', {
+        title: t('Kurulum onayı'),
+        message: tf('Şu bileşenler kurulacak: {names}\n\nKurulum arka planda ve sessiz yürür; sonuç bildirilecektir.', {
           names: pending.map((item) => item.name).join(', '),
         }),
         options: [
-          { label: t('VazgeÃ§'), value: 'cancel' },
+          { label: t('Vazgeç'), value: 'cancel' },
           { label: t('Kur'), value: 'install', kind: 'primary' },
         ],
         onChoose: (value) => {
@@ -2508,8 +2508,8 @@ export default function App() {
       notify(
         results.length ? (ok === results.length ? 'ok' : 'error') : 'info',
         results.length
-          ? tf('Kurumsal kurulum tamamlandÄ±: {ok}/{total} baÅŸarÄ±lÄ±.', { ok, total: results.length })
-          : t('Kurumsal kurulumda eksik bileÅŸen yok.'),
+          ? tf('Kurumsal kurulum tamamlandı: {ok}/{total} başarılı.', { ok, total: results.length })
+          : t('Kurumsal kurulumda eksik bileşen yok.'),
       );
       await refreshPrerequisites();
       await refreshSettings();
@@ -2531,18 +2531,18 @@ export default function App() {
         const missing = list.filter((item) => item.required && !item.installed);
         if (!missing.length) return;
         setConfirm({
-          title: t('Gerekli bileÅŸenler'),
-          message: tf('Eksik gerekli bileÅŸenler var: {names}', { names: missing.map((item) => item.name).join(', ') }),
+          title: t('Gerekli bileşenler'),
+          message: tf('Eksik gerekli bileşenler var: {names}', { names: missing.map((item) => item.name).join(', ') }),
           options: [
             { label: t('Sonra'), value: 'later' },
-            { label: t('Åimdi kur'), value: 'install', kind: 'primary' },
+            { label: t('Şimdi kur'), value: 'install', kind: 'primary' },
           ],
           onChoose: (value) => {
             if (value === 'install') requestPrerequisiteInstall(missing);
           },
         });
       } catch {
-        // AÃ§Ä±lÄ±ÅŸta eksik bileÅŸen taramasÄ± baÅŸarÄ±sÄ±zsa uygulama yine kullanÄ±labilir.
+        // Açılışta eksik bileşen taraması başarısızsa uygulama yine kullanılabilir.
       }
     })();
   }, [requestPrerequisiteInstall, runEnterprisePrerequisites, settings, refreshPrerequisites, t, tf]);
@@ -2554,12 +2554,12 @@ export default function App() {
       try {
         const loaded = await refreshSettings();
         await refreshSnapshot();
-        // Ä°lk Ã§izim ve ilk etkileÅŸim tamamlanmadan aÄŸÄ±r taramalar baÅŸlamasÄ±n.
+        // İlk çizim ve ilk etkileşim tamamlanmadan ağır taramalar başlamasın.
         await new Promise((resolve) => setTimeout(resolve, 3000));
-        if (loaded.autoUpdateScan) void run(t('GÃ¼ncellemeler taranÄ±yor'), refreshUpdates).catch(() => undefined);
+        if (loaded.autoUpdateScan) void run(t('Güncellemeler taranıyor'), refreshUpdates).catch(() => undefined);
         void run(t('Kurulu uygulamalar okunuyor'), refreshApps).catch(() => undefined);
       } catch (error) {
-        notify('error', tf('BaÅŸlatma hatasÄ±: {message}', { message: (error as Error).message }));
+        notify('error', tf('Başlatma hatası: {message}', { message: (error as Error).message }));
       }
     })();
   }, [notify, refreshApps, refreshSettings, refreshSnapshot, refreshUpdates, run, t, tf]);
@@ -2608,9 +2608,9 @@ export default function App() {
     const categoryOrder = new Map(CATEGORIES.map((category, index) => [category, index]));
     return CATALOG.filter(
       (item) =>
-        // Kurulu uygulamalar kÃ¼tÃ¼phanede listelenmez; kurulum bitince listeden dÃ¼ÅŸer.
+        // Kurulu uygulamalar kütüphanede listelenmez; kurulum bitince listeden düşer.
         !installedCatalog.has(recKey(item)) &&
-        (recCategory === 'TÃ¼mÃ¼' || item.category === recCategory) &&
+        (recCategory === 'Tümü' || item.category === recCategory) &&
         (recSource === 'all' || (item.source ?? 'winget') === recSource) &&
         (!query ||
           `${catalogText(item.name, lang)} ${item.ident} ${catalogText(item.description, lang)} ${catalogText(item.category, lang)}`
@@ -2623,7 +2623,7 @@ export default function App() {
     });
   }, [installedCatalog, lang, recCategory, recQuery, recSource]);
 
-  /** Sekmelerdeki kategori sÄ±rasÄ±yla aynÄ± sÄ±ralamada kart Ã¼stÃ¼ baÅŸlÄ±klarÄ± Ã¼retir. */
+  /** Sekmelerdeki kategori sırasıyla aynı sıralamada kart üstü başlıkları üretir. */
   const groupedRecommended = useMemo(() => {
     const groups: Array<{ category: string; items: RecommendedSoftware[] }> = [];
     const byCategory = new Map<string, RecommendedSoftware[]>();
@@ -2725,27 +2725,27 @@ export default function App() {
     const paths = [...selectedFiles];
     if (!paths.length) return;
     setConfirm({
-      title: mode === 'recycle' ? t('SeÃ§ilen dosyalarÄ± kutuya taÅŸÄ±') : t('SeÃ§ilen dosyalarÄ± kalÄ±cÄ± sil'),
+      title: mode === 'recycle' ? t('Seçilen dosyaları kutuya taşı') : t('Seçilen dosyaları kalıcı sil'),
       message:
         mode === 'recycle'
-          ? tf("{count} dosya Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu'na taÅŸÄ±nacak. Referans klasÃ¶rler ve hariÃ§ tutulanlar atlanÄ±r.", {
+          ? tf("{count} dosya Geri Dönüşüm Kutusu'na taşınacak. Referans klasörler ve hariç tutulanlar atlanır.", {
               count: paths.length,
             })
-          : tf('{count} dosya kalÄ±cÄ± olarak silinecek. Bu iÅŸlem geri alÄ±namaz.', { count: paths.length }),
+          : tf('{count} dosya kalıcı olarak silinecek. Bu işlem geri alınamaz.', { count: paths.length }),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
+        { label: t('Vazgeç'), value: 'cancel' },
         {
-          label: mode === 'recycle' ? t('Kutuya taÅŸÄ±') : t('KalÄ±cÄ± sil'),
+          label: mode === 'recycle' ? t('Kutuya taşı') : t('Kalıcı sil'),
           value: 'delete',
           kind: mode === 'recycle' ? 'primary' : 'danger',
         },
       ],
       onChoose: (value) => {
         if (value !== 'delete') return;
-        void run(t('Dosyalar iÅŸleniyor'), async () => {
+        void run(t('Dosyalar işleniyor'), async () => {
           const results = await api.fileDelete(paths, referenceRoots, mode);
           const ok = results.filter((result) => result.ok).length;
-          notify(ok ? 'ok' : 'error', tf('{ok}/{total} dosya iÅŸlendi.', { ok, total: results.length }));
+          notify(ok ? 'ok' : 'error', tf('{ok}/{total} dosya işlendi.', { ok, total: results.length }));
           setSelectedFiles(new Set());
           setFileResult(
             await api.fileScan({
@@ -2761,17 +2761,17 @@ export default function App() {
   }
 
   function askAutorun(item: AutorunItem, enabled: boolean) {
-    const label = enabled ? t('Girdiyi etkinleÅŸtir') : t('Girdiyi devre dÄ±ÅŸÄ± bÄ±rak');
+    const label = enabled ? t('Girdiyi etkinleştir') : t('Girdiyi devre dışı bırak');
     setConfirm({
       title: `${label}: ${item.name}`,
       message:
         item.category === 'service'
-          ? t('Servisin baÅŸlangÄ±Ã§ durumu deÄŸiÅŸtirilecek. Ã–zgÃ¼n durum yedek dosyasÄ±na kaydedilir.')
+          ? t('Servisin başlangıç durumu değiştirilecek. Özgün durum yedek dosyasına kaydedilir.')
           : item.category === 'task'
-            ? t('ZamanlÄ± gÃ¶revin durumu deÄŸiÅŸtirilecek. Ã–zgÃ¼n durum yedek dosyasÄ±na kaydedilir.')
-            : t('KayÄ±t deÄŸeri deÄŸiÅŸtirilmeden Ã¶nce .reg yedeÄŸi alÄ±nÄ±r; yedek alÄ±namazsa deÄŸiÅŸiklik yapÄ±lmaz.'),
+            ? t('Zamanlı görevin durumu değiştirilecek. Özgün durum yedek dosyasına kaydedilir.')
+            : t('Kayıt değeri değiştirilmeden önce .reg yedeği alınır; yedek alınamazsa değişiklik yapılmaz.'),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
+        { label: t('Vazgeç'), value: 'cancel' },
         { label: label, value: 'apply', kind: enabled ? 'primary' : 'danger' },
       ],
       onChoose: (value) => {
@@ -2789,14 +2789,14 @@ export default function App() {
   }
 
   function askPrivacy(tweak: PrivacyTweak, apply: boolean) {
-    const label = apply ? t('AyarÄ± uygula') : t('Eski ayarÄ± geri yÃ¼kle');
+    const label = apply ? t('Ayarı uygula') : t('Eski ayarı geri yükle');
     setConfirm({
       title: `${label}: ${tweak.title}`,
       message: apply
-        ? t('Ayar uygulanmadan Ã¶nce ilgili kayÄ±t anahtarÄ±nÄ±n .reg yedeÄŸi alÄ±nÄ±r ve Ã¶zgÃ¼n deÄŸer saklanÄ±r.')
-        : t('Ã–zgÃ¼n deÄŸer geri yazÄ±lacak; deÄŸiÅŸiklikten Ã¶nce yeniden .reg yedeÄŸi alÄ±nÄ±r.'),
+        ? t('Ayar uygulanmadan önce ilgili kayıt anahtarının .reg yedeği alınır ve özgün değer saklanır.')
+        : t('Özgün değer geri yazılacak; değişiklikten önce yeniden .reg yedeği alınır.'),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
+        { label: t('Vazgeç'), value: 'cancel' },
         { label: label, value: 'apply', kind: apply ? 'primary' : 'danger' },
       ],
       onChoose: (value) => {
@@ -2811,18 +2811,18 @@ export default function App() {
   }
 
   function askTweak(tweak: SystemTweak, apply: boolean) {
-    const label = apply ? t('AyarÄ± uygula') : t('Geri al');
+    const label = apply ? t('Ayarı uygula') : t('Geri al');
     setConfirm({
       title: `${label}: ${tweak.title}`,
       message: apply
         ? tf(
-            '{title} uygulanacak. DeÄŸiÅŸiklik Ã¶ncesi zorunlu .reg yedeÄŸi alÄ±nÄ±r ve Ã¶zgÃ¼n deÄŸer JSON dosyasÄ±na kaydedilir; yedek alÄ±namazsa ayar deÄŸiÅŸtirilmez.',
+            '{title} uygulanacak. Değişiklik öncesi zorunlu .reg yedeği alınır ve özgün değer JSON dosyasına kaydedilir; yedek alınamazsa ayar değiştirilmez.',
             { title: t(tweak.title) },
           )
-        : t('Ã–zgÃ¼n deÄŸer geri yazÄ±lacak. Mevcut durum yeniden yedeklenir; Ã¶nceki JSON kaydÄ±ndan Ã¶zgÃ¼n deÄŸer okunur.'),
-      warning: tweak.admin ? t('Bu ayar yÃ¶netici izni gerektirir.') : undefined,
+        : t('Özgün değer geri yazılacak. Mevcut durum yeniden yedeklenir; önceki JSON kaydından özgün değer okunur.'),
+      warning: tweak.admin ? t('Bu ayar yönetici izni gerektirir.') : undefined,
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
+        { label: t('Vazgeç'), value: 'cancel' },
         { label, value: 'apply', kind: apply ? 'primary' : 'danger' },
       ],
       onChoose: (value) => {
@@ -2845,16 +2845,16 @@ export default function App() {
     setConfirm({
       title: `${label}: ${profile.title}`,
       message: tf(
-        '{title} profili {count} ayarÄ± {action}. Her ayar iÃ§in ayrÄ± yedek alÄ±nÄ±r; baÅŸarÄ±sÄ±z ayarlar raporlanÄ±r ve diÄŸerlerine devam edilir.',
+        '{title} profili {count} ayarı {action}. Her ayar için ayrı yedek alınır; başarısız ayarlar raporlanır ve diğerlerine devam edilir.',
         {
           title: profile.title,
           count: profile.tweakIds.length,
           action: apply ? t('uygulayacak') : t('geri alacak'),
         },
       ),
-      warning: t('Profil uygulandÄ±ktan sonra bazÄ± ayarlar iÃ§in yeniden baÅŸlatma gerekebilir.'),
+      warning: t('Profil uygulandıktan sonra bazı ayarlar için yeniden başlatma gerekebilir.'),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
+        { label: t('Vazgeç'), value: 'cancel' },
         { label, value: 'apply', kind: apply ? 'primary' : 'danger' },
       ],
       onChoose: (value) => {
@@ -2871,22 +2871,22 @@ export default function App() {
 
   function askDnsSwitch(provider: DnsProvider) {
     setConfirm({
-      title: tf('DNS deÄŸiÅŸtir: {name}', { name: provider.name }),
+      title: tf('DNS değiştir: {name}', { name: provider.name }),
       message: tf(
-        'Etkin tÃ¼m aÄŸ baÄŸdaÅŸtÄ±rÄ±cÄ±larÄ±nÄ±n DNS sunucularÄ± {primary} ve {secondary} olarak ayarlanacak. DeÄŸiÅŸiklikten Ã¶nce arabirim kayÄ±t defteri yedeÄŸi alÄ±nÄ±r.',
+        'Etkin tüm ağ bağdaştırıcılarının DNS sunucuları {primary} ve {secondary} olarak ayarlanacak. Değişiklikten önce arabirim kayıt defteri yedeği alınır.',
         {
           primary: provider.primary,
           secondary: provider.secondary,
         },
       ),
-      warning: t('BaÄŸlantÄ± kÄ±sa sÃ¼re kesilebilir. VPN veya kurumsal DNS kullanÄ±yorsanÄ±z devam etmeyin.'),
+      warning: t('Bağlantı kısa süre kesilebilir. VPN veya kurumsal DNS kullanıyorsanız devam etmeyin.'),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: t('DeÄŸiÅŸtir'), value: 'apply', kind: 'primary' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Değiştir'), value: 'apply', kind: 'primary' },
       ],
       onChoose: (value) => {
         if (value !== 'apply') return;
-        void run(t('DNS deÄŸiÅŸtiriliyor'), async () => {
+        void run(t('DNS değiştiriliyor'), async () => {
           const result = await api.dnsSwitch(provider.id as DnsProviderId);
           if (!result.ok) throw new Error(result.message);
           setDnsSwitchResult(result.message);
@@ -2899,17 +2899,17 @@ export default function App() {
 
   function askDnsReset() {
     setConfirm({
-      title: t('DNS ayarlarÄ±nÄ± sÄ±fÄ±rla'),
+      title: t('DNS ayarlarını sıfırla'),
       message: t(
-        'Etkin aÄŸ baÄŸdaÅŸtÄ±rÄ±cÄ±larÄ±ndaki Ã¶zel DNS sunucularÄ± kaldÄ±rÄ±lacak ve adresler DHCPâ€™den alÄ±nacak. Arabirim kayÄ±t defteri yedeÄŸi zorunludur.',
+        'Etkin ağ bağdaştırıcılarındaki özel DNS sunucuları kaldırılacak ve adresler DHCP’den alınacak. Arabirim kayıt defteri yedeği zorunludur.',
       ),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: t('SÄ±fÄ±rla'), value: 'apply', kind: 'danger' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Sıfırla'), value: 'apply', kind: 'danger' },
       ],
       onChoose: (value) => {
         if (value !== 'apply') return;
-        void run(t('DNS sÄ±fÄ±rlanÄ±yor'), async () => {
+        void run(t('DNS sıfırlanıyor'), async () => {
           const result = await api.dnsReset();
           if (!result.ok) throw new Error(result.message);
           setDnsSwitchResult(result.message);
@@ -2935,28 +2935,28 @@ export default function App() {
   }
 
   function applyContextMenuStyle(style: ContextMenuStyle) {
-    const label = style === 'windows10' ? t('Windows 10 saÄŸ tÄ±k menÃ¼sÃ¼ne geÃ§') : t('Windows 11 menÃ¼sÃ¼ne geÃ§');
+    const label = style === 'windows10' ? t('Windows 10 sağ tık menüsüne geç') : t('Windows 11 menüsüne geç');
     setConfirm({
       title: label,
       message: t(
-        'Bu iÅŸlem HKCU kayÄ±t defterini deÄŸiÅŸtirir ve Windows Gezginiâ€™ni yeniden baÅŸlatÄ±r. AÃ§Ä±k dosya pencereleri kapanabilir.',
+        'Bu işlem HKCU kayıt defterini değiştirir ve Windows Gezgini’ni yeniden başlatır. Açık dosya pencereleri kapanabilir.',
       ),
       options: [
         { label: t('Sonra'), value: 'later' },
-        { label: t('DeÄŸiÅŸtir'), value: 'apply', kind: 'primary' },
+        { label: t('Değiştir'), value: 'apply', kind: 'primary' },
       ],
       onChoose: (value) => {
         if (value !== 'apply') return;
         void run(label, async () => {
           const result = await api.contextMenuSet(style);
           const explorer = result.explorerRestarted
-            ? t('Gezgin yeniden baÅŸlatÄ±ldÄ±.')
-            : t('Gezgin yeniden baÅŸlatÄ±lamadÄ±; oturumu kapatÄ±p aÃ§Ä±n.');
+            ? t('Gezgin yeniden başlatıldı.')
+            : t('Gezgin yeniden başlatılamadı; oturumu kapatıp açın.');
           notify(
             result.ok ? 'ok' : 'error',
             result.ok
-              ? `${t('MenÃ¼ stili gÃ¼ncellendi.')} ${explorer}`
-              : tf('MenÃ¼ stili deÄŸiÅŸtirilemedi: {message}', { message: result.message }),
+              ? `${t('Menü stili güncellendi.')} ${explorer}`
+              : tf('Menü stili değiştirilemedi: {message}', { message: result.message }),
           );
           setContextMenu(await api.contextMenuStatus());
         });
@@ -2966,24 +2966,24 @@ export default function App() {
 
   function toggleShellExtension(item: ShellExtensionItem) {
     const enabled = !item.enabled;
-    const label = enabled ? tf('{name} eklentisini aÃ§', { name: item.label }) : tf('{name} eklentisini kapat', { name: item.label });
+    const label = enabled ? tf('{name} eklentisini aç', { name: item.label }) : tf('{name} eklentisini kapat', { name: item.label });
     setConfirm({
       title: label,
       message: enabled
         ? t(
-            'SeÃ§ili saÄŸ tÄ±k eklentisi yeniden etkinleÅŸtirilecek. DeÄŸiÅŸiklikten Ã¶nce .reg yedeÄŸi alÄ±nÄ±r ve Windows Gezgini yeniden baÅŸlatÄ±lÄ±r.',
+            'Seçili sağ tık eklentisi yeniden etkinleştirilecek. Değişiklikten önce .reg yedeği alınır ve Windows Gezgini yeniden başlatılır.',
           )
         : t(
-            'SeÃ§ili saÄŸ tÄ±k eklentisi Gezgin menÃ¼sÃ¼nde gizlenecek. DeÄŸiÅŸiklikten Ã¶nce .reg yedeÄŸi alÄ±nÄ±r ve Windows Gezgini yeniden baÅŸlatÄ±lÄ±r.',
+            'Seçili sağ tık eklentisi Gezgin menüsünde gizlenecek. Değişiklikten önce .reg yedeği alınır ve Windows Gezgini yeniden başlatılır.',
           ),
       warning: item.isSystem
         ? t(
-            'Bu girdi Windows veya imzalÄ± bir sistem bileÅŸenine ait olabilir. KapatÄ±lmasÄ± sistem araÃ§larÄ±nÄ± gizleyebilir; yedek dosyasÄ±yla geri alÄ±nabilir.',
+            'Bu girdi Windows veya imzalı bir sistem bileşenine ait olabilir. Kapatılması sistem araçlarını gizleyebilir; yedek dosyasıyla geri alınabilir.',
           )
         : undefined,
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: enabled ? t('AÃ§') : t('Kapat'), value: 'apply', kind: enabled ? 'primary' : 'danger' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: enabled ? t('Aç') : t('Kapat'), value: 'apply', kind: enabled ? 'primary' : 'danger' },
       ],
       onChoose: (value) => {
         if (value !== 'apply') return;
@@ -2992,10 +2992,10 @@ export default function App() {
           const result: ShellExtensionActionResult = await api.shellExtensionSet(item.id, enabled);
           notify(
             result.ok ? 'ok' : 'error',
-            result.ok ? result.message : tf('SaÄŸ tÄ±k eklentisi deÄŸiÅŸtirilemedi: {message}', { message: result.message }),
+            result.ok ? result.message : tf('Sağ tık eklentisi değiştirilemedi: {message}', { message: result.message }),
           );
           if (result.backupPath) notify('info', tf('Yedek: {path}', { path: result.backupPath }));
-          if (result.explorerRestarted) notify('info', t('Gezgin yeniden baÅŸlatÄ±ldÄ±.'));
+          if (result.explorerRestarted) notify('info', t('Gezgin yeniden başlatıldı.'));
           setShellExtensions(await api.shellExtensions());
         }).finally(() => setShellExtensionBusy(null));
       },
@@ -3032,8 +3032,8 @@ export default function App() {
   function applyRegFix(id: ManagedPolicyFixId) {
     const fix = managedFixes.find((item) => item.id === id);
     setConfirm({
-      title: t('.reg dosyasÄ±nÄ± uygula'),
-      message: tf('{title} â€” Yedek alÄ±nmadan hiÃ§bir ilke anahtarÄ± silinmez. {warning}', {
+      title: t('.reg dosyasını uygula'),
+      message: tf('{title} — Yedek alınmadan hiçbir ilke anahtarı silinmez. {warning}', {
         title: t(fix?.title ?? ''),
         warning: t(fix?.warning ?? ''),
       }),
@@ -3043,7 +3043,7 @@ export default function App() {
       ],
       onChoose: (value) => {
         if (value !== 'apply') return;
-        void run(t('.reg dosyasÄ± uygulanÄ±yor'), async () => {
+        void run(t('.reg dosyası uygulanıyor'), async () => {
           const result = await api.managedPolicyApply(id);
           notify(result.ok ? 'ok' : 'error', result.message);
         });
@@ -3058,7 +3058,7 @@ export default function App() {
     const current = settings.excludedFolders.map((item) => item.toLowerCase());
     const added = [...new Set(clean.filter((item) => !current.includes(item.toLowerCase())))];
     if (!added.length) {
-      notify('info', t('KlasÃ¶r zaten ekli.'));
+      notify('info', t('Klasör zaten ekli.'));
       return;
     }
     patchSettings({ excludedFolders: [...settings.excludedFolders, ...added] });
@@ -3069,7 +3069,7 @@ export default function App() {
     if (!settings) return;
     const extensions = parseExtensions(value);
     if (!extensions.length) {
-      notify('info', t('GeÃ§erli bir uzantÄ± girin (Ã¶rn. .log).'));
+      notify('info', t('Geçerli bir uzantı girin (örn. .log).'));
       return;
     }
     patchSettings({ excludedExtensions: [...new Set([...settings.excludedExtensions, ...extensions])] });
@@ -3086,9 +3086,9 @@ export default function App() {
     setSelectedLeftovers(new Set());
     setLeftoverProgress(null);
     setLeftoverScanning(true);
-    await run(t('KalÄ±ntÄ±lar taranÄ±yor'), async () => {
+    await run(t('Kalıntılar taranıyor'), async () => {
       try {
-        // Tek tarama: kÃ¶k dizinler bir kez gezilir, tÃ¼m uygulamalar aynÄ± anda eÅŸleÅŸtirilir.
+        // Tek tarama: kök dizinler bir kez gezilir, tüm uygulamalar aynı anda eşleştirilir.
         const scanned = await api.scanLeftoversBatch(
           apps.map((app) => ({ name: app.name, ident: app.ident, installLocation: app.installLocation })),
           requestId,
@@ -3100,8 +3100,8 @@ export default function App() {
         const result = [...merged.values()];
         setLeftovers(result);
         setSelectedLeftovers(new Set(result.map((item) => item.path)));
-        if (leftoverCancelled.current) notify('info', t('Tarama iptal edildi; bulunan Ã¶ÄŸeler listelendi.'));
-        else if (!result.length) notify('info', tf('{name} iÃ§in kalÄ±ntÄ± bulunamadÄ±.', { name: label }));
+        if (leftoverCancelled.current) notify('info', t('Tarama iptal edildi; bulunan öğeler listelendi.'));
+        else if (!result.length) notify('info', tf('{name} için kalıntı bulunamadı.', { name: label }));
       } finally {
         setLeftoverScanning(false);
         setLeftoverProgress(null);
@@ -3117,30 +3117,30 @@ export default function App() {
   function askLeftoverDelete(mode: 'recycle' | 'permanent') {
     const items = leftovers.filter((item) => selectedLeftovers.has(item.path));
     if (!items.length) {
-      notify('info', t('Silmek iÃ§in en az bir kalÄ±ntÄ± seÃ§in.'));
+      notify('info', t('Silmek için en az bir kalıntı seçin.'));
       return;
     }
     const perform = () =>
-      run(t('KalÄ±ntÄ±lar siliniyor'), async () => {
+      run(t('Kalıntılar siliniyor'), async () => {
         const results = await api.deleteLeftovers(items, mode);
         const ok = results.filter((result) => result.ok).length;
         setLeftovers((prev) => prev.filter((item) => !results.some((result) => result.ok && result.path === item.path)));
         setSelectedLeftovers(new Set());
-        notify(ok ? 'ok' : 'error', tf('{ok}/{total} kalÄ±ntÄ± temizlendi.', { ok, total: results.length }));
+        notify(ok ? 'ok' : 'error', tf('{ok}/{total} kalıntı temizlendi.', { ok, total: results.length }));
       });
 
     if (mode === 'permanent') {
       setConfirm({
-        title: t('KalÄ±cÄ± silme onayÄ±'),
+        title: t('Kalıcı silme onayı'),
         message: tf(
-          "{count} Ã¶ÄŸe Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu'na gitmeden kalÄ±cÄ± olarak silinecek. Bu iÅŸlem geri alÄ±namaz. Devam edilsin mi?",
+          "{count} öğe Geri Dönüşüm Kutusu'na gitmeden kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?",
           {
             count: items.length,
           },
         ),
         options: [
-          { label: t('VazgeÃ§'), value: 'cancel' },
-          { label: t('Evet, kalÄ±cÄ± olarak sil'), value: 'delete', kind: 'danger' },
+          { label: t('Vazgeç'), value: 'cancel' },
+          { label: t('Evet, kalıcı olarak sil'), value: 'delete', kind: 'danger' },
         ],
         onChoose: (value) => {
           if (value === 'delete') void perform();
@@ -3160,31 +3160,31 @@ export default function App() {
   function removeSelectedBloatware() {
     const chosen = bloatware.filter((item) => selectedBloatware.has(item.id));
     if (!chosen.length) {
-      notify('info', t('KaldÄ±rmak iÃ§in en az bir yazÄ±lÄ±m seÃ§in.'));
+      notify('info', t('Kaldırmak için en az bir yazılım seçin.'));
       return;
     }
     const windows = chosen.filter((item) => item.kind === 'windows-app').length;
     setConfirm({
-      title: t('Ã–n yÃ¼klÃ¼ yazÄ±lÄ±mlarÄ± kaldÄ±r'),
-      message: tf('{count} yazÄ±lÄ±m kaldÄ±rÄ±lacak: {win} Windows uygulamasÄ±, {oem} OEM yazÄ±lÄ±mÄ±.', {
+      title: t('Ön yüklü yazılımları kaldır'),
+      message: tf('{count} yazılım kaldırılacak: {win} Windows uygulaması, {oem} OEM yazılımı.', {
         count: chosen.length,
         win: windows,
         oem: chosen.length - windows,
       }),
       warning: t(
-        'Bu iÅŸlem geri alÄ±namaz. KaldÄ±rÄ±lan uygulamalar Microsoft Store veya Ã¼retici web sitesi Ã¼zerinden yeniden yÃ¼klenebilir.',
+        'Bu işlem geri alınamaz. Kaldırılan uygulamalar Microsoft Store veya üretici web sitesi üzerinden yeniden yüklenebilir.',
       ),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: t('Evet, kalÄ±cÄ± olarak kaldÄ±r'), value: 'remove', kind: 'danger' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Evet, kalıcı olarak kaldır'), value: 'remove', kind: 'danger' },
       ],
       onChoose: (value) => {
         if (value !== 'remove') return;
-        void run(tf('{count} yazÄ±lÄ±m kaldÄ±rÄ±lÄ±yor', { count: chosen.length }), async () => {
+        void run(tf('{count} yazılım kaldırılıyor', { count: chosen.length }), async () => {
           if (
             !(await ensureRestorePoint()) &&
             !window.confirm(
-              t('Geri yÃ¼kleme noktasÄ± oluÅŸturulamadÄ±. SeÃ§ilen uygulamalarÄ±n kaldÄ±rÄ±lmasÄ±na yine de devam etmek istiyor musunuz?'),
+              t('Geri yükleme noktası oluşturulamadı. Seçilen uygulamaların kaldırılmasına yine de devam etmek istiyor musunuz?'),
             )
           ) {
             return;
@@ -3192,7 +3192,7 @@ export default function App() {
           const results = await api.bloatwareRemove(chosen);
           const ok = results.filter((result) => result.ok).length;
           await refreshBloatware();
-          notify(ok ? 'ok' : 'error', tf('{ok}/{total} yazÄ±lÄ±m kaldÄ±rÄ±ldÄ±.', { ok, total: results.length }));
+          notify(ok ? 'ok' : 'error', tf('{ok}/{total} yazılım kaldırıldı.', { ok, total: results.length }));
         });
       },
     });
@@ -3208,7 +3208,7 @@ export default function App() {
     try {
       if (
         !(await ensureRestorePoint()) &&
-        !window.confirm(t('Geri yÃ¼kleme noktasÄ± oluÅŸturulamadÄ±. Kurulum iÅŸlemine yine de devam etmek istiyor musunuz?'))
+        !window.confirm(t('Geri yükleme noktası oluşturulamadı. Kurulum işlemine yine de devam etmek istiyor musunuz?'))
       ) {
         return;
       }
@@ -3224,7 +3224,7 @@ export default function App() {
       const ok = results.filter((result) => result.ok).length;
       const succeeded = new Set(results.filter((result) => result.ok).map((result) => `${result.source}:${result.ident}`));
       setFailedInstallItems(items.filter((item) => !succeeded.has(`${item.source ?? 'winget'}:${item.ident}`)));
-      notify(ok === results.length ? 'ok' : 'error', tf('{ok}/{total} kurulum tamamlandÄ±.', { ok, total: results.length }));
+      notify(ok === results.length ? 'ok' : 'error', tf('{ok}/{total} kurulum tamamlandı.', { ok, total: results.length }));
       await refreshAfterInstall(
         results
           .filter((result) => result.ok)
@@ -3236,7 +3236,7 @@ export default function App() {
       setSelectedRec(new Set());
     } catch (error) {
       setFailedInstallItems(items);
-      notify('error', tf('Kurulum kuyruÄŸu baÅŸlatÄ±lamadÄ±: {message}', { message: (error as Error).message }));
+      notify('error', tf('Kurulum kuyruğu başlatılamadı: {message}', { message: (error as Error).message }));
     } finally {
       setInstalling(false);
       setInstallQueue(null);
@@ -3245,7 +3245,7 @@ export default function App() {
 
   function cancelInstallQueue() {
     api.installCancel(installRequestId.current);
-    notify('info', t('Kurulum kuyruÄŸu iptal ediliyorâ€¦'));
+    notify('info', t('Kurulum kuyruğu iptal ediliyor…'));
   }
 
   async function uninstallOne(app: InstalledApp): Promise<boolean> {
@@ -3258,10 +3258,10 @@ export default function App() {
     if (result.ok) {
       notify('ok', result.message);
       pushUndo({
-        title: `${app.name} kaldÄ±rÄ±ldÄ±`,
+        title: `${app.name} kaldırıldı`,
         description: app.ident,
         onUndo: async () => {
-          // Geri alma: winget ile yeniden kurmayÄ± dene
+          // Geri alma: winget ile yeniden kurmayı dene
           await api.wingetInstall(app.ident, true);
         },
       });
@@ -3271,31 +3271,31 @@ export default function App() {
 
   function scanLeftoversAfterRemoval(apps: InstalledApp[]) {
     if (!apps.length || !settings?.autoLeftoverScan) return;
-    // Ãœretici kaldÄ±rÄ±cÄ±sÄ± biter bitmez kalÄ±ntÄ± taramasÄ± aÃ§Ä±lÄ±r.
-    // Dosya/kayÄ±t silme ise yalnÄ±zca kullanÄ±cÄ± Ã¶ÄŸeleri seÃ§ip ayrÄ±ca onayladÄ±ÄŸÄ±nda yapÄ±lÄ±r.
+    // Üretici kaldırıcısı biter bitmez kalıntı taraması açılır.
+    // Dosya/kayıt silme ise yalnızca kullanıcı öğeleri seçip ayrıca onayladığında yapılır.
     void openLeftovers(apps);
   }
 
   async function uninstallApp(app: InstalledApp) {
     setConfirm({
-      title: tf('{name} kaldÄ±rÄ±lsÄ±n mÄ±?', { name: app.name }),
+      title: tf('{name} kaldırılsın mı?', { name: app.name }),
       message: tf(
-        '{name} uygulamasÄ±nÄ±n kendi kaldÄ±rÄ±cÄ±sÄ± Ã§alÄ±ÅŸtÄ±rÄ±lacak. Etkinse deÄŸiÅŸiklikten Ã¶nce geri yÃ¼kleme noktasÄ± alÄ±nÄ±r; oluÅŸturulamazsa iÅŸlem durur. KaldÄ±rma bitince kalÄ±ntÄ±lar otomatik taranÄ±r; silme iÃ§in ayrÄ±ca onay istenir.',
+        '{name} uygulamasının kendi kaldırıcısı çalıştırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırma bitince kalıntılar otomatik taranır; silme için ayrıca onay istenir.',
         { name: app.name },
       ),
       warning: t(
-        'Bu iÅŸlem geri alÄ±namaz. KaldÄ±rÄ±lan uygulamalar Microsoft Store veya Ã¼retici web sitesi Ã¼zerinden yeniden yÃ¼klenebilir.',
+        'Bu işlem geri alınamaz. Kaldırılan uygulamalar Microsoft Store veya üretici web sitesi üzerinden yeniden yüklenebilir.',
       ),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: t('KaldÄ±r'), value: 'remove', kind: 'danger' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Kaldır'), value: 'remove', kind: 'danger' },
       ],
       onChoose: (value) => {
         if (value !== 'remove') return;
-        void run(tf('{name} kaldÄ±rÄ±lÄ±yor', { name: app.name }), async () => {
+        void run(tf('{name} kaldırılıyor', { name: app.name }), async () => {
           if (
             !(await ensureRestorePoint()) &&
-            !window.confirm(t('Geri yÃ¼kleme noktasÄ± oluÅŸturulamadÄ±. KaldÄ±rma iÅŸlemine yine de devam etmek istiyor musunuz?'))
+            !window.confirm(t('Geri yükleme noktası oluşturulamadı. Kaldırma işlemine yine de devam etmek istiyor musunuz?'))
           ) {
             return;
           }
@@ -3315,25 +3315,19 @@ export default function App() {
     setUpdateQueueProgress(null);
     setUpdatingQueue(true);
     try {
-      if (
-        !(await ensureRestorePoint()) &&
-        !window.confirm(t('Geri yÃ¼kleme noktasÄ± oluÅŸturulamadÄ±. GÃ¼ncellemeleri yine de devam etmek istiyor musunuz?'))
-      ) {
-        return;
-      }
       const results = await api.updateQueue(items, silent, requestId);
       const ok = results.filter((result) => result.ok).length;
       const succeeded = new Set(results.filter((result) => result.ok).map((result) => `${result.source}:${result.ident}`));
       setFailedUpdateItems(items.filter((item) => !succeeded.has(`${item.source}:${item.ident}`)));
-      notify(ok === results.length ? 'ok' : 'error', tf('{ok}/{total} gÃ¼ncelleme tamamlandÄ±.', { ok, total: results.length }));
+      notify(ok === results.length ? 'ok' : 'error', tf('{ok}/{total} güncelleme tamamlandı.', { ok, total: results.length }));
       for (const result of results.filter((entry) => !entry.ok)) {
-        notify('error', tf('{name} gÃ¼ncellenemedi: {message}', { name: result.name, message: result.message }));
+        notify('error', tf('{name} güncellenemedi: {message}', { name: result.name, message: result.message }));
       }
       await refreshUpdates();
       await refreshApps();
     } catch (error) {
       setFailedUpdateItems(items);
-      notify('error', tf('GÃ¼ncelleme kuyruÄŸu baÅŸlatÄ±lamadÄ±: {message}', { message: (error as Error).message }));
+      notify('error', tf('Güncelleme kuyruğu başlatılamadı: {message}', { message: (error as Error).message }));
     } finally {
       setUpdatingQueue(false);
       setUpdateQueueProgress(null);
@@ -3342,26 +3336,26 @@ export default function App() {
 
   function cancelUpdateQueue() {
     api.updateQueueCancel(updateQueueRequestId.current);
-    notify('info', t('GÃ¼ncelleme kuyruÄŸu iptal ediliyorâ€¦'));
+    notify('info', t('Güncelleme kuyruğu iptal ediliyor…'));
   }
 
   function cancelAllQueues() {
     if (installing) api.installCancel(installRequestId.current);
     if (updatingQueue) api.updateQueueCancel(updateQueueRequestId.current);
-    notify('info', t('Aktif kuyruklar iptal ediliyorâ€¦'));
+    notify('info', t('Aktif kuyruklar iptal ediliyor…'));
   }
 
   function requestPin() {
     const ident = pinIdent.trim();
     if (!ident) {
-      notify('error', t('Paket kimliÄŸi gerekli.'));
+      notify('error', t('Paket kimliği gerekli.'));
       return;
     }
     setConfirm({
       title: tf('{ident} sabitlensin mi?', { ident }),
-      message: t('Paket mevcut sÃ¼rÃ¼mÃ¼nde sabitlenir ve winget gÃ¼ncellemelerinde atlanÄ±r.'),
+      message: t('Paket mevcut sürümünde sabitlenir ve winget güncellemelerinde atlanır.'),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
+        { label: t('Vazgeç'), value: 'cancel' },
         { label: t('Sabitle'), value: 'pin', kind: 'danger' },
       ],
       onChoose: (value) => {
@@ -3382,34 +3376,34 @@ export default function App() {
 
   function requestUnpin(pin: WingetPin) {
     setConfirm({
-      title: tf('{ident} sabitlemesi kaldÄ±rÄ±lsÄ±n mÄ±?', { ident: pin.ident }),
-      message: t('Paket yeniden winget gÃ¼ncellemelerine dahil edilir.'),
+      title: tf('{ident} sabitlemesi kaldırılsın mı?', { ident: pin.ident }),
+      message: t('Paket yeniden winget güncellemelerine dahil edilir.'),
       options: [
-        { label: t('VazgeÃ§'), value: 'cancel' },
-        { label: t('Sabitlemeyi kaldÄ±r'), value: 'unpin', kind: 'danger' },
+        { label: t('Vazgeç'), value: 'cancel' },
+        { label: t('Sabitlemeyi kaldır'), value: 'unpin', kind: 'danger' },
       ],
       onChoose: (value) => {
         if (value !== 'unpin') return;
         void run(
-          tf('{ident} sabitlemesi kaldÄ±rÄ±lÄ±yor', { ident: pin.ident }),
+          tf('{ident} sabitlemesi kaldırılıyor', { ident: pin.ident }),
           async () => {
             const code = await api.wingetPinRemove(pin.ident);
             if (code !== 0) throw new Error(tf('winget pin remove kod {code}.', { code }));
             await refreshPins();
           },
-          tf('{ident} sabitlemesi kaldÄ±rÄ±ldÄ±.', { ident: pin.ident }),
+          tf('{ident} sabitlemesi kaldırıldı.', { ident: pin.ident }),
         );
       },
     });
   }
 
   const activeProgress = updatingQueue ? updateQueueProgress : installQueue;
-  const activeTitle = updatingQueue ? t('GÃ¼ncelleme kuyruÄŸu') : t('Kurulum kuyruÄŸu');
+  const activeTitle = updatingQueue ? t('Güncelleme kuyruğu') : t('Kurulum kuyruğu');
 
   return (
     <div className="app-root">
       <a className="skip-link" href="#main-content">
-        {t('Ä°Ã§eriÄŸe atla')}
+        {t('İçeriğe atla')}
       </a>
       <header
         className="window-bar"
@@ -3421,8 +3415,8 @@ export default function App() {
         <div className="window-title-area">
           <img className="window-icon" src="./icon.png" alt="" />
           <span className="window-title">
-            {t('Pars Sistem YÃ¶neticisi')}
-            <span className="window-sep"> â€” </span>
+            {t('Pars Sistem Yöneticisi')}
+            <span className="window-sep"> — </span>
             {t(TABS.find((item) => item.id === tab)?.label ?? '')}
           </span>
         </div>
@@ -3430,8 +3424,8 @@ export default function App() {
           <div className="theme-switcher">
             <button
               className={`window-btn theme-btn${themeMenuOpen ? ' open' : ''}`}
-              title={t('TemayÄ± deÄŸiÅŸtir')}
-              aria-label={t('TemayÄ± deÄŸiÅŸtir')}
+              title={t('Temayı değiştir')}
+              aria-label={t('Temayı değiştir')}
               aria-expanded={themeMenuOpen}
               aria-haspopup="menu"
               onClick={() => setThemeMenuOpen((open) => !open)}
@@ -3455,7 +3449,7 @@ export default function App() {
                   <span className="theme-icon" aria-hidden="true">
                     <Glyph name="Sun" size={14} />
                   </span>
-                  {t('AÃ§Ä±k Mod')}
+                  {t('Açık Mod')}
                 </button>
                 <button
                   role="menuitemradio"
@@ -3484,16 +3478,16 @@ export default function App() {
           </div>
           <button
             className="window-btn"
-            title={t('Pencereyi kÃ¼Ã§Ã¼lt')}
-            aria-label={t('Pencereyi kÃ¼Ã§Ã¼lt')}
+            title={t('Pencereyi küçült')}
+            aria-label={t('Pencereyi küçült')}
             onClick={() => void api.windowAction('minimize')}
           >
             <Glyph name="Minus" size={14} />
           </button>
           <button
             className="window-btn"
-            title={t(maximized ? 'Pencereyi geri yÃ¼kle' : 'Pencereyi bÃ¼yÃ¼t')}
-            aria-label={t(maximized ? 'Pencereyi geri yÃ¼kle' : 'Pencereyi bÃ¼yÃ¼t')}
+            title={t(maximized ? 'Pencereyi geri yükle' : 'Pencereyi büyüt')}
+            aria-label={t(maximized ? 'Pencereyi geri yükle' : 'Pencereyi büyüt')}
             onClick={() => void api.windowAction('maximize')}
           >
             <Glyph name={maximized ? 'Maximize2' : 'Maximize'} size={14} />
@@ -3511,30 +3505,30 @@ export default function App() {
             <span className="global-progress-name">
               {activeProgress
                 ? activeProgress.phase === 'done'
-                  ? t('TamamlandÄ±')
+                  ? t('Tamamlandı')
                   : updatingQueue
-                    ? t('GÃ¼ncelleniyor')
+                    ? t('Güncelleniyor')
                     : t('Kuruluyor')
-                : t('BaÅŸlatÄ±lÄ±yorâ€¦')}
+                : t('Başlatılıyor…')}
               {activeProgress ? `: ${activeProgress.name}` : ''}
             </span>
             <span className="muted small global-progress-count">
               {activeProgress ? tf('{current}/{total}', { current: activeProgress.index + 1, total: activeProgress.total }) : ''}
             </span>
             <span className="muted small global-progress-network">
-              {t('AÄŸ')}: {networkBytesPerSecond ? `${sizeText(networkBytesPerSecond)}/s` : 'â€”'}
+              {t('Ağ')}: {networkBytesPerSecond ? `${sizeText(networkBytesPerSecond)}/s` : '—'}
             </span>
             <span className="global-progress-metrics mono">
               {activeProgress ? `${activeProgress.percent}%` : '0%'}
-              {activeProgress?.speed ? ` Â· ${activeProgress.speed}` : ''}
+              {activeProgress?.speed ? ` · ${activeProgress.speed}` : ''}
             </span>
             <button className="btn btn-small btn-danger-ghost" onClick={updatingQueue ? cancelUpdateQueue : cancelInstallQueue}>
-              <UiIcon label="Ä°ptal et" />
-              {t('Ä°ptal et')}
+              <UiIcon label="İptal et" />
+              {t('İptal et')}
             </button>
             <button className="btn btn-small btn-danger-ghost" onClick={cancelAllQueues}>
-              <UiIcon label="TÃ¼mÃ¼nÃ¼ iptal et" />
-              {t('TÃ¼mÃ¼nÃ¼ iptal et')}
+              <UiIcon label="Tümünü iptal et" />
+              {t('Tümünü iptal et')}
             </button>
           </div>
           <div className="global-progress-track">
@@ -3549,13 +3543,13 @@ export default function App() {
           <div className="brand">
             <img className="brand-mark" src="./icon.png" alt="" />
             <div className="brand-text">
-              <strong>{t('Pars Sistem YÃ¶neticisi')}</strong>
-              <small>{t('Sistem BakÄ±m Merkezi')}</small>
+              <strong>{t('Pars Sistem Yöneticisi')}</strong>
+              <small>{t('Sistem Bakım Merkezi')}</small>
             </div>
             <button
               className="nav-toggle"
-              title={t(navCollapsed ? 'Sekmeleri geniÅŸlet' : 'Sekmeleri daralt')}
-              aria-label={t(navCollapsed ? 'Sekmeleri geniÅŸlet' : 'Sekmeleri daralt')}
+              title={t(navCollapsed ? 'Sekmeleri genişlet' : 'Sekmeleri daralt')}
+              aria-label={t(navCollapsed ? 'Sekmeleri genişlet' : 'Sekmeleri daralt')}
               aria-expanded={!navCollapsed}
               onClick={() => setNavCollapsed((value) => !value)}
             >
@@ -3601,7 +3595,7 @@ export default function App() {
                     </span>
                     <span className="nav-group-label">{t(group.label)}</span>
                     <span className="nav-arrow" aria-hidden="true">
-                      â€º
+                      ›
                     </span>
                   </button>
                   <div className="nav-group-items">
@@ -3651,13 +3645,13 @@ export default function App() {
               <button title={t('Destek ol')} aria-label={t('Destek ol')} onClick={() => openLink(APP_LINKS.coffee)}>
                 <UiIcon label="Destek ol" />
               </button>
-              <button title={t('Lisans ve telif hakkÄ±')} aria-label={t('Lisans ve telif hakkÄ±')} onClick={() => setTab('settings')}>
-                <UiIcon label="Lisans ve telif hakkÄ±" />
+              <button title={t('Lisans ve telif hakkı')} aria-label={t('Lisans ve telif hakkı')} onClick={() => setTab('settings')}>
+                <UiIcon label="Lisans ve telif hakkı" />
               </button>
             </div>
             <div className="sidebar-foot">
               <span className="dot" style={{ background: 'var(--accent)' }} />
-              {t('Sistem BakÄ±m Merkezi Â· v3.2.9')}
+              {t('Sistem Bakım Merkezi · v3.2.9')}
             </div>
           </div>
         </aside>
@@ -3684,42 +3678,19 @@ export default function App() {
                   </span>
                 </p>
               ) : (
-                <p>{t('Sistem bakÄ±m ve yazÄ±lÄ±m yÃ¶netimi paneli')}</p>
+                <p>{t('Sistem bakım ve yazılım yönetimi paneli')}</p>
               )}
             </div>
             <div className="top-stats">
               <button className="palette-trigger" onClick={() => setPaletteOpen(true)} title="Ctrl+K">
                 <UiIcon icon="Search" />
-                {t('Araâ€¦')}
+                {t('Ara…')}
                 <kbd>Ctrl K</kbd>
               </button>
-              <span>
-                <b>{updates.length}</b> {t('gÃ¼ncelleme')}
-              </span>
-              {updateDownloading && (
-                <div className="update-download" role="status" aria-live="polite">
-                  <div className="update-download-head">
-                    <UiIcon icon="Download" />
-                    <b>{t('GÃ¼ncelleme indiriliyor')}</b>
-                    <strong className="mono">{updateProgress?.percent ?? 0}%</strong>
-                  </div>
-                  <div className="update-download-track" aria-hidden="true">
-                    <i style={{ width: `${updateProgress?.percent ?? 0}%` }} />
-                  </div>
-                  <small className="mono">
-                    {updateProgress
-                      ? tf('{downloaded} / {total}', {
-                          downloaded: sizeText(updateProgress.downloaded),
-                          total: updateProgress.total ? sizeText(updateProgress.total) : 'â€”',
-                        })
-                      : t('BaÄŸlanÄ±yor...')}
-                  </small>
-                </div>
-              )}
               {appUpdate?.available && (
                 <button className="update-chip" disabled={updateBusy} onClick={() => promptAppUpdate(appUpdate)}>
-                  <UiIcon label="Yeni sÃ¼rÃ¼m" />
-                  {t('Yeni sÃ¼rÃ¼m')} {appUpdate.latestVersion}
+                  <UiIcon label="Yeni sürüm" />
+                  {t('Yeni sürüm')} {appUpdate.latestVersion}
                 </button>
               )}
             </div>
@@ -3735,7 +3706,7 @@ export default function App() {
                         <UiIcon label="Anasayfa" />
                         {t('Anasayfa')}
                       </h2>
-                      <p className="muted">{t('Sistem durumu ve hÄ±zlÄ± iÅŸlemler')}</p>
+                      <p className="muted">{t('Sistem durumu ve hızlı işlemler')}</p>
                     </div>
                     <div className="page-actions">
                       <button className="btn" onClick={() => void run(t('Bilgiler yenileniyor'), refreshSnapshot)}>
@@ -3750,8 +3721,8 @@ export default function App() {
                         {t('Sistem izleyici')}
                       </button>
                       <button className="btn" disabled={reportBusy} onClick={() => void generateHtmlReport()}>
-                        <UiIcon label="Rapor dÄ±ÅŸa aktar" />
-                        {reportBusy ? t('OluÅŸturuluyorâ€¦') : t('Rapor indir')}
+                        <UiIcon label="Rapor dışa aktar" />
+                        {reportBusy ? t('Oluşturuluyor…') : t('Rapor indir')}
                       </button>
                     </div>
                   </header>
@@ -3770,14 +3741,14 @@ export default function App() {
                     </div>
                     <div className="health-body">
                       <h3>
-                        <UiIcon label="Sistem saÄŸlÄ±ÄŸÄ±" />
-                        {t('Sistem SaÄŸlÄ±k Skoru')}
+                        <UiIcon label="Sistem sağlığı" />
+                        {t('Sistem Sağlık Skoru')}
                       </h3>
-                      <p className="muted small">{t('GÃ¼ncelleme, gÃ¼venlik, disk ve kayÄ±t defteri durumlarÄ±na gÃ¶re hesaplanÄ±r.')}</p>
+                      <p className="muted small">{t('Güncelleme, güvenlik, disk ve kayıt defteri durumlarına göre hesaplanır.')}</p>
                       <div className="health-factors">
                         <span className="health-factor">
                           <b>{updates.filter((u) => !ignoredUpdates.some((r) => r.ident === u.ident)).length}</b>
-                          {t('gÃ¼ncelleme')}
+                          {t('güncelleme')}
                         </span>
                         <span className="health-factor">
                           <b>{malwareFindings.filter((f) => f.severity === 'critical').length}</b>
@@ -3794,21 +3765,21 @@ export default function App() {
                   <div className="grid-3">
                     <Meter
                       icon="cpu"
-                      label={t('CPU KullanÄ±mÄ±')}
+                      label={t('CPU Kullanımı')}
                       value={snapshot?.cpuPercent ?? 0}
-                      text={`${snapshot?.cpuPercent.toFixed(0) ?? 'â€”'}%`}
+                      text={`${snapshot?.cpuPercent.toFixed(0) ?? '—'}%`}
                       tone="var(--meter-cpu)"
                     />
                     <Meter
                       icon="ram"
-                      label={t('RAM KullanÄ±mÄ±')}
+                      label={t('RAM Kullanımı')}
                       value={snapshot?.memoryPercent ?? 0}
-                      text={`${snapshot?.memoryPercent.toFixed(0) ?? 'â€”'}% Â· ${sizeText(snapshot?.memoryAvailable ?? 0)} ${t('BoÅŸ')}`}
+                      text={`${snapshot?.memoryPercent.toFixed(0) ?? '—'}% · ${sizeText(snapshot?.memoryAvailable ?? 0)} ${t('Boş')}`}
                       tone="var(--meter-ram)"
                     />
                     <Meter
                       icon="disk"
-                      label={`${t('BoÅŸ Depolama')} (${snapshot?.diskPath || 'C:\\'})`}
+                      label={`${t('Boş Depolama')} (${snapshot?.diskPath || 'C:\\'})`}
                       value={snapshot?.diskPercent ?? 0}
                       text={`${sizeText(snapshot?.diskFree ?? 0)} / ${sizeText(snapshot?.diskTotal ?? 0)}`}
                       tone="var(--meter-disk)"
@@ -3818,14 +3789,14 @@ export default function App() {
                     <div className="card pending-restart-card">
                       <div className="card-top">
                         <h3 style={{ margin: 0 }}>
-                          <UiIcon label="Yeniden baÅŸlatma gerekiyor" />
-                          {t('Yeniden baÅŸlatma gerekiyor')}
+                          <UiIcon label="Yeniden başlatma gerekiyor" />
+                          {t('Yeniden başlatma gerekiyor')}
                         </h3>
                         <span className="badge badge-warn">{pendingRestarts.length}</span>
                       </div>
                       <p className="muted small">
                         {t(
-                          'AÅŸaÄŸÄ±daki paket iÅŸlemleri tamamlandÄ±; deÄŸiÅŸikliklerin etkinleÅŸmesi iÃ§in bilgisayarÄ± yeniden baÅŸlatÄ±n. KayÄ±tlar gerÃ§ek yeniden baÅŸlatmaya kadar korunur.',
+                          'Aşağıdaki paket işlemleri tamamlandı; değişikliklerin etkinleşmesi için bilgisayarı yeniden başlatın. Kayıtlar gerçek yeniden başlatmaya kadar korunur.',
                         )}
                       </p>
                       <div className="mini-list">
@@ -3834,8 +3805,8 @@ export default function App() {
                             <div>
                               <strong>{item.name}</strong>
                               <small>
-                                {item.ident || item.source} Â·{' '}
-                                {t(item.operation === 'install' ? 'Kurulum' : item.operation === 'update' ? 'GÃ¼ncelleme' : 'KaldÄ±rma')}
+                                {item.ident || item.source} ·{' '}
+                                {t(item.operation === 'install' ? 'Kurulum' : item.operation === 'update' ? 'Güncelleme' : 'Kaldırma')}
                               </small>
                             </div>
                             <span className="mono small">
@@ -3850,8 +3821,8 @@ export default function App() {
                     <div className="card">
                       <div className="card-head">
                         <h3>
-                          <UiIcon label="TÃ¼m diskler" />
-                          {t('TÃ¼m diskler')}
+                          <UiIcon label="Tüm diskler" />
+                          {t('Tüm diskler')}
                         </h3>
                         <button className="btn btn-small" onClick={() => void run(t('Disk bilgileri yenileniyor'), refreshSnapshot)}>
                           <UiIcon label="Yenile" />
@@ -3879,15 +3850,15 @@ export default function App() {
                         {!driveSnapshots.length && (
                           <div className="disk-loading" role="status" aria-live="polite">
                             <span className="disk-spin" aria-hidden="true" />
-                            <span>{t(drivesLoading ? 'Disk bilgileri alÄ±nÄ±yorâ€¦' : 'Disk bilgisi alÄ±namadÄ±.')}</span>
+                            <span>{t(drivesLoading ? 'Disk bilgileri alınıyor…' : 'Disk bilgisi alınamadı.')}</span>
                           </div>
                         )}
                       </div>
                     </div>
                     <div className="card">
                       <h3>
-                        <UiIcon label="Sistem Ã¶zeti" />
-                        {t('Sistem Ã¶zeti')}
+                        <UiIcon label="Sistem özeti" />
+                        {t('Sistem özeti')}
                       </h3>
                       <dl className="summary">
                         <div>
@@ -3895,11 +3866,11 @@ export default function App() {
                           <dd>{apps.length}</dd>
                         </div>
                         <div>
-                          <dt>{t('GÃ¼ncelleme bekleyen')}</dt>
+                          <dt>{t('Güncelleme bekleyen')}</dt>
                           <dd>{updates.length}</dd>
                         </div>
                         <div>
-                          <dt>{t('Ã–nerilen yazÄ±lÄ±m')}</dt>
+                          <dt>{t('Önerilen yazılım')}</dt>
                           <dd>{CATALOG.length}</dd>
                         </div>
                       </dl>
@@ -3907,26 +3878,26 @@ export default function App() {
                   </div>
                   <div className="card welcome">
                     <h2>
-                      <UiIcon label="HoÅŸ geldiniz" />
-                      {t('HoÅŸ geldiniz')}
+                      <UiIcon label="Hoş geldiniz" />
+                      {t('Hoş geldiniz')}
                     </h2>
                     <p>
                       {t(
-                        'Bu panel winget tabanlÄ± gÃ¼ncelleme ve kurulum, uygulamalarÄ±n kendi kaldÄ±rÄ±cÄ±larÄ±yla kaldÄ±rma; disk temizleme; bozuk kayÄ±t defteri girdisi tarama ve gÃ¼venli temizleme iÅŸlemlerini tek arayÃ¼zde toplar. TÃ¼m silme iÅŸlemleri onay gerektirir; kayÄ±t defteri silmeden Ã¶nce .reg yedeÄŸi alÄ±nÄ±r.',
+                        'Bu panel winget tabanlı güncelleme ve kurulum, uygulamaların kendi kaldırıcılarıyla kaldırma; disk temizleme; bozuk kayıt defteri girdisi tarama ve güvenli temizleme işlemlerini tek arayüzde toplar. Tüm silme işlemleri onay gerektirir; kayıt defteri silmeden önce .reg yedeği alınır.',
                       )}
                     </p>
                     <div className="quick-actions">
                       <button className="btn btn-primary" onClick={() => setTab('updates')}>
-                        <UiIcon label="GÃ¼ncellemeleri gÃ¶ster" />
-                        {t('GÃ¼ncellemeleri gÃ¶ster')}
+                        <UiIcon label="Güncellemeleri göster" />
+                        {t('Güncellemeleri göster')}
                       </button>
                       <button className="btn" onClick={() => setTab('disk')}>
                         <UiIcon label="Diski temizle" />
                         {t('Diski temizle')}
                       </button>
                       <button className="btn" onClick={() => setTab('registry')}>
-                        <UiIcon label="KayÄ±t defterini tara" />
-                        {t('KayÄ±t defterini tara')}
+                        <UiIcon label="Kayıt defterini tara" />
+                        {t('Kayıt defterini tara')}
                       </button>
                     </div>
                     <button className="btn" onClick={() => void runHealthCheck()} disabled={healthCheckBusy}>
@@ -3937,19 +3908,19 @@ export default function App() {
                     </button>
                   </div>
                   <div className="card" style={{ marginTop: 12 }}>
-                    <h3>{t('Sa?l?k ve geri alma')}</h3>
+                    <h3>{t('Sağlık ve geri alma')}</h3>
                     <p className="muted">
                       {healthCheckResult
-                        ? tf('Son sa?l?k denetimi: {score}/100 ({date})', {
+                        ? tf('Son sağlık denetimi: {score}/100 ({date})', {
                             score: healthCheckResult.score,
                             date: new Date(healthCheckResult.at).toLocaleString(),
                           })
-                        : t('Hen?z sa?l?k denetimi ?al??t?r?lmad?.')}
+                        : t('Henüz sağlık denetimi çalıştırılmadı.')}
                     </p>
-                    {healthHistory.length > 0 && <p className="muted">{tf('Ge?mi? kay?t: {count}', { count: healthHistory.length })}</p>}
+                    {healthHistory.length > 0 && <p className="muted">{tf('Geçmiş kayıt: {count}', { count: healthHistory.length })}</p>}
                     <div className="quick-actions" style={{ marginTop: 8 }}>
                       <button className="btn" onClick={() => void refreshUndoLog()}>
-                        {t('Geri alma ge?mi?ini yenile')}
+                        {t('Geri alma geçmişini yenile')}
                       </button>
                     </div>
                     {undoLogEntries.length > 0 && (
@@ -3986,17 +3957,17 @@ export default function App() {
                   <header className="page-head">
                     <div>
                       <h2>
-                        <UiIcon label="GÃ¼ncellemeler" />
-                        {t('GÃ¼ncellemeler')}
+                        <UiIcon label="Güncellemeler" />
+                        {t('Güncellemeler')}
                       </h2>
                       <p className="muted">
                         {updates.length
-                          ? tf('{count} uygulama iÃ§in gÃ¼ncelleme var', { count: updates.length })
-                          : t('TÃ¼m programlar gÃ¼ncel')}
+                          ? tf('{count} uygulama için güncelleme var', { count: updates.length })
+                          : t('Tüm programlar güncel')}
                       </p>
                     </div>
                     <div className="page-actions">
-                      <button className="btn" onClick={() => void run(t('GÃ¼ncellemeler taranÄ±yor'), refreshUpdates)}>
+                      <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}>
                         <UiIcon label="Yeniden tara" />
                         {t('Yeniden tara')}
                       </button>
@@ -4007,13 +3978,13 @@ export default function App() {
                           void upgradePackages(selectedUpdates.size ? updates.filter((pkg) => selectedUpdates.has(pkgKey(pkg))) : updates)
                         }
                       >
-                        <UiIcon label="SeÃ§ilenleri gÃ¼ncelle" />
-                        {selectedUpdates.size ? t('SeÃ§ilenleri gÃ¼ncelle') : t('TÃ¼mÃ¼nÃ¼ gÃ¼ncelle')}
+                        <UiIcon label="Seçilenleri güncelle" />
+                        {selectedUpdates.size ? t('Seçilenleri güncelle') : t('Tümünü güncelle')}
                       </button>
                       {failedUpdateItems.length > 0 && (
                         <button className="btn" disabled={updatingQueue} onClick={() => void upgradePackages(failedUpdateItems)}>
                           <UiIcon label="Yeniden dene" />
-                          {tf('BaÅŸarÄ±sÄ±zlarÄ± yeniden dene ({count})', { count: failedUpdateItems.length })}
+                          {tf('Başarısızları yeniden dene ({count})', { count: failedUpdateItems.length })}
                         </button>
                       )}
                     </div>
@@ -4022,11 +3993,11 @@ export default function App() {
                     value={updateSource}
                     onChange={(source) => {
                       setUpdateSource(source);
-                      void run(t('GÃ¼ncellemeler taranÄ±yor'), () => refreshUpdates(source)).catch(() => undefined);
+                      void run(t('Güncellemeler taranıyor'), () => refreshUpdates(source)).catch(() => undefined);
                     }}
                     statuses={managerStatus}
                     t={t}
-                    title={t('GÃ¼ncelleme kaynaÄŸÄ±')}
+                    title={t('Güncelleme kaynağı')}
                     titleIcon="RefreshCw"
                     sources={UPDATE_DOCK_SOURCES}
                   />
@@ -4047,7 +4018,7 @@ export default function App() {
                             <th>{t('Mevcut')}</th>
                             <th>{t('Yeni')}</th>
                             <th>{t('Kaynak')}</th>
-                            <th className="col-actions">{t('Ä°ÅŸlem')}</th>
+                            <th className="col-actions">{t('İşlem')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -4068,7 +4039,7 @@ export default function App() {
                               </td>
                               <td className="mono">{pkg.ident}</td>
                               <td>
-                                <span className="version-current" title={t('Mevcut sÃ¼rÃ¼m')}>
+                                <span className="version-current" title={t('Mevcut sürüm')}>
                                   {pkg.version}
                                 </span>
                               </td>
@@ -4083,14 +4054,14 @@ export default function App() {
                                   </button>
                                   <button
                                     className="link-btn"
-                                    title={t('YalnÄ±zca bu hedef sÃ¼rÃ¼mÃ¼ atla')}
+                                    title={t('Yalnızca bu hedef sürümü atla')}
                                     onClick={() => void ignoreUpdate(pkg, true)}
                                   >
-                                    {t('SÃ¼rÃ¼mÃ¼ atla')}
+                                    {t('Sürümü atla')}
                                   </button>
                                   <button
                                     className="link-btn danger"
-                                    title={t('Paketin tÃ¼m gÃ¼ncellemelerini yok say')}
+                                    title={t('Paketin tüm güncellemelerini yok say')}
                                     onClick={() => void ignoreUpdate(pkg, false)}
                                   >
                                     {t('Yok say')}
@@ -4108,15 +4079,15 @@ export default function App() {
                         <Glyph name="Check" size={14} />
                       </div>
                       <h3>
-                        <UiIcon label="TÃ¼m programlar gÃ¼ncel" />
-                        {t('TÃ¼m programlar gÃ¼ncel')}
+                        <UiIcon label="Tüm programlar güncel" />
+                        {t('Tüm programlar güncel')}
                       </h3>
                       <p className="muted">
                         {t(
-                          'Kurulu uygulamalarÄ±nÄ±zÄ±n tamamÄ± gÃ¼ncel gÃ¶rÃ¼nÃ¼yor. Yeni sÃ¼rÃ¼mler Ã§Ä±ktÄ±ÄŸÄ±nda burada gÃ¶rebilirsiniz.',
+                          'Kurulu uygulamalarınızın tamamı güncel görünüyor. Yeni sürümler çıktığında burada görebilirsiniz.',
                         )}
                       </p>
-                      <button className="btn" onClick={() => void run(t('GÃ¼ncellemeler taranÄ±yor'), refreshUpdates)}>
+                      <button className="btn" onClick={() => void run(t('Güncellemeler taranıyor'), refreshUpdates)}>
                         <UiIcon label="Yeniden tara" />
                         {t('Yeniden tara')}
                       </button>
@@ -4126,13 +4097,13 @@ export default function App() {
                     <div className="card">
                       <div className="card-top">
                         <h3 style={{ margin: 0 }}>
-                          <UiIcon label="Yok sayÄ±lan gÃ¼ncellemeler" />
-                          {t('Yok sayÄ±lan gÃ¼ncellemeler')}
+                          <UiIcon label="Yok sayılan güncellemeler" />
+                          {t('Yok sayılan güncellemeler')}
                         </h3>
                         <div className="toolbar-actions">
                           <span className="badge">{ignoredUpdates.length}</span>
                           <button className="btn btn-small" onClick={() => setShowIgnoredUpdates((value) => !value)}>
-                            {showIgnoredUpdates ? t('Gizle') : t('GÃ¶ster')}
+                            {showIgnoredUpdates ? t('Gizle') : t('Göster')}
                           </button>
                         </div>
                       </div>
@@ -4143,9 +4114,9 @@ export default function App() {
                               <tr>
                                 <th>{t('Uygulama')}</th>
                                 <th>{t('Kimlik')}</th>
-                                <th>{t('SÃ¼rÃ¼m')}</th>
+                                <th>{t('Sürüm')}</th>
                                 <th>{t('Kaynak')}</th>
-                                <th className="col-actions">{t('Ä°ÅŸlem')}</th>
+                                <th className="col-actions">{t('İşlem')}</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -4153,7 +4124,7 @@ export default function App() {
                                 <tr key={`${rule.source}:${rule.ident}:${rule.available}`}>
                                   <td>{rule.name}</td>
                                   <td className="mono">{rule.ident}</td>
-                                  <td>{rule.available || t('TÃ¼m sÃ¼rÃ¼mler')}</td>
+                                  <td>{rule.available || t('Tüm sürümler')}</td>
                                   <td>{rule.source}</td>
                                   <td>
                                     <button className="link-btn" onClick={() => void unignoreUpdate(rule)}>
@@ -4171,18 +4142,18 @@ export default function App() {
                   <div className="card">
                     <div className="card-top">
                       <h3 style={{ margin: 0 }}>
-                        <UiIcon label="SÃ¼rÃ¼m sabitleme" />
-                        {t('SÃ¼rÃ¼m sabitleme')}
+                        <UiIcon label="Sürüm sabitleme" />
+                        {t('Sürüm sabitleme')}
                       </h3>
                       <span className="badge">{pins.length}</span>
                     </div>
                     <p className="muted small">
-                      {t('Sabitlenen paketler winget gÃ¼ncellemelerinde atlanÄ±r. Kimlik winget kataloÄŸundaki biÃ§imde olmalÄ±dÄ±r.')}
+                      {t('Sabitlenen paketler winget güncellemelerinde atlanır. Kimlik winget kataloğundaki biçimde olmalıdır.')}
                     </p>
                     <div className="toolbar-actions">
                       <input
                         className="search"
-                        placeholder={t('Paket kimliÄŸi (Ã¶rn. Microsoft.Edge)')}
+                        placeholder={t('Paket kimliği (örn. Microsoft.Edge)')}
                         value={pinIdent}
                         onChange={(event) => setPinIdent(event.target.value)}
                       />
@@ -4202,9 +4173,9 @@ export default function App() {
                             <tr>
                               <th>{t('Uygulama')}</th>
                               <th>{t('Kimlik')}</th>
-                              <th>{t('Sabitlenen sÃ¼rÃ¼m')}</th>
-                              <th>{t('TÃ¼r')}</th>
-                              <th className="col-actions">{t('Ä°ÅŸlem')}</th>
+                              <th>{t('Sabitlenen sürüm')}</th>
+                              <th>{t('Tür')}</th>
+                              <th className="col-actions">{t('İşlem')}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -4212,11 +4183,11 @@ export default function App() {
                               <tr key={pin.ident}>
                                 <td>{pin.name}</td>
                                 <td className="mono">{pin.ident}</td>
-                                <td className="mono">{pin.pinnedVersion || pin.version || 'â€”'}</td>
-                                <td>{t(pin.blocking ? 'GÃ¼ncellemeyi engelle' : 'SÃ¼rÃ¼mÃ¼ koru')}</td>
+                                <td className="mono">{pin.pinnedVersion || pin.version || '—'}</td>
+                                <td>{t(pin.blocking ? 'Güncellemeyi engelle' : 'Sürümü koru')}</td>
                                 <td>
                                   <button className="btn btn-danger-ghost" onClick={() => requestUnpin(pin)}>
-                                    {t('KaldÄ±r')}
+                                    {t('Kaldır')}
                                   </button>
                                 </td>
                               </tr>
@@ -4225,7 +4196,7 @@ export default function App() {
                         </table>
                       </div>
                     ) : (
-                      <p className="muted small">{t('SabitlenmiÅŸ paket yok.')}</p>
+                      <p className="muted small">{t('Sabitlenmiş paket yok.')}</p>
                     )}
                   </div>
                 </section>
@@ -4241,14 +4212,14 @@ export default function App() {
                       </h2>
                       <p className="muted">
                         {t(
-                          'KaldÄ±rma tamamlanÄ±nca dosya ve kayÄ±t defteri kalÄ±ntÄ±larÄ± otomatik taranÄ±r; silme iÃ§in seÃ§im ve onay gerekir.',
+                          'Kaldırma tamamlanınca dosya ve kayıt defteri kalıntıları otomatik taranır; silme için seçim ve onay gerekir.',
                         )}
                       </p>
                     </div>
                     <div className="toolbar-actions">
                       <input
                         className="search"
-                        placeholder={t('Uygulama araâ€¦')}
+                        placeholder={t('Uygulama ara…')}
                         value={appQuery}
                         onChange={(event) => setAppQuery(event.target.value)}
                       />
@@ -4262,23 +4233,23 @@ export default function App() {
                         onClick={() => {
                           const chosen = apps.filter((app) => selectedApps.has(appKey(app)));
                           setConfirm({
-                            title: t('UygulamalarÄ± kaldÄ±r'),
+                            title: t('Uygulamaları kaldır'),
                             message: tf(
-                              '{count} uygulama kendi kaldÄ±rÄ±cÄ±larÄ±yla kaldÄ±rÄ±lacak. Etkinse deÄŸiÅŸiklikten Ã¶nce geri yÃ¼kleme noktasÄ± alÄ±nÄ±r; oluÅŸturulamazsa iÅŸlem durur. KaldÄ±rÄ±cÄ± pencereleri aÃ§Ä±labilir; kalÄ±ntÄ±lar otomatik taranÄ±r ve silme iÃ§in ayrÄ±ca onay istenir.',
+                              '{count} uygulama kendi kaldırıcılarıyla kaldırılacak. Etkinse değişiklikten önce geri yükleme noktası alınır; oluşturulamazsa işlem durur. Kaldırıcı pencereleri açılabilir; kalıntılar otomatik taranır ve silme için ayrıca onay istenir.',
                               { count: chosen.length },
                             ),
                             options: [
-                              { label: t('Ä°ptal'), value: 'cancel' },
-                              { label: t('KaldÄ±r'), value: 'remove', kind: 'danger' },
+                              { label: t('İptal'), value: 'cancel' },
+                              { label: t('Kaldır'), value: 'remove', kind: 'danger' },
                             ],
                             onChoose: (value) => {
                               if (value !== 'remove') return;
-                              void run(tf('{count} uygulama kaldÄ±rÄ±lÄ±yor', { count: chosen.length }), async () => {
+                              void run(tf('{count} uygulama kaldırılıyor', { count: chosen.length }), async () => {
                                 if (
                                   !(await ensureRestorePoint()) &&
                                   !window.confirm(
                                     t(
-                                      'Geri yÃ¼kleme noktasÄ± oluÅŸturulamadÄ±. SeÃ§ilen uygulamalarÄ±n kaldÄ±rÄ±lmasÄ±na yine de devam etmek istiyor musunuz?',
+                                      'Geri yükleme noktası oluşturulamadı. Seçilen uygulamaların kaldırılmasına yine de devam etmek istiyor musunuz?',
                                     ),
                                   )
                                 ) {
@@ -4289,15 +4260,15 @@ export default function App() {
                                   if (await uninstallOne(app)) removed.push(app);
                                 }
                                 await refreshAfterUninstall(removed);
-                                // Tarama yalnÄ±zca tÃ¼m kaldÄ±rma iÅŸlemleri bittikten sonra baÅŸlatÄ±lÄ±r.
+                                // Tarama yalnızca tüm kaldırma işlemleri bittikten sonra başlatılır.
                                 if (removed.length) scanLeftoversAfterRemoval(removed);
                               });
                             },
                           });
                         }}
                       >
-                        <UiIcon label="SeÃ§ilenleri kaldÄ±r" />
-                        {t('SeÃ§ilenleri kaldÄ±r')}
+                        <UiIcon label="Seçilenleri kaldır" />
+                        {t('Seçilenleri kaldır')}
                       </button>
                     </div>
                   </div>
@@ -4313,10 +4284,10 @@ export default function App() {
                             />
                           </th>
                           <th>{t('Uygulama')}</th>
-                          <th>{t('YayÄ±ncÄ±')}</th>
-                          <th>{t('SÃ¼rÃ¼m')}</th>
+                          <th>{t('Yayıncı')}</th>
+                          <th>{t('Sürüm')}</th>
                           <th>{t('Boyut')}</th>
-                          <th className="col-actions">{t('Ä°ÅŸlem')}</th>
+                          <th className="col-actions">{t('İşlem')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -4335,16 +4306,16 @@ export default function App() {
                                 <b>{app.name}</b>
                               </div>
                             </td>
-                            <td>{app.publisher || 'â€”'}</td>
-                            <td>{app.version || 'â€”'}</td>
-                            <td className="mono">{app.size ? sizeText(app.size) : 'â€”'}</td>
+                            <td>{app.publisher || '—'}</td>
+                            <td>{app.version || '—'}</td>
+                            <td className="mono">{app.size ? sizeText(app.size) : '—'}</td>
                             <td className="col-actions">
                               <div className="row-actions">
                                 <button className="link-btn danger" onClick={() => void uninstallApp(app)}>
                                   <span className="trash-icon" aria-hidden="true">
                                     <Glyph name="Trash2" size={14} />
                                   </span>
-                                  {t('KaldÄ±r')}
+                                  {t('Kaldır')}
                                 </button>
                               </div>
                             </td>
@@ -4353,7 +4324,7 @@ export default function App() {
                         {!filteredApps.length && (
                           <tr>
                             <td colSpan={6} className="empty">
-                              {t('Uygulama bulunamadÄ±.')}
+                              {t('Uygulama bulunamadı.')}
                             </td>
                           </tr>
                         )}
@@ -4362,7 +4333,7 @@ export default function App() {
                   </div>
                   <p className="muted small">
                     {tf(
-                      'Toplam {count} uygulama listeleniyor. Ä°konlar kayÄ±t defterinden; boyutlar EstimatedSize veya kurulum klasÃ¶rÃ¼ Ã¶lÃ§Ã¼mÃ¼nden alÄ±nÄ±r.',
+                      'Toplam {count} uygulama listeleniyor. İkonlar kayıt defterinden; boyutlar EstimatedSize veya kurulum klasörü ölçümünden alınır.',
                       { count: apps.length },
                     )}
                   </p>
@@ -4374,10 +4345,10 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="Gereksiz YazÄ±lÄ±m Temizleyici" />
-                        {t('Gereksiz YazÄ±lÄ±m Temizleyici')}
+                        <UiIcon label="Gereksiz Yazılım Temizleyici" />
+                        {t('Gereksiz Yazılım Temizleyici')}
                       </h2>
-                      <p className="muted">{t('Windows ile birlikte gelen uygulamalar ve Ã¼retici (OEM) yazÄ±lÄ±mlarÄ± listelenir.')}</p>
+                      <p className="muted">{t('Windows ile birlikte gelen uygulamalar ve üretici (OEM) yazılımları listelenir.')}</p>
                     </div>
                     <div className="toolbar-actions">
                       <button className="btn" onClick={() => void run(t('Liste yenileniyor'), refreshBloatware)}>
@@ -4385,18 +4356,18 @@ export default function App() {
                         {t('Yenile')}
                       </button>
                       <button className="btn btn-danger-ghost" disabled={!selectedBloatware.size} onClick={removeSelectedBloatware}>
-                        <UiIcon label="SeÃ§ilenleri kaldÄ±r" />
-                        {t('SeÃ§ilenleri kaldÄ±r')}
+                        <UiIcon label="Seçilenleri kaldır" />
+                        {t('Seçilenleri kaldır')}
                       </button>
                     </div>
                   </div>
 
                   <div className="danger-zone danger-zone-page">
-                    <b>{t('DÄ°KKAT â€” BU Ä°ÅLEM GERÄ° ALINAMAZ')}</b>
-                    <p>{t('KaldÄ±rÄ±lan uygulamalar iÃ§in yedek veya geri yÃ¼kleme noktasÄ± oluÅŸturulmaz.')}</p>
+                    <b>{t('DİKKAT — BU İŞLEM GERİ ALINAMAZ')}</b>
+                    <p>{t('Kaldırılan uygulamalar için yedek veya geri yükleme noktası oluşturulmaz.')}</p>
                     <p>
                       {t(
-                        'KaldÄ±rÄ±lan Windows uygulamalarÄ± ve OEM yazÄ±lÄ±mlarÄ± Microsoft Store veya Ã¼retici web sitesi Ã¼zerinden yeniden yÃ¼klenebilir.',
+                        'Kaldırılan Windows uygulamaları ve OEM yazılımları Microsoft Store veya üretici web sitesi üzerinden yeniden yüklenebilir.',
                       )}
                     </p>
                   </div>
@@ -4413,9 +4384,9 @@ export default function App() {
                             />
                           </th>
                           <th>{t('Uygulama')}</th>
-                          <th>{t('TÃ¼r')}</th>
-                          <th>{t('YayÄ±ncÄ±')}</th>
-                          <th>{t('AÃ§Ä±klama')}</th>
+                          <th>{t('Tür')}</th>
+                          <th>{t('Yayıncı')}</th>
+                          <th>{t('Açıklama')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -4437,20 +4408,20 @@ export default function App() {
                             </td>
                             <td>
                               <span className={`badge ${item.kind === 'oem-app' ? 'badge-warn' : ''}`}>
-                                {item.kind === 'windows-app' ? t('Windows uygulamasÄ±') : t('OEM yazÄ±lÄ±mÄ±')}
+                                {item.kind === 'windows-app' ? t('Windows uygulaması') : t('OEM yazılımı')}
                               </span>
                             </td>
-                            <td>{item.publisher || 'â€”'}</td>
+                            <td>{item.publisher || '—'}</td>
                             <td className="small">
                               {item.reason}
-                              {item.provisioned && <div className="muted">{t('Yeni kullanÄ±cÄ±lar iÃ§in de kaldÄ±rÄ±lÄ±r.')}</div>}
+                              {item.provisioned && <div className="muted">{t('Yeni kullanıcılar için de kaldırılır.')}</div>}
                             </td>
                           </tr>
                         ))}
                         {!bloatware.length && (
                           <tr>
                             <td colSpan={5} className="empty">
-                              {t('Ã–n yÃ¼klÃ¼ yazÄ±lÄ±m bulunamadÄ±.')}
+                              {t('Ön yüklü yazılım bulunamadı.')}
                             </td>
                           </tr>
                         )}
@@ -4458,7 +4429,7 @@ export default function App() {
                     </table>
                   </div>
                   <p className="muted small">
-                    {tf('{count} yazÄ±lÄ±m listeleniyor. KaldÄ±rma PowerShell ve winget ile yapÄ±lÄ±r.', { count: bloatware.length })}
+                    {tf('{count} yazılım listeleniyor. Kaldırma PowerShell ve winget ile yapılır.', { count: bloatware.length })}
                   </p>
                 </section>
               )}
@@ -4468,18 +4439,18 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="BaÅŸlangÄ±Ã§ uygulamalarÄ±" />
-                        {t('BaÅŸlangÄ±Ã§ uygulamalarÄ±')}
+                        <UiIcon label="Başlangıç uygulamaları" />
+                        {t('Başlangıç uygulamaları')}
                       </h2>
                       <p className="muted">
-                        {t('Windows baÅŸlarken Ã§alÄ±ÅŸan uygulamalarÄ± kapatÄ±p aÃ§abilirsiniz. DeÄŸiÅŸiklikler anÄ±nda geÃ§erlidir.')}
+                        {t('Windows başlarken çalışan uygulamaları kapatıp açabilirsiniz. Değişiklikler anında geçerlidir.')}
                       </p>
                     </div>
                     <div className="toolbar-actions">
                       <button
                         className="btn"
                         onClick={() =>
-                          void run(t('BaÅŸlangÄ±Ã§ listesi yenileniyor'), async () => setStartupItems(await api.startupList()))
+                          void run(t('Başlangıç listesi yenileniyor'), async () => setStartupItems(await api.startupList()))
                         }
                       >
                         <UiIcon label="Yenile" />
@@ -4495,22 +4466,22 @@ export default function App() {
                       {t('Etkin')}: <b>{startupItems.filter((item) => item.enabled).length}</b>
                     </span>
                     <span>
-                      {t('Devre dÄ±ÅŸÄ±')}: <b>{startupItems.filter((item) => !item.enabled).length}</b>
+                      {t('Devre dışı')}: <b>{startupItems.filter((item) => !item.enabled).length}</b>
                     </span>
                   </div>
                   <div className="card">
                     <div className="card-head">
                       <div>
                         <h3>
-                          <UiIcon label="Ä°lk 10 baÅŸlangÄ±Ã§ uygulamasÄ±" />
-                          {t('Ä°lk 10 baÅŸlangÄ±Ã§ uygulamasÄ±')}
+                          <UiIcon label="İlk 10 başlangıç uygulaması" />
+                          {t('İlk 10 başlangıç uygulaması')}
                         </h3>
-                        <p className="muted small">{t('Ã–nyÃ¼kleme sonrasÄ± iÅŸlem baÅŸlangÄ±Ã§ zamanÄ± (yaklaÅŸÄ±k).')}</p>
+                        <p className="muted small">{t('Önyükleme sonrası işlem başlangıç zamanı (yaklaşık).')}</p>
                       </div>
                       <button
                         className="btn btn-small"
                         onClick={() =>
-                          void run(t('BaÅŸlangÄ±Ã§ zamanlarÄ± yenileniyor'), async () => setStartupTimings(await api.startupTimings()))
+                          void run(t('Başlangıç zamanları yenileniyor'), async () => setStartupTimings(await api.startupTimings()))
                         }
                       >
                         <UiIcon label="Yenile" />
@@ -4532,7 +4503,7 @@ export default function App() {
                           </div>
                         );
                       })}
-                      {!startupTimings.length && <p className="empty">{t('BaÅŸlangÄ±Ã§ zamanÄ± Ã¶lÃ§Ã¼lemedi.')}</p>}
+                      {!startupTimings.length && <p className="empty">{t('Başlangıç zamanı ölçülemedi.')}</p>}
                     </div>
                   </div>
                   <div className="table-wrap">
@@ -4560,14 +4531,14 @@ export default function App() {
                             </td>
                             <td className="small">{t(item.location)}</td>
                             <td>
-                              <span className="badge">{t(item.scope === 'user' ? 'KullanÄ±cÄ±' : 'Sistem')}</span>
+                              <span className="badge">{t(item.scope === 'user' ? 'Kullanıcı' : 'Sistem')}</span>
                             </td>
                             <td className="col-actions">
                               <div className="row-actions">
                                 <button
                                   className={`btn btn-small ${item.enabled ? 'btn-danger-ghost' : 'btn-primary'}`}
                                   onClick={() =>
-                                    void run(t('BaÅŸlangÄ±Ã§ ayarÄ± gÃ¼ncelleniyor'), async () => {
+                                    void run(t('Başlangıç ayarı güncelleniyor'), async () => {
                                       const message = await api.startupSet(item, !item.enabled);
                                       setStartupItems((prev) =>
                                         prev.map((current) => (current.id === item.id ? { ...current, enabled: !item.enabled } : current)),
@@ -4577,7 +4548,7 @@ export default function App() {
                                   }
                                 >
                                   <UiIcon label="Kapat" />
-                                  {item.enabled ? t('Kapat') : t('AÃ§')}
+                                  {item.enabled ? t('Kapat') : t('Aç')}
                                 </button>
                               </div>
                             </td>
@@ -4586,7 +4557,7 @@ export default function App() {
                         {!startupItems.length && (
                           <tr>
                             <td colSpan={5} className="empty">
-                              {t('HenÃ¼z tarama yapÄ±lmadÄ± veya baÅŸlangÄ±Ã§ Ã¶ÄŸesi bulunamadÄ±.')}
+                              {t('Henüz tarama yapılmadı veya başlangıç öğesi bulunamadı.')}
                             </td>
                           </tr>
                         )}
@@ -4594,7 +4565,7 @@ export default function App() {
                     </table>
                   </div>
                   <p className="muted small">
-                    {t('Devre dÄ±ÅŸÄ± bÄ±rakÄ±lan girdiler yedeklenir; istediÄŸiniz zaman geri aÃ§abilirsiniz.')}
+                    {t('Devre dışı bırakılan girdiler yedeklenir; istediğiniz zaman geri açabilirsiniz.')}
                   </p>
                 </section>
               )}
@@ -4604,12 +4575,12 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="GÃ¼venlik duvarÄ± denetimi" />
-                        {t('GÃ¼venlik duvarÄ± denetimi')}
+                        <UiIcon label="Güvenlik duvarı denetimi" />
+                        {t('Güvenlik duvarı denetimi')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'Etkin gelen kurallar denetlenir; kapsamÄ± geniÅŸ, programÄ± eksik veya imzasÄ±z ikili dosyalarÄ± olanlar listelenir.',
+                          'Etkin gelen kurallar denetlenir; kapsamı geniş, programı eksik veya imzasız ikili dosyaları olanlar listelenir.',
                         )}
                       </p>
                     </div>
@@ -4617,7 +4588,7 @@ export default function App() {
                       <button
                         className="btn"
                         onClick={() =>
-                          void run(t('GÃ¼venlik duvarÄ± kurallarÄ± denetleniyor'), async () => setFirewallRules(await api.firewallScan()))
+                          void run(t('Güvenlik duvarı kuralları denetleniyor'), async () => setFirewallRules(await api.firewallScan()))
                         }
                       >
                         <UiIcon label="Tara" />
@@ -4639,7 +4610,7 @@ export default function App() {
                   <div className="filter-row">
                     {(
                       [
-                        ['all', 'TÃ¼mÃ¼'],
+                        ['all', 'Tümü'],
                         ['critical', 'Kritik'],
                         ['medium', 'Orta'],
                       ] as const
@@ -4661,10 +4632,10 @@ export default function App() {
                           <th>{t('Kural')}</th>
                           <th>{t('Program')}</th>
                           <th>{t('Kapsam')}</th>
-                          <th>{t('Ä°mza')}</th>
-                          <th>{t('Ã–nem')}</th>
-                          <th>{t('GerekÃ§e')}</th>
-                          <th className="col-actions">{t('Ä°ÅŸlem')}</th>
+                          <th>{t('İmza')}</th>
+                          <th>{t('Önem')}</th>
+                          <th>{t('Gerekçe')}</th>
+                          <th className="col-actions">{t('İşlem')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -4675,7 +4646,7 @@ export default function App() {
                               <div className="muted small mono">{rule.id}</div>
                             </td>
                             <td className="small mono" title={rule.program}>
-                              {rule.program || 'â€”'}
+                              {rule.program || '—'}
                             </td>
                             <td className="small">
                               <div>
@@ -4691,7 +4662,7 @@ export default function App() {
                             <td className="small">{t(rule.signature)}</td>
                             <td>
                               <span className={`badge ${rule.severity === 'critical' ? 'badge-danger' : 'badge-warn'}`}>
-                                {t(rule.severity === 'critical' ? 'KRÄ°TÄ°K' : 'ORTA')}
+                                {t(rule.severity === 'critical' ? 'KRİTİK' : 'ORTA')}
                               </span>
                             </td>
                             <td className="small">{rule.reasons.map((reason) => t(reason)).join(', ')}</td>
@@ -4701,18 +4672,18 @@ export default function App() {
                                   className="link-btn"
                                   onClick={() =>
                                     setConfirm({
-                                      title: t('KuralÄ± devre dÄ±ÅŸÄ± bÄ±rak'),
+                                      title: t('Kuralı devre dışı bırak'),
                                       message: tf(
-                                        '"{name}" adlÄ± gÃ¼venlik duvarÄ± kuralÄ± devre dÄ±ÅŸÄ± bÄ±rakÄ±lacak. DeÄŸiÅŸiklik anÄ±nda geÃ§erlidir.',
+                                        '"{name}" adlı güvenlik duvarı kuralı devre dışı bırakılacak. Değişiklik anında geçerlidir.',
                                         { name: rule.name },
                                       ),
                                       options: [
-                                        { label: t('VazgeÃ§'), value: 'cancel' },
-                                        { label: t('Devre dÄ±ÅŸÄ± bÄ±rak'), value: 'disable', kind: 'danger' },
+                                        { label: t('Vazgeç'), value: 'cancel' },
+                                        { label: t('Devre dışı bırak'), value: 'disable', kind: 'danger' },
                                       ],
                                       onChoose: (value) => {
                                         if (value !== 'disable') return;
-                                        void run(t('Kural gÃ¼ncelleniyor'), async () => {
+                                        void run(t('Kural güncelleniyor'), async () => {
                                           notify('ok', t(await api.firewallSet(rule.id, false)));
                                           setFirewallRules((prev) => prev.filter((item) => item.id !== rule.id));
                                         });
@@ -4720,23 +4691,23 @@ export default function App() {
                                     })
                                   }
                                 >
-                                  <UiIcon label="Devre dÄ±ÅŸÄ± bÄ±rak" />
-                                  {t('Devre dÄ±ÅŸÄ± bÄ±rak')}
+                                  <UiIcon label="Devre dışı bırak" />
+                                  {t('Devre dışı bırak')}
                                 </button>
                                 <button
                                   className="link-btn danger"
                                   onClick={() =>
                                     setConfirm({
-                                      title: t('KuralÄ± sil'),
+                                      title: t('Kuralı sil'),
                                       message: tf(
-                                        '"{name}" adlÄ± kural silinecek. Silmeden Ã¶nce JSON yedeÄŸi alÄ±nacak.\nYedekler: {path}',
+                                        '"{name}" adlı kural silinecek. Silmeden önce JSON yedeği alınacak.\nYedekler: {path}',
                                         {
                                           name: rule.name,
                                           path: firewallBackupPath || '%LOCALAPPDATA%\\ParsSistemYoneticisi\\firewall_backups',
                                         },
                                       ),
                                       options: [
-                                        { label: t('VazgeÃ§'), value: 'cancel' },
+                                        { label: t('Vazgeç'), value: 'cancel' },
                                         { label: t('Yedekle ve sil'), value: 'delete', kind: 'danger' },
                                       ],
                                       onChoose: (value) => {
@@ -4759,7 +4730,7 @@ export default function App() {
                         {!visibleFirewall.length && (
                           <tr>
                             <td colSpan={7} className="empty">
-                              {t('HenÃ¼z tarama yapÄ±lmadÄ± veya bu filtreye uygun kural bulunamadÄ±.')}
+                              {t('Henüz tarama yapılmadı veya bu filtreye uygun kural bulunamadı.')}
                             </td>
                           </tr>
                         )}
@@ -4768,7 +4739,7 @@ export default function App() {
                   </div>
                   <p className="muted small">
                     {t(
-                      'Devre dÄ±ÅŸÄ± bÄ±rakÄ±lan kurallar listeden kalkar; yeniden aÃ§mak iÃ§in Windows GÃ¼venlik DuvarÄ± konsolunu kullanÄ±n.',
+                      'Devre dışı bırakılan kurallar listeden kalkar; yeniden açmak için Windows Güvenlik Duvarı konsolunu kullanın.',
                     )}
                   </p>
                 </section>
@@ -4779,19 +4750,19 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="KÃ¶tÃ¼ amaÃ§lÄ± yazÄ±lÄ±m taramasÄ±" />
-                        {t('KÃ¶tÃ¼ amaÃ§lÄ± yazÄ±lÄ±m taramasÄ±')}
+                        <UiIcon label="Kötü amaçlı yazılım taraması" />
+                        {t('Kötü amaçlı yazılım taraması')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'Ã‡oklu motorlu yerel denetim: imzalar, sezgisel analiz, betik analizi, sistem bÃ¼tÃ¼nlÃ¼ÄŸÃ¼, kalÄ±cÄ±lÄ±k, Defender, HOSTS/DNS ve tarayÄ±cÄ± eklentileri.',
+                          'Çoklu motorlu yerel denetim: imzalar, sezgisel analiz, betik analizi, sistem bütünlüğü, kalıcılık, Defender, HOSTS/DNS ve tarayıcı eklentileri.',
                         )}
                       </p>
                     </div>
                     <div className="toolbar-actions">
                       <button className="btn btn-primary" disabled={!malwareEngines.length || !!busy} onClick={startMalwareScan}>
-                        <UiIcon label="TaramayÄ± baÅŸlat" />
-                        {t('TaramayÄ± baÅŸlat')}
+                        <UiIcon label="Taramayı başlat" />
+                        {t('Taramayı başlat')}
                       </button>
                       <button
                         className="btn"
@@ -4801,8 +4772,8 @@ export default function App() {
                           setMalwareProgress((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
                         }}
                       >
-                        <UiIcon label="TaramayÄ± iptal et" />
-                        {t(malwareProgress?.status === 'cancelled' ? 'Ä°ptal ediliyorâ€¦' : 'TaramayÄ± iptal et')}
+                        <UiIcon label="Taramayı iptal et" />
+                        {t(malwareProgress?.status === 'cancelled' ? 'İptal ediliyor…' : 'Taramayı iptal et')}
                       </button>
                     </div>
                   </div>
@@ -4824,24 +4795,24 @@ export default function App() {
                   </div>
                   <p className="muted small">
                     {t(
-                      'Tarama salt okunurdur; karantina ve silme yalnÄ±zca seÃ§tiÄŸiniz dosyalara, aÃ§Ä±k onayla ve Windowsâ€™ta uygulanÄ±r. Ä°ÅŸlem sonlandÄ±rma ve kayÄ±t defteri yazma yapÄ±lmaz. AntivirÃ¼s yerine geÃ§mez.',
+                      'Tarama salt okunurdur; karantina ve silme yalnızca seçtiğiniz dosyalara, açık onayla ve Windows’ta uygulanır. İşlem sonlandırma ve kayıt defteri yazma yapılmaz. Antivirüs yerine geçmez.',
                     )}
                   </p>
                   {malwareProgress && busy && (
                     <div className="scan-progress">
                       <div className="scan-progress-head">
                         <span>
-                          {t(MALWARE_ENGINES.find((engine) => engine.id === malwareProgress.engine)?.label ?? malwareProgress.engine)} Â·{' '}
+                          {t(MALWARE_ENGINES.find((engine) => engine.id === malwareProgress.engine)?.label ?? malwareProgress.engine)} ·{' '}
                           {t(
                             malwareProgress.status === 'running'
-                              ? 'Tehdit taramasÄ± sÃ¼rÃ¼yor'
+                              ? 'Tehdit taraması sürüyor'
                               : malwareProgress.status === 'cancelled'
-                                ? 'Ä°ptal ediliyorâ€¦'
-                                : 'Tarama tamamlandÄ±.',
+                                ? 'İptal ediliyor…'
+                                : 'Tarama tamamlandı.',
                           )}
                         </span>
                         <span>
-                          {malwareProgress.index}/{malwareProgress.total} Â· {t('Taranan')}: {malwareProgress.scanned} Â·{' '}
+                          {malwareProgress.index}/{malwareProgress.total} · {t('Taranan')}: {malwareProgress.scanned} ·{' '}
                           {t('Toplam bulgu')}: {malwareProgress.findings}
                         </span>
                       </div>
@@ -4870,19 +4841,19 @@ export default function App() {
                           {t('Taranan')}: <b>{malwareInspected}</b>
                         </span>
                         <span>
-                          {t('GÃ¶sterilen')}: <b>{visibleMalware.length}</b>
+                          {t('Gösterilen')}: <b>{visibleMalware.length}</b>
                         </span>
                         <span>
-                          {t('SÃ¼re')}: <b>{(malwareResult.durationMs / 1000).toFixed(1)} sn</b>
+                          {t('Süre')}: <b>{(malwareResult.durationMs / 1000).toFixed(1)} sn</b>
                         </span>
                       </div>
                       <div className="table-wrap">
                         <table>
                           <thead>
                             <tr>
-                              <th>{t('Motor sonuÃ§larÄ±')}</th>
+                              <th>{t('Motor sonuçları')}</th>
                               <th>{t('Taranan')}</th>
-                              <th>{t('Bulgu sayÄ±sÄ±')}</th>
+                              <th>{t('Bulgu sayısı')}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -4909,16 +4880,16 @@ export default function App() {
                         ))}
                         <input
                           className="search"
-                          placeholder={t('Bulgu araâ€¦')}
+                          placeholder={t('Bulgu ara…')}
                           value={malwareQuery}
                           onChange={(event) => setMalwareQuery(event.target.value)}
                         />
                         <button className="btn btn-small" disabled={!visibleMalware.length} onClick={() => exportMalwareReport('json')}>
-                          <UiIcon label="Rapor dÄ±ÅŸa aktar" />
+                          <UiIcon label="Rapor dışa aktar" />
                           {t('JSON raporu')}
                         </button>
                         <button className="btn btn-small" disabled={!visibleMalware.length} onClick={() => exportMalwareReport('txt')}>
-                          <UiIcon label="Rapor dÄ±ÅŸa aktar" />
+                          <UiIcon label="Rapor dışa aktar" />
                           {t('TXT raporu')}
                         </button>
                       </div>
@@ -4932,10 +4903,10 @@ export default function App() {
                           disabled={!selectedMalware.size || !!busy}
                           onClick={deleteSelectedFindings}
                         >
-                          <UiIcon label="KalÄ±cÄ± sil" />
-                          {t('KalÄ±cÄ± sil')}
+                          <UiIcon label="Kalıcı sil" />
+                          {t('Kalıcı sil')}
                         </button>
-                        <span className="muted small">{t('Dosya yolu olmayan bulgular iÅŸleme alÄ±nmaz.')}</span>
+                        <span className="muted small">{t('Dosya yolu olmayan bulgular işleme alınmaz.')}</span>
                       </div>
                       <div className="table-wrap">
                         <table>
@@ -4953,7 +4924,7 @@ export default function App() {
                                   }
                                 />
                               </th>
-                              <th>{t('Ã–nem')}</th>
+                              <th>{t('Önem')}</th>
                               <th>{t('Motor')}</th>
                               <th>{t('Bulgu')}</th>
                               <th>{t('Detay')}</th>
@@ -4976,11 +4947,11 @@ export default function App() {
                                   >
                                     {t(
                                       finding.severity === 'critical'
-                                        ? 'KRÄ°TÄ°K'
+                                        ? 'KRİTİK'
                                         : finding.severity === 'medium'
                                           ? 'ORTA'
                                           : finding.severity === 'low'
-                                            ? 'DÃ¼ÅŸÃ¼k'
+                                            ? 'Düşük'
                                             : 'Bilgi',
                                     )}
                                   </span>
@@ -5000,8 +4971,8 @@ export default function App() {
                                 <td colSpan={5} className="empty">
                                   {t(
                                     malwareFindings.length
-                                      ? 'FiltrelenmiÅŸ bulgu yok.'
-                                      : 'SeÃ§ilen motorlarda ÅŸÃ¼pheli bulgu bulunamadÄ±.',
+                                      ? 'Filtrelenmiş bulgu yok.'
+                                      : 'Seçilen motorlarda şüpheli bulgu bulunamadı.',
                                   )}
                                 </td>
                               </tr>
@@ -5011,18 +4982,18 @@ export default function App() {
                       </div>
                       <div className="filter-row">
                         <b>{t('Karantina')}</b>
-                        <span className="muted small">{t('Karantinadaki dosyalar geri yÃ¼klenebilir veya kalÄ±cÄ± silinebilir.')}</span>
+                        <span className="muted small">{t('Karantinadaki dosyalar geri yüklenebilir veya kalıcı silinebilir.')}</span>
                         <button className="btn btn-small" disabled={!selectedQuarantine.size || !!busy} onClick={restoreSelectedQuarantine}>
-                          <UiIcon label="Geri yÃ¼kle" />
-                          {t('Geri yÃ¼kle')}
+                          <UiIcon label="Geri yükle" />
+                          {t('Geri yükle')}
                         </button>
                         <button
                           className="btn btn-small btn-danger-ghost"
                           disabled={!selectedQuarantine.size || !!busy}
                           onClick={deleteSelectedQuarantine}
                         >
-                          <UiIcon label="KarantinayÄ± temizle" />
-                          {t('KarantinayÄ± temizle')}
+                          <UiIcon label="Karantinayı temizle" />
+                          {t('Karantinayı temizle')}
                         </button>
                       </div>
                       <div className="table-wrap">
@@ -5037,7 +5008,7 @@ export default function App() {
                                 />
                               </th>
                               <th>{t('Dosya')}</th>
-                              <th>{t('Ã–zgÃ¼n konum')}</th>
+                              <th>{t('Özgün konum')}</th>
                               <th>{t('Motor')}</th>
                               <th>{t('Karantina tarihi')}</th>
                               <th>{t('Boyut')}</th>
@@ -5087,7 +5058,7 @@ export default function App() {
                       </h2>
                       <p className="muted">
                         {t(
-                          'Kategoriler sabittir; Tara yalnÄ±zca boyutlarÄ± gÃ¼nceller. SeÃ§tiklerinizi temizleyin; kilitli dosyalar atlanÄ±r ve klasÃ¶rlerin kendisi silinmez.',
+                          'Kategoriler sabittir; Tara yalnızca boyutları günceller. Seçtiklerinizi temizleyin; kilitli dosyalar atlanır ve klasörlerin kendisi silinmez.',
                         )}
                       </p>
                     </div>
@@ -5095,7 +5066,7 @@ export default function App() {
                       <button
                         className="btn"
                         onClick={() =>
-                          void run(t('Disk taranÄ±yor'), async () => {
+                          void run(t('Disk taranıyor'), async () => {
                             setDiskTargets(await api.diskScan());
                             setDiskScanned(true);
                           })
@@ -5113,8 +5084,8 @@ export default function App() {
                             .catch((error: Error) => notify('error', error.message))
                         }
                       >
-                        <UiIcon label="Temizlik kaydÄ±nÄ± aÃ§" />
-                        {t('Temizlik kaydÄ±nÄ± aÃ§')}
+                        <UiIcon label="Temizlik kaydını aç" />
+                        {t('Temizlik kaydını aç')}
                       </button>
                       <button
                         className="btn btn-danger-ghost"
@@ -5122,16 +5093,16 @@ export default function App() {
                         onClick={() => {
                           const names = diskTargets.filter((item) => selectedDisk.has(item.key)).map((item) => item.name);
                           setConfirm({
-                            title: t('Disk temizleme onayÄ±'),
+                            title: t('Disk temizleme onayı'),
                             message: tf(
-                              '{names} kategorisi temizlenecek.\n\nBu iÅŸlem kalÄ±cÄ±dÄ±r. Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu seÃ§iliyse ÅŸu sÃ¼rÃ¼cÃ¼lerin kutusu boÅŸaltÄ±lacaktÄ±r: {drives}',
+                              '{names} kategorisi temizlenecek.\n\nBu işlem kalıcıdır. Geri Dönüşüm Kutusu seçiliyse şu sürücülerin kutusu boşaltılacaktır: {drives}',
                               {
                                 names: names.join(', '),
-                                drives: [...recycleDrives].join(', ') || t('sistem sÃ¼rÃ¼cÃ¼sÃ¼'),
+                                drives: [...recycleDrives].join(', ') || t('sistem sürücüsü'),
                               },
                             ),
                             options: [
-                              { label: t('VazgeÃ§'), value: 'cancel' },
+                              { label: t('Vazgeç'), value: 'cancel' },
                               { label: t('Temizle'), value: 'clean', kind: 'danger' },
                             ],
                             onChoose: (value) => {
@@ -5148,25 +5119,25 @@ export default function App() {
                           });
                         }}
                       >
-                        <UiIcon label="SeÃ§ilenleri temizle" />
-                        {t('SeÃ§ilenleri temizle')}
+                        <UiIcon label="Seçilenleri temizle" />
+                        {t('Seçilenleri temizle')}
                       </button>
                     </div>
                   </div>
                   {diskScanned && (
                     <div className="notice disk-scan-summary" aria-live="polite">
                       <div>
-                        <b>{tf('Tarama tamamlandÄ±: toplam {size} temizlenebilir alan bulundu.', { size: sizeText(diskTotalSize) })}</b>
+                        <b>{tf('Tarama tamamlandı: toplam {size} temizlenebilir alan bulundu.', { size: sizeText(diskTotalSize) })}</b>
                         <p className="muted">
-                          {tf('SeÃ§ili {count} kategori: {size}', { count: selectedDisk.size, size: sizeText(selectedDiskSize) })}
+                          {tf('Seçili {count} kategori: {size}', { count: selectedDisk.size, size: sizeText(selectedDiskSize) })}
                         </p>
                       </div>
                     </div>
                   )}
                   <div className="notice recycle-drives">
                     <div>
-                      <b>{t('Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu sÃ¼rÃ¼cÃ¼leri')}</b>
-                      <p className="muted">{t('Kutu boÅŸaltma iÅŸlemi yalnÄ±zca iÅŸaretli sÃ¼rÃ¼cÃ¼lerde uygulanÄ±r.')}</p>
+                      <b>{t('Geri Dönüşüm Kutusu sürücüleri')}</b>
+                      <p className="muted">{t('Kutu boşaltma işlemi yalnızca işaretli sürücülerde uygulanır.')}</p>
                     </div>
                     <div className="chips">
                       {drives.map((drive) => (
@@ -5193,7 +5164,7 @@ export default function App() {
                             />
                           </th>
                           <th>{t('Kategori')}</th>
-                          <th>{t('AÃ§Ä±klama')}</th>
+                          <th>{t('Açıklama')}</th>
                           <th>{t('Durum')}</th>
                           <th>{t('Boyut')}</th>
                         </tr>
@@ -5210,25 +5181,25 @@ export default function App() {
                             </td>
                             <td>
                               <b>{item.name}</b>
-                              {item.needsAdmin && <span className="badge badge-warn">{t('yÃ¶netici')}</span>}
+                              {item.needsAdmin && <span className="badge badge-warn">{t('yönetici')}</span>}
                             </td>
                             <td className="muted">{item.description}</td>
                             <td>
                               {item.available ? (
                                 <span className="badge badge-green">
-                                  {item.count ? tf('{count} Ã¶ÄŸe', { count: item.count }) : t('hazÄ±r')}
+                                  {item.count ? tf('{count} öğe', { count: item.count }) : t('hazır')}
                                 </span>
                               ) : (
                                 <span className="badge">{t('yok')}</span>
                               )}
                             </td>
-                            <td className="mono">{item.available ? sizeText(item.size) : 'â€”'}</td>
+                            <td className="mono">{item.available ? sizeText(item.size) : '—'}</td>
                           </tr>
                         ))}
                         {!diskTargets.length && (
                           <tr>
                             <td colSpan={5} className="empty">
-                              {t('Kategoriler yÃ¼kleniyorâ€¦')}
+                              {t('Kategoriler yükleniyor…')}
                             </td>
                           </tr>
                         )}
@@ -5243,24 +5214,24 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="SÃ¼rÃ¼cÃ¼ yÃ¶netimi" />
-                        {t('SÃ¼rÃ¼cÃ¼ yÃ¶netimi')}
+                        <UiIcon label="Sürücü yönetimi" />
+                        {t('Sürücü yönetimi')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'Kurulu sÃ¼rÃ¼cÃ¼ler listelenir; Windows Update Ã¼zerinden sÃ¼rÃ¼cÃ¼ gÃ¼ncellemeleri taranÄ±r. Kurulumdan Ã¶nce yedek alÄ±nabilir.',
+                          'Kurulu sürücüler listelenir; Windows Update üzerinden sürücü güncellemeleri taranır. Kurulumdan önce yedek alınabilir.',
                         )}
                       </p>
                     </div>
                     <div className="toolbar-actions">
-                      <button className="btn" onClick={() => void run(t('SÃ¼rÃ¼cÃ¼ler taranÄ±yor'), refreshDrivers)}>
+                      <button className="btn" onClick={() => void run(t('Sürücüler taranıyor'), refreshDrivers)}>
                         <UiIcon label="Tara" />
                         {t('Tara')}
                       </button>
                       <button
                         className="btn"
                         onClick={() =>
-                          void run(t('SÃ¼rÃ¼cÃ¼ler yedekleniyor'), async () => {
+                          void run(t('Sürücüler yedekleniyor'), async () => {
                             const result = await api.driversBackup();
                             notify(result.ok ? 'ok' : 'error', result.message);
                           })
@@ -5274,12 +5245,12 @@ export default function App() {
                         disabled={!driverScan?.updates.length || !selectedDrivers.size}
                         onClick={() => {
                           const chosen = driverScan?.updates.filter((item) => selectedDrivers.has(item.id)) ?? [];
-                          void run(tf('{count} sÃ¼rÃ¼cÃ¼ gÃ¼ncelleniyor', { count: chosen.length }), async () => {
+                          void run(tf('{count} sürücü güncelleniyor', { count: chosen.length }), async () => {
                             if (
                               !(await ensureRestorePoint()) &&
                               !window.confirm(
                                 t(
-                                  'Geri yÃ¼kleme noktasÄ± oluÅŸturulamadÄ±. SÃ¼rÃ¼cÃ¼ gÃ¼ncellemelerine yine de devam etmek istiyor musunuz?',
+                                  'Geri yükleme noktası oluşturulamadı. Sürücü güncellemelerine yine de devam etmek istiyor musunuz?',
                                 ),
                               )
                             ) {
@@ -5290,39 +5261,39 @@ export default function App() {
                               driverBackupBefore,
                             );
                             const ok = results.filter((result) => result.ok).length;
-                            notify(ok ? 'ok' : 'error', tf('{ok}/{total} gÃ¼ncelleme tamamlandÄ±.', { ok, total: results.length }));
+                            notify(ok ? 'ok' : 'error', tf('{ok}/{total} güncelleme tamamlandı.', { ok, total: results.length }));
                             if (results.some((result) => result.rebootRequired))
-                              notify('info', t('DeÄŸiÅŸikliklerin tamamlanmasÄ± iÃ§in yeniden baÅŸlatma gerekiyor.'));
+                              notify('info', t('Değişikliklerin tamamlanması için yeniden başlatma gerekiyor.'));
                             await refreshDrivers();
                           });
                         }}
                       >
-                        <UiIcon label="SeÃ§ilenleri kur" />
-                        {t('SeÃ§ilenleri kur')}
+                        <UiIcon label="Seçilenleri kur" />
+                        {t('Seçilenleri kur')}
                       </button>
                     </div>
                   </div>
                   {driverScan && (
                     <div className="stat-strip">
                       <span>
-                        {t('Kurulu sÃ¼rÃ¼cÃ¼')}: <b>{driverScan.installed.length}</b>
+                        {t('Kurulu sürücü')}: <b>{driverScan.installed.length}</b>
                       </span>
                       <span className="danger-text">
-                        {t('GÃ¼ncellemeler')}: <b>{driverScan.updates.length}</b>
+                        {t('Güncellemeler')}: <b>{driverScan.updates.length}</b>
                       </span>
                       <span>
-                        {t('YÃ¶netici')}: <b>{t(driverScan.isAdmin ? 'evet' : 'hayÄ±r')}</b>
+                        {t('Yönetici')}: <b>{t(driverScan.isAdmin ? 'evet' : 'hayır')}</b>
                       </span>
                     </div>
                   )}
                   <div className="card">
                     <div className="card-top">
-                      <span className="card-label">{t('Kurulum seÃ§enekleri')}</span>
+                      <span className="card-label">{t('Kurulum seçenekleri')}</span>
                     </div>
                     <label className="toggle-row" style={{ borderBottom: 'none', padding: '4px 0' }}>
                       <span>
-                        <strong>{t('Kurulumdan Ã¶nce sÃ¼rÃ¼cÃ¼ yedeÄŸi al')}</strong>
-                        <small>{t('Windows DISM ile tÃ¼m sÃ¼rÃ¼cÃ¼ler yedeklenir; yedek alÄ±namazsa kurulum yine devam eder.')}</small>
+                        <strong>{t('Kurulumdan önce sürücü yedeği al')}</strong>
+                        <small>{t('Windows DISM ile tüm sürücüler yedeklenir; yedek alınamazsa kurulum yine devam eder.')}</small>
                       </span>
                       <input
                         type="checkbox"
@@ -5334,8 +5305,8 @@ export default function App() {
                   </div>
                   <div className="card">
                     <h3>
-                      <UiIcon label="GÃ¼ncellemeler" />
-                      {t('GÃ¼ncellemeler')}
+                      <UiIcon label="Güncellemeler" />
+                      {t('Güncellemeler')}
                     </h3>
                     <div className="table-wrap">
                       <table>
@@ -5350,12 +5321,12 @@ export default function App() {
                                 }
                               />
                             </th>
-                            <th>{t('BaÅŸlÄ±k')}</th>
-                            <th>{t('Ãœretici / Model')}</th>
-                            <th>{t('SÃ¼rÃ¼m')}</th>
+                            <th>{t('Başlık')}</th>
+                            <th>{t('Üretici / Model')}</th>
+                            <th>{t('Sürüm')}</th>
                             <th>{t('Boyut')}</th>
-                            <th>{t('Yeniden baÅŸlatma')}</th>
-                            <th className="col-actions">{t('Ä°ÅŸlem')}</th>
+                            <th>{t('Yeniden başlatma')}</th>
+                            <th className="col-actions">{t('İşlem')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -5373,23 +5344,23 @@ export default function App() {
                                 {item.mandatory && <span className="badge badge-warn">{t('zorunlu')}</span>}
                                 {item.downloaded && <span className="badge badge-green">{t('indirildi')}</span>}
                               </td>
-                              <td>{[item.manufacturer, item.model].filter(Boolean).join(' / ') || 'â€”'}</td>
-                              <td className="mono">{item.version || 'â€”'}</td>
+                              <td>{[item.manufacturer, item.model].filter(Boolean).join(' / ') || '—'}</td>
+                              <td className="mono">{item.version || '—'}</td>
                               <td className="mono">{sizeText(item.size)}</td>
                               <td>{item.reboot}</td>
                               <td className="col-actions">
                                 <button
                                   className="link-btn"
                                   onClick={() =>
-                                    void run(t('SÃ¼rÃ¼cÃ¼ indiriliyor'), async () => {
+                                    void run(t('Sürücü indiriliyor'), async () => {
                                       const results = await api.driversDownload([item.id]);
-                                      notify(results[0]?.ok ? 'ok' : 'error', results[0]?.message ?? t('Ä°ndirme sonucu alÄ±namadÄ±.'));
+                                      notify(results[0]?.ok ? 'ok' : 'error', results[0]?.message ?? t('İndirme sonucu alınamadı.'));
                                       await refreshDrivers();
                                     })
                                   }
                                 >
-                                  <UiIcon label="Ä°ndir" />
-                                  {t('Ä°ndir')}
+                                  <UiIcon label="İndir" />
+                                  {t('İndir')}
                                 </button>
                               </td>
                             </tr>
@@ -5397,7 +5368,7 @@ export default function App() {
                           {!driverScan?.updates.length && (
                             <tr>
                               <td colSpan={7} className="empty">
-                                {t('SÃ¼rÃ¼cÃ¼ gÃ¼ncellemesi bulunamadÄ±. Yeniden taramak iÃ§in â€œTaraâ€ dÃ¼ÄŸmesine basÄ±n.')}
+                                {t('Sürücü güncellemesi bulunamadı. Yeniden taramak için “Tara” düğmesine basın.')}
                               </td>
                             </tr>
                           )}
@@ -5408,12 +5379,12 @@ export default function App() {
                   <div className="card">
                     <div className="toolbar">
                       <h3>
-                        <UiIcon label="Kurulu sÃ¼rÃ¼cÃ¼ler" />
-                        {t('Kurulu sÃ¼rÃ¼cÃ¼ler')}
+                        <UiIcon label="Kurulu sürücüler" />
+                        {t('Kurulu sürücüler')}
                       </h3>
                       <input
                         className="search"
-                        placeholder={t('SÃ¼rÃ¼cÃ¼ araâ€¦')}
+                        placeholder={t('Sürücü ara…')}
                         value={driverQuery}
                         onChange={(event) => setDriverQuery(event.target.value)}
                       />
@@ -5423,12 +5394,12 @@ export default function App() {
                         <thead>
                           <tr>
                             <th>{t('Cihaz')}</th>
-                            <th>{t('Ãœretici')}</th>
-                            <th>{t('SaÄŸlayÄ±cÄ±')}</th>
-                            <th>{t('SÃ¼rÃ¼m')}</th>
+                            <th>{t('Üretici')}</th>
+                            <th>{t('Sağlayıcı')}</th>
+                            <th>{t('Sürüm')}</th>
                             <th>{t('Tarih')}</th>
-                            <th>{t('SÄ±nÄ±f')}</th>
-                            <th>{t('Ä°mza')}</th>
+                            <th>{t('Sınıf')}</th>
+                            <th>{t('İmza')}</th>
                             <th>{t('Durum')}</th>
                           </tr>
                         </thead>
@@ -5438,25 +5409,25 @@ export default function App() {
                               <td>
                                 <b>{item.device}</b>
                               </td>
-                              <td>{item.manufacturer || 'â€”'}</td>
-                              <td>{item.provider || 'â€”'}</td>
-                              <td className="mono">{item.version || 'â€”'}</td>
-                              <td className="mono">{item.date || 'â€”'}</td>
-                              <td>{item.deviceClass || 'â€”'}</td>
+                              <td>{item.manufacturer || '—'}</td>
+                              <td>{item.provider || '—'}</td>
+                              <td className="mono">{item.version || '—'}</td>
+                              <td className="mono">{item.date || '—'}</td>
+                              <td>{item.deviceClass || '—'}</td>
                               <td>
                                 {item.signed ? (
-                                  <span className="badge badge-green">{t('imzalÄ±')}</span>
+                                  <span className="badge badge-green">{t('imzalı')}</span>
                                 ) : (
-                                  <span className="badge badge-warn">{t('imzasÄ±z')}</span>
+                                  <span className="badge badge-warn">{t('imzasız')}</span>
                                 )}
                               </td>
-                              <td>{item.status || 'â€”'}</td>
+                              <td>{item.status || '—'}</td>
                             </tr>
                           ))}
                           {!filteredDrivers.length && (
                             <tr>
                               <td colSpan={8} className="empty">
-                                {t('Kurulu sÃ¼rÃ¼cÃ¼ bulunamadÄ± veya henÃ¼z taranmadÄ±.')}
+                                {t('Kurulu sürücü bulunamadı veya henüz taranmadı.')}
                               </td>
                             </tr>
                           )}
@@ -5472,19 +5443,19 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="Uygulama KÃ¼tÃ¼phanesi" />
-                        {t('Uygulama KÃ¼tÃ¼phanesi')}
+                        <UiIcon label="Uygulama Kütüphanesi" />
+                        {t('Uygulama Kütüphanesi')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'HazÄ±r kitlerle toplu seÃ§im yapabilir veya kutucuÄŸa tÄ±klayarak uygulamayÄ± seÃ§ebilirsiniz; saÄŸdaki listeden kurulumu yÃ¶netin.',
+                          'Hazır kitlerle toplu seçim yapabilir veya kutucuğa tıklayarak uygulamayı seçebilirsiniz; sağdaki listeden kurulumu yönetin.',
                         )}
                       </p>
                     </div>
                     <div className="toolbar-actions">
                       <input
                         className="search"
-                        placeholder={t('YazÄ±lÄ±m araâ€¦')}
+                        placeholder={t('Yazılım ara…')}
                         value={recQuery}
                         onChange={(event) => setRecQuery(event.target.value)}
                       />
@@ -5495,14 +5466,14 @@ export default function App() {
                     onChange={setRecSource}
                     statuses={managerStatus}
                     t={t}
-                    title={t('Paket yÃ¶neticisi')}
+                    title={t('Paket yöneticisi')}
                     titleIcon="Settings"
                     compact
                   />
                   <CategoryDock
                     value={recCategory}
                     onChange={setRecCategory}
-                    categories={['TÃ¼mÃ¼', ...CATEGORIES]}
+                    categories={['Tümü', ...CATEGORIES]}
                     t={(text) => catalogText(t(text), lang)}
                     compact
                   />
@@ -5510,10 +5481,10 @@ export default function App() {
                     <div className="kit-head">
                       <h3 id="kit-heading">
                         <UiIcon icon="Boxes" />
-                        {t('HazÄ±r kitler')}
+                        {t('Hazır kitler')}
                       </h3>
                       <p className="muted">
-                        {t('Bir kit seÃ§ildiÄŸinde uygulamalarÄ± saÄŸdaki listeye ekler; kurulum iÃ§in onayÄ±nÄ±z istenir.')}
+                        {t('Bir kit seçildiğinde uygulamaları sağdaki listeye ekler; kurulum için onayınız istenir.')}
                       </p>
                     </div>
                     <div className="kit-grid">
@@ -5527,7 +5498,7 @@ export default function App() {
                             className={`kit-card ${added ? 'added' : ''}`}
                             aria-pressed={added}
                             disabled={added || !items.length}
-                            aria-label={added ? t('Eklendi') : tf('{kit} kitini seÃ§ime ekle', { kit: t(kit.name) })}
+                            aria-label={added ? t('Eklendi') : tf('{kit} kitini seçime ekle', { kit: t(kit.name) })}
                             onClick={() => addKitToSelection(kit)}
                           >
                             <span className="kit-icon">
@@ -5580,7 +5551,7 @@ export default function App() {
                                   <div className="software-title">
                                     <b>{catalogText(item.name, lang)}</b>
                                     <small>
-                                      {catalogText(item.category, lang)} Â· {sourceLabel(item.source)}
+                                      {catalogText(item.category, lang)} · {sourceLabel(item.source)}
                                     </small>
                                   </div>
                                   <input
@@ -5617,14 +5588,14 @@ export default function App() {
                           })}
                         </Fragment>
                       ))}
-                      {!filteredRecommended.length && <p className="empty">{t('Kriterlere uygun yazÄ±lÄ±m yok.')}</p>}
+                      {!filteredRecommended.length && <p className="empty">{t('Kriterlere uygun yazılım yok.')}</p>}
                     </div>
                     <aside className={`library-selection${selectedRecommended.length ? ' has-selection' : ''}`}>
                       <h3>
-                        <UiIcon label="SeÃ§ilen uygulamalar" />
-                        {t('SeÃ§ilen uygulamalar')}
+                        <UiIcon label="Seçilen uygulamalar" />
+                        {t('Seçilen uygulamalar')}
                       </h3>
-                      <p className="muted">{t('Kurulum iÃ§in aÅŸaÄŸÄ±daki uygulamalar seÃ§ildi.')}</p>
+                      <p className="muted">{t('Kurulum için aşağıdaki uygulamalar seçildi.')}</p>
                       {selectedRecommended.length ? (
                         <ul className="selected-list">
                           {selectedRecommended.map((item) => (
@@ -5634,21 +5605,21 @@ export default function App() {
                                 <span className="selected-name">{catalogText(item.name, lang)}</span>
                               </span>
                               <button className="btn btn-small" onClick={() => toggle(setSelectedRec, recKey(item))}>
-                                {t('KaldÄ±r')}
+                                {t('Kaldır')}
                               </button>
                             </li>
                           ))}
                         </ul>
                       ) : (
-                        <p className="empty">{t('HenÃ¼z uygulama seÃ§ilmedi.')}</p>
+                        <p className="empty">{t('Henüz uygulama seçilmedi.')}</p>
                       )}
                       <button
                         className="btn btn-primary library-install"
                         disabled={installing || !selectedRecommended.length}
                         onClick={() => void installSoftware(selectedRecommended)}
                       >
-                        <UiIcon label="YÃ¼kle" />
-                        {installing ? t('Kuruluyorâ€¦') : t('YÃ¼kle')}
+                        <UiIcon label="Yükle" />
+                        {installing ? t('Kuruluyor…') : t('Yükle')}
                       </button>
                       {failedInstallItems.length > 0 && (
                         <button
@@ -5657,7 +5628,7 @@ export default function App() {
                           onClick={() => void installSoftware(failedInstallItems)}
                         >
                           <UiIcon label="Yeniden dene" />
-                          {tf('BaÅŸarÄ±sÄ±zlarÄ± yeniden kur ({count})', { count: failedInstallItems.length })}
+                          {tf('Başarısızları yeniden kur ({count})', { count: failedInstallItems.length })}
                         </button>
                       )}
                     </aside>
@@ -5670,12 +5641,12 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="KayÄ±t defteri taramasÄ±" />
-                        {t('KayÄ±t defteri taramasÄ±')}
+                        <UiIcon label="Kayıt defteri taraması" />
+                        {t('Kayıt defteri taraması')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'Dokuz kapsam salt okunur taranÄ±r. YalnÄ±zca kanÄ±tlanmÄ±ÅŸ bozuk Uninstall/App Paths girdileri zorunlu .reg yedek ve aÃ§Ä±k onayla silinebilir; UserChoice, COM, servis ve referans kayÄ±tlarÄ±na dokunulmaz.',
+                          'Dokuz kapsam salt okunur taranır. Yalnızca kanıtlanmış bozuk Uninstall/App Paths girdileri zorunlu .reg yedek ve açık onayla silinebilir; UserChoice, COM, servis ve referans kayıtlarına dokunulmaz.',
                         )}
                       </p>
                     </div>
@@ -5683,7 +5654,7 @@ export default function App() {
                       <button
                         className="btn"
                         onClick={() =>
-                          void run(t('KayÄ±t defteri taranÄ±yor'), async () => {
+                          void run(t('Kayıt defteri taranıyor'), async () => {
                             const result = await api.registryScan(regScopes);
                             setRegIssues(result.issues);
                             setRegStats(result.stats);
@@ -5703,8 +5674,8 @@ export default function App() {
                             .catch((error: Error) => notify('error', error.message));
                         }}
                       >
-                        <UiIcon label="Yedek klasÃ¶rÃ¼nÃ¼ aÃ§" />
-                        {t('Yedek klasÃ¶rÃ¼nÃ¼ aÃ§')}
+                        <UiIcon label="Yedek klasörünü aç" />
+                        {t('Yedek klasörünü aç')}
                       </button>
                       <button
                         className="btn btn-small"
@@ -5739,22 +5710,22 @@ export default function App() {
                           const chosenForConfirm = regIssues.filter((issue) => selectedReg.has(regKey(issue)) && issue.fixable);
                           const systemCount = chosenForConfirm.filter((issue) => issue.system).length;
                           const warning = systemCount
-                            ? `\n${tf('DÄ°KKAT: SeÃ§ilenlerden {count} tanesi sistem/korumalÄ± bileÅŸendir. Yedek alÄ±nmadan silinmez.', { count: systemCount })}`
+                            ? `\n${tf('DİKKAT: Seçilenlerden {count} tanesi sistem/korumalı bileşendir. Yedek alınmadan silinmez.', { count: systemCount })}`
                             : '';
                           setConfirm({
-                            title: t('KayÄ±t girdilerini sil'),
+                            title: t('Kayıt girdilerini sil'),
                             message:
                               tf(
-                                '{count} bozuk girdi silinecek. Her girdi iÃ§in Ã¶nce yedek alÄ±nacak; yedek alÄ±namazsa girdi silinmeyecek.\nYedekler: %LOCALAPPDATA%\\ParsSistemYoneticisi\\registry_backups',
+                                '{count} bozuk girdi silinecek. Her girdi için önce yedek alınacak; yedek alınamazsa girdi silinmeyecek.\nYedekler: %LOCALAPPDATA%\\ParsSistemYoneticisi\\registry_backups',
                                 { count: chosenForConfirm.length },
                               ) + warning,
                             options: [
-                              { label: t('VazgeÃ§'), value: 'cancel' },
+                              { label: t('Vazgeç'), value: 'cancel' },
                               { label: t('Yedekle ve sil'), value: 'delete', kind: 'danger' },
                             ],
                             onChoose: (value) => {
                               if (value !== 'delete') return;
-                              void run(t('KayÄ±t girdileri siliniyor'), async () => {
+                              void run(t('Kayıt girdileri siliniyor'), async () => {
                                 const chosen = regIssues.filter((issue) => selectedReg.has(regKey(issue)) && issue.fixable);
                                 const results = await api.registryDelete(chosen);
                                 const ok = results.filter((result) => result.ok).length;
@@ -5768,8 +5739,8 @@ export default function App() {
                           });
                         }}
                       >
-                        <UiIcon label="SeÃ§ilenleri sil" />
-                        {t('SeÃ§ilenleri sil')}
+                        <UiIcon label="Seçilenleri sil" />
+                        {t('Seçilenleri sil')}
                       </button>
                     </div>
                   </div>
@@ -5795,9 +5766,9 @@ export default function App() {
                     <span className="muted small">{t('Filtre')}:</span>
                     {(
                       [
-                        ['all', 'TÃ¼mÃ¼'],
+                        ['all', 'Tümü'],
                         ['broken', 'Bozuk'],
-                        ['warning', 'GÃ¼venlik uyarÄ±sÄ±'],
+                        ['warning', 'Güvenlik uyarısı'],
                         ['critical', 'Sistem kritik'],
                       ] as const
                     ).map(([value, label]) => (
@@ -5814,16 +5785,16 @@ export default function App() {
                   {regStats && (
                     <div className="stat-strip">
                       <span>
-                        {t('Ä°ncelenen')}: <b>{regStats.scanned}</b>
+                        {t('İncelenen')}: <b>{regStats.scanned}</b>
                       </span>
                       <span>
                         {t('Bulgular')}: <b>{regStats.findings}</b>
                       </span>
                       <span>
-                        {t('KorumalÄ± sistem girdisi')}: <b>{regStats.protected}</b>
+                        {t('Korumalı sistem girdisi')}: <b>{regStats.protected}</b>
                       </span>
                       <span>
-                        {t('Sistem bileÅŸeni')}: <b>{regStats.system}</b>
+                        {t('Sistem bileşeni')}: <b>{regStats.system}</b>
                       </span>
                       <span className="danger-text">
                         {t('Bozuk')}: <b>{regStats.broken}</b>
@@ -5833,11 +5804,11 @@ export default function App() {
                   {regIssues.length > 0 && (
                     <p className="muted small">
                       {regIssues.some((issue) => issue.fixable)
-                        ? tf('{total} bulgu Â· {fixable} tanesi yedekli silmeye uygun; yalnÄ±zca bunlar seÃ§ilebilir.', {
+                        ? tf('{total} bulgu · {fixable} tanesi yedekli silmeye uygun; yalnızca bunlar seçilebilir.', {
                             total: regIssues.length,
                             fixable: regIssues.filter((issue) => issue.fixable).length,
                           })
-                        : tf('{total} bulgu salt rapordur; gÃ¼venli silmeye uygun girdi yok. Tikler bu yÃ¼zden devre dÄ±ÅŸÄ±.', {
+                        : tf('{total} bulgu salt rapordur; güvenli silmeye uygun girdi yok. Tikler bu yüzden devre dışı.', {
                             total: regIssues.length,
                           })}
                     </p>
@@ -5868,9 +5839,9 @@ export default function App() {
                           <th>{t('Risk')}</th>
                           <th>{t('Uygulama')}</th>
                           <th>{t('Sorun')}</th>
-                          <th>{t('Ã–neri')}</th>
+                          <th>{t('Öneri')}</th>
                           <th>{t('Detay')}</th>
-                          <th>{t('KÃ¶k')}</th>
+                          <th>{t('Kök')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -5901,13 +5872,13 @@ export default function App() {
                               </td>
                               <td>
                                 <b>{issue.name}</b>
-                                {issue.system && <span className="badge badge-warn">{t('SÄ°STEM')}</span>}
+                                {issue.system && <span className="badge badge-warn">{t('SİSTEM')}</span>}
                               </td>
                               <td>
                                 <span className="badge badge-warn">{t(issue.reason)}</span>
                                 {issue.signature && <span className="badge">{issue.signature}</span>}
                               </td>
-                              <td className="small">{issue.recommendation ? t(issue.recommendation) : 'â€”'}</td>
+                              <td className="small">{issue.recommendation ? t(issue.recommendation) : '—'}</td>
                               <td className="mono small" title={issue.detail}>
                                 {issue.detail}
                               </td>
@@ -5928,7 +5899,7 @@ export default function App() {
                     </table>
                   </div>
                   <p className="muted small">
-                    {t('Rapor dÄ±ÅŸa aktarÄ±mÄ± yalnÄ±zca kanÄ±t kaydÄ±dÄ±r; .reg yedeklerinin yerine geÃ§mez.')}
+                    {t('Rapor dışa aktarımı yalnızca kanıt kaydıdır; .reg yedeklerinin yerine geçmez.')}
                   </p>
                 </section>
               )}
@@ -5938,12 +5909,12 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="ZamanlanmÄ±ÅŸ temizlik" />
-                        {t('ZamanlanmÄ±ÅŸ temizlik')}
+                        <UiIcon label="Zamanlanmış temizlik" />
+                        {t('Zamanlanmış temizlik')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'Temizlik, gÃ¼ncelleme taramasÄ± ve paket yedeÄŸi planlarÄ±nÄ± etkinleÅŸtirin; gÃ¶revler uygulama aÃ§Ä±kken belirtilen saatte Ã§alÄ±ÅŸÄ±r. Geri dÃ¶nÃ¼ÅŸÃ¼m kutusu hiÃ§bir temizlik planÄ±na dahil edilmez, gÃ¼ncellemeler zamanlanmÄ±ÅŸ taramada otomatik kurulmaz.',
+                          'Temizlik, güncelleme taraması ve paket yedeği planlarını etkinleştirin; görevler uygulama açıkken belirtilen saatte çalışır. Geri dönüşüm kutusu hiçbir temizlik planına dahil edilmez, güncellemeler zamanlanmış taramada otomatik kurulmaz.',
                         )}
                       </p>
                     </div>
@@ -5974,7 +5945,7 @@ export default function App() {
                         </div>
                         <Toggle
                           label={t('Etkin')}
-                          hint={t('ZamanlayÄ±cÄ± yalnÄ±zca etkin planlarÄ± Ã§alÄ±ÅŸtÄ±rÄ±r.')}
+                          hint={t('Zamanlayıcı yalnızca etkin planları çalıştırır.')}
                           checked={task.enabled}
                           onChange={(value) => updateSchedule(task.id, { enabled: value })}
                         />
@@ -5991,13 +5962,13 @@ export default function App() {
                         {(task.kind === 'weekly-full' || task.kind === 'package-backup') && (
                           <div className="setting-row compact">
                             <div>
-                              <strong>{t('HaftanÄ±n gÃ¼nÃ¼')}</strong>
+                              <strong>{t('Haftanın günü')}</strong>
                             </div>
                             <select
                               value={task.dayOfWeek ?? 0}
                               onChange={(event) => updateSchedule(task.id, { dayOfWeek: Number(event.target.value) })}
                             >
-                              {['Pazar', 'Pazartesi', 'SalÄ±', 'Ã‡arÅŸamba', 'PerÅŸembe', 'Cuma', 'Cumartesi'].map((day, index) => (
+                              {['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'].map((day, index) => (
                                 <option key={day} value={index}>
                                   {t(day)}
                                 </option>
@@ -6008,7 +5979,7 @@ export default function App() {
                         {task.kind === 'monthly-deep' && (
                           <div className="setting-row compact">
                             <div>
-                              <strong>{t('AyÄ±n gÃ¼nÃ¼')}</strong>
+                              <strong>{t('Ayın günü')}</strong>
                             </div>
                             <input
                               type="number"
@@ -6024,7 +5995,7 @@ export default function App() {
                         {task.kind === 'custom' && (
                           <div className="setting-row compact">
                             <div>
-                              <strong>{t('AralÄ±k (gÃ¼n)')}</strong>
+                              <strong>{t('Aralık (gün)')}</strong>
                             </div>
                             <input
                               type="number"
@@ -6039,30 +6010,30 @@ export default function App() {
                         )}
                         <dl className="summary compact">
                           <div>
-                            <dt>{t('Son Ã§alÄ±ÅŸma')}</dt>
-                            <dd className="small">{task.lastRun ? new Date(task.lastRun).toLocaleString() : 'â€”'}</dd>
+                            <dt>{t('Son çalışma')}</dt>
+                            <dd className="small">{task.lastRun ? new Date(task.lastRun).toLocaleString() : '—'}</dd>
                           </div>
                           <div>
-                            <dt>{t('Sonraki Ã§alÄ±ÅŸma')}</dt>
-                            <dd className="small">{task.nextRun ? new Date(task.nextRun).toLocaleString() : 'â€”'}</dd>
+                            <dt>{t('Sonraki çalışma')}</dt>
+                            <dd className="small">{task.nextRun ? new Date(task.nextRun).toLocaleString() : '—'}</dd>
                           </div>
                         </dl>
                         <button
                           className="btn"
                           onClick={() =>
-                            void run(tf('{name} Ã§alÄ±ÅŸtÄ±rÄ±lÄ±yor', { name: t(task.name) }), async () => {
+                            void run(tf('{name} çalıştırılıyor', { name: t(task.name) }), async () => {
                               const result = await api.scheduleRun(task);
                               notify(result.ran ? 'ok' : 'error', t(result.message));
                               setSchedules(await api.scheduleList());
                             })
                           }
                         >
-                          <UiIcon label="Åimdi Ã§alÄ±ÅŸtÄ±r" />
-                          {t('Åimdi Ã§alÄ±ÅŸtÄ±r')}
+                          <UiIcon label="Şimdi çalıştır" />
+                          {t('Şimdi çalıştır')}
                         </button>
                       </div>
                     ))}
-                    {!schedules.length && <p className="empty">{t('Zamanlama listesi yÃ¼klenemedi.')}</p>}
+                    {!schedules.length && <p className="empty">{t('Zamanlama listesi yüklenemedi.')}</p>}
                   </div>
                 </section>
               )}
@@ -6077,7 +6048,7 @@ export default function App() {
                       </h2>
                       <p className="muted">
                         {t(
-                          'TÃ¼m paket kaynaklarÄ±nda (winget, Chocolatey, npm, Scoop, pip, uv, Bun, .NET Tool, PSGallery) arama yapÄ±n; indirin veya doÄŸrudan kurun.',
+                          'Tüm paket kaynaklarında (winget, Chocolatey, npm, Scoop, pip, uv, Bun, .NET Tool, PSGallery) arama yapın; indirin veya doğrudan kurun.',
                         )}
                       </p>
                     </div>
@@ -6087,14 +6058,14 @@ export default function App() {
                     onSubmit={(event) => {
                       event.preventDefault();
                       if (!searchQuery.trim()) return;
-                      void run(t('Katalogda aranÄ±yor'), async () => {
+                      void run(t('Katalogda aranıyor'), async () => {
                         setSearchResults(await api.packageSearch(searchQuery.trim()));
                       });
                     }}
                   >
                     <input
                       className="search big"
-                      placeholder={t('Ã–rn. firefox, vscode, 7zipâ€¦')}
+                      placeholder={t('Örn. firefox, vscode, 7zip…')}
                       value={searchQuery}
                       onChange={(event) => setSearchQuery(event.target.value)}
                     />
@@ -6109,9 +6080,9 @@ export default function App() {
                         <tr>
                           <th>{t('Uygulama')}</th>
                           <th>{t('Kimlik')}</th>
-                          <th>{t('SÃ¼rÃ¼m')}</th>
+                          <th>{t('Sürüm')}</th>
                           <th>{t('Kaynak')}</th>
-                          <th className="col-actions">{t('Ä°ÅŸlem')}</th>
+                          <th className="col-actions">{t('İşlem')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -6124,7 +6095,7 @@ export default function App() {
                               </div>
                             </td>
                             <td className="mono">{pkg.ident}</td>
-                            <td>{pkg.version || 'â€”'}</td>
+                            <td>{pkg.version || '—'}</td>
                             <td>{pkg.source || 'winget'}</td>
                             <td className="col-actions">
                               <div className="row-actions">
@@ -6134,14 +6105,14 @@ export default function App() {
                                 <button
                                   className="link-btn"
                                   onClick={() =>
-                                    void run(t('Ä°ndiriliyor'), async () => {
+                                    void run(t('İndiriliyor'), async () => {
                                       const result = await api.wingetDownload(pkg.ident);
                                       notify(result.ok ? 'ok' : 'info', result.message);
                                     })
                                   }
                                 >
-                                  <UiIcon label="Ä°ndir" />
-                                  {t('Ä°ndir')}
+                                  <UiIcon label="İndir" />
+                                  {t('İndir')}
                                 </button>
                                 <button
                                   className="link-btn primary"
@@ -6175,12 +6146,12 @@ export default function App() {
                 <section className="page narrow">
                   <div className="card settings-card">
                     <h2>
-                      <UiIcon label="SaÄŸ tÄ±k menÃ¼sÃ¼" />
-                      {t('SaÄŸ tÄ±k menÃ¼sÃ¼')}
+                      <UiIcon label="Sağ tık menüsü" />
+                      {t('Sağ tık menüsü')}
                     </h2>
                     <p className="muted small">
                       {t(
-                        'Windows 10 ve Windows 11 saÄŸ tÄ±k menÃ¼leri arasÄ±nda geÃ§iÅŸ yapÄ±n. DeÄŸiÅŸiklik oturum aÃ§an kullanÄ±cÄ±ya Ã¶zgÃ¼dÃ¼r.',
+                        'Windows 10 ve Windows 11 sağ tık menüleri arasında geçiş yapın. Değişiklik oturum açan kullanıcıya özgüdür.',
                       )}
                     </p>
                     <div className="setting-row">
@@ -6188,16 +6159,16 @@ export default function App() {
                         <strong>{t('Mevcut stil')}</strong>
                         <small>
                           {contextMenu?.style === 'windows10'
-                            ? t('Klasik menÃ¼ (Windows 10)')
+                            ? t('Klasik menü (Windows 10)')
                             : contextMenu?.style === 'windows11'
-                              ? t('Modern menÃ¼ (Windows 11)')
-                              : t('AlgÄ±lanamadÄ±')}
+                              ? t('Modern menü (Windows 11)')
+                              : t('Algılanamadı')}
                         </small>
                       </div>
                       <span
                         className={`badge ${contextMenu?.style === 'windows10' ? 'badge-green' : contextMenu?.style === 'windows11' ? 'badge-danger' : ''}`}
                       >
-                        {contextMenu?.style === 'windows10' ? 'Windows 10' : contextMenu?.style === 'windows11' ? 'Windows 11' : 'â€”'}
+                        {contextMenu?.style === 'windows10' ? 'Windows 10' : contextMenu?.style === 'windows11' ? 'Windows 11' : '—'}
                       </span>
                     </div>
                     <div className="row-actions">
@@ -6206,28 +6177,28 @@ export default function App() {
                         disabled={contextMenu?.style === 'windows10'}
                         onClick={() => applyContextMenuStyle('windows10')}
                       >
-                        <UiIcon label="Windows 10 saÄŸ tÄ±k menÃ¼sÃ¼ne geÃ§" />
-                        {t('Windows 10 saÄŸ tÄ±k menÃ¼sÃ¼ne geÃ§')}
+                        <UiIcon label="Windows 10 sağ tık menüsüne geç" />
+                        {t('Windows 10 sağ tık menüsüne geç')}
                       </button>
                       <button
                         className="btn"
                         disabled={contextMenu?.style === 'windows11'}
                         onClick={() => applyContextMenuStyle('windows11')}
                       >
-                        <UiIcon label="Windows 11 menÃ¼sÃ¼ne geÃ§" />
-                        {t('Windows 11 menÃ¼sÃ¼ne geÃ§')}
+                        <UiIcon label="Windows 11 menüsüne geç" />
+                        {t('Windows 11 menüsüne geç')}
                       </button>
                     </div>
                   </div>
 
                   <div className="card settings-card">
                     <h2>
-                      <UiIcon label="SaÄŸ tÄ±k menÃ¼sÃ¼ eklentileri" />
-                      {t('SaÄŸ tÄ±k menÃ¼sÃ¼ eklentileri')}
+                      <UiIcon label="Sağ tık menüsü eklentileri" />
+                      {t('Sağ tık menüsü eklentileri')}
                     </h2>
                     <p className="muted small">
                       {t(
-                        'WinRAR, 7-Zip ve benzeri programlarÄ±n Gezgin saÄŸ tÄ±k menÃ¼sÃ¼ne eklediÄŸi girdileri buradan kapatabilirsiniz. Her deÄŸiÅŸiklikten Ã¶nce .reg yedeÄŸi alÄ±nÄ±r.',
+                        'WinRAR, 7-Zip ve benzeri programların Gezgin sağ tık menüsüne eklediği girdileri buradan kapatabilirsiniz. Her değişiklikten önce .reg yedeği alınır.',
                       )}
                     </p>
                     <div className="table-wrap">
@@ -6236,9 +6207,9 @@ export default function App() {
                           <tr>
                             <th>{t('Eklenti')}</th>
                             <th>{t('Konum')}</th>
-                            <th>{t('TÃ¼r')}</th>
+                            <th>{t('Tür')}</th>
                             <th>{t('Durum')}</th>
-                            <th>{t('Ä°ÅŸlem')}</th>
+                            <th>{t('İşlem')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -6249,10 +6220,10 @@ export default function App() {
                                 <div className="muted small mono">{item.name}</div>
                               </td>
                               <td>{item.location}</td>
-                              <td>{item.kind === 'shellex' ? t('MenÃ¼ eklentisi') : t('Komut')}</td>
+                              <td>{item.kind === 'shellex' ? t('Menü eklentisi') : t('Komut')}</td>
                               <td>
                                 <span className={`badge ${item.enabled ? 'badge-green' : ''}`}>
-                                  {item.strategy === 'unsupported' ? t('Desteklenmiyor') : item.enabled ? t('Etkin') : t('KapalÄ±')}
+                                  {item.strategy === 'unsupported' ? t('Desteklenmiyor') : item.enabled ? t('Etkin') : t('Kapalı')}
                                 </span>
                               </td>
                               <td>
@@ -6262,7 +6233,7 @@ export default function App() {
                                   onClick={() => toggleShellExtension(item)}
                                 >
                                   <UiIcon label="Kapat" />
-                                  {shellExtensionBusy === item.id ? 'â€¦' : item.enabled ? t('Kapat') : t('AÃ§')}
+                                  {shellExtensionBusy === item.id ? '…' : item.enabled ? t('Kapat') : t('Aç')}
                                 </button>
                               </td>
                             </tr>
@@ -6270,7 +6241,7 @@ export default function App() {
                           {!shellExtensions.length && (
                             <tr>
                               <td colSpan={5} className="empty">
-                                {t('SaÄŸ tÄ±k menÃ¼sÃ¼ eklentisi bulunamadÄ±.')}
+                                {t('Sağ tık menüsü eklentisi bulunamadı.')}
                               </td>
                             </tr>
                           )}
@@ -6279,7 +6250,7 @@ export default function App() {
                     </div>
                     <p className="muted small" style={{ marginTop: 10 }}>
                       {t(
-                        'Sistem bileÅŸenlerini kapatmak Gezgin Ã¶zelliklerini gizleyebilir. Yedek dosyalarÄ±nÄ± iÃ§e aktararak geri alabilirsiniz.',
+                        'Sistem bileşenlerini kapatmak Gezgin özelliklerini gizleyebilir. Yedek dosyalarını içe aktararak geri alabilirsiniz.',
                       )}
                     </p>
                   </div>
@@ -6320,7 +6291,7 @@ export default function App() {
                         <UiIcon label="Ayarlar" />
                         {t('Ayarlar')}
                       </h2>
-                      <p className="muted">{t('Uygulama, gÃ¼venlik ve gÃ¶rÃ¼nÃ¼m tercihleri.')}</p>
+                      <p className="muted">{t('Uygulama, güvenlik ve görünüm tercihleri.')}</p>
                     </div>
                   </header>
                   <div className="card settings-card">
@@ -6331,19 +6302,19 @@ export default function App() {
                     <div className="setting-row">
                       <div>
                         <strong>{t('Dil')}</strong>
-                        <small>{t('ArayÃ¼z dili. DeÄŸiÅŸiklik anÄ±nda uygulanÄ±r.')}</small>
+                        <small>{t('Arayüz dili. Değişiklik anında uygulanır.')}</small>
                       </div>
                       <select value={lang} onChange={(event) => patchSettings({ language: event.target.value })}>
                         {[...new Set(['tr', 'en', ...locales])].map((code) => (
                           <option key={code} value={code}>
                             {localeName(code, lang)}
-                            {code === 'tr' ? ' Â· TÃ¼rkÃ§e' : code === 'en' ? ' Â· English' : ''}
+                            {code === 'tr' ? ' · Türkçe' : code === 'en' ? ' · English' : ''}
                           </option>
                         ))}
                       </select>
                     </div>
                     <p className="muted small">
-                      {t('Ek diller, Ã§eviri klasÃ¶rÃ¼ne eklediÄŸiniz JSON dosyalarÄ±ndan gelir; eksik Ã§eviriler Ä°ngilizce gÃ¶sterilir.')}
+                      {t('Ek diller, çeviri klasörüne eklediğiniz JSON dosyalarından gelir; eksik çeviriler İngilizce gösterilir.')}
                     </p>
                     <button
                       className="btn"
@@ -6354,16 +6325,16 @@ export default function App() {
                           .catch((error: Error) => notify('error', error.message))
                       }
                     >
-                      <UiIcon label="Ã‡eviri klasÃ¶rÃ¼nÃ¼ aÃ§" />
-                      {t('Ã‡eviri klasÃ¶rÃ¼nÃ¼ aÃ§')}
+                      <UiIcon label="Çeviri klasörünü aç" />
+                      {t('Çeviri klasörünü aç')}
                     </button>
                     <div className="setting-row">
                       <div>
                         <strong>{t('Tema')}</strong>
-                        <small>{t('Uygulama temasÄ±. DeÄŸiÅŸiklik anÄ±nda uygulanÄ±r.')}</small>
+                        <small>{t('Uygulama teması. Değişiklik anında uygulanır.')}</small>
                       </div>
                       <select value={settings.theme} onChange={(event) => applyTheme(event.target.value as Theme)}>
-                        <option value="windows11">{t('AÃ§Ä±k Mod')}</option>
+                        <option value="windows11">{t('Açık Mod')}</option>
                         <option value="fluent">{t('Koyu Mod')}</option>
                         <option value="system">{t('Sistem')}</option>
                       </select>
@@ -6371,7 +6342,7 @@ export default function App() {
                     <div className="setting-row">
                       <div>
                         <strong>{t('Aksan rengi')}</strong>
-                        <small>{t('DÃ¼ÄŸmeler, aktif Ã¶ÄŸeler ve ikonlar bu rengi izler.')}</small>
+                        <small>{t('Düğmeler, aktif öğeler ve ikonlar bu rengi izler.')}</small>
                       </div>
                       <div className="accent-picker" role="group" aria-label={t('Aksan rengi')}>
                         {(Object.keys(ACCENTS) as AccentColor[]).map((accentId) => (
@@ -6390,8 +6361,8 @@ export default function App() {
                     </div>
                     <div className="setting-row">
                       <div>
-                        <strong>{t('YazÄ± boyutu')}</strong>
-                        <small>{t('ArayÃ¼z yazÄ± tipi boyutunu deÄŸiÅŸtirir.')}</small>
+                        <strong>{t('Yazı boyutu')}</strong>
+                        <small>{t('Arayüz yazı tipi boyutunu değiştirir.')}</small>
                       </div>
                       <select
                         value={settings.fontSize}
@@ -6400,14 +6371,14 @@ export default function App() {
                           void api.setSettings({ fontSize: event.target.value as 'small' | 'base' | 'large' });
                         }}
                       >
-                        <option value="small">{t('KÃ¼Ã§Ã¼k')}</option>
+                        <option value="small">{t('Küçük')}</option>
                         <option value="base">{t('Normal')}</option>
-                        <option value="large">{t('BÃ¼yÃ¼k')}</option>
+                        <option value="large">{t('Büyük')}</option>
                       </select>
                     </div>
                     <Toggle
                       label={t('Otomatik tarama')}
-                      hint={t('Belirli aralÄ±klarla malware ve kayÄ±t defteri taramasÄ± yapar.')}
+                      hint={t('Belirli aralıklarla malware ve kayıt defteri taraması yapar.')}
                       checked={settings.autoScan}
                       onChange={(value) => {
                         setSettings((prev) => (prev ? { ...prev, autoScan: value } : prev));
@@ -6416,8 +6387,8 @@ export default function App() {
                     />
                     <div className="setting-row">
                       <div>
-                        <strong>{t('Tarama aralÄ±ÄŸÄ±')}</strong>
-                        <small>{t('KaÃ§ saatte bir otomatik tarama yapÄ±lacaÄŸÄ±nÄ± belirtir.')}</small>
+                        <strong>{t('Tarama aralığı')}</strong>
+                        <small>{t('Kaç saatte bir otomatik tarama yapılacağını belirtir.')}</small>
                       </div>
                       <select
                         value={settings.autoScanInterval}
@@ -6435,8 +6406,8 @@ export default function App() {
                       </select>
                     </div>
                     <Toggle
-                      label={t('AÃ§Ä±lÄ±ÅŸta gÃ¼ncellemeleri tara')}
-                      hint={t('Uygulama aÃ§Ä±ldÄ±ÄŸÄ±nda winget gÃ¼ncellemelerini arar.')}
+                      label={t('Açılışta güncellemeleri tara')}
+                      hint={t('Uygulama açıldığında winget güncellemelerini arar.')}
                       checked={settings.autoUpdateScan}
                       onChange={(value) => {
                         setSettings((prev) => (prev ? { ...prev, autoUpdateScan: value } : prev));
@@ -6445,9 +6416,9 @@ export default function App() {
                     />
                     <>
                       <Toggle
-                        label={t('KaldÄ±rma sonrasÄ± kalÄ±ntÄ± taramasÄ±')}
+                        label={t('Kaldırma sonrası kalıntı taraması')}
                         hint={t(
-                          'Ãœretici kaldÄ±rÄ±cÄ±sÄ± bitince dosya ve kayÄ±t defteri kalÄ±ntÄ±larÄ±nÄ± otomatik tarar; silme iÃ§in ayrÄ±ca onay ister.',
+                          'Üretici kaldırıcısı bitince dosya ve kayıt defteri kalıntılarını otomatik tarar; silme için ayrıca onay ister.',
                         )}
                         checked={settings.autoLeftoverScan}
                         onChange={(value) => {
@@ -6456,16 +6427,16 @@ export default function App() {
                         }}
                       />
                       <Toggle
-                        label={t('DeÄŸiÅŸiklik Ã¶ncesi geri yÃ¼kleme noktasÄ±')}
+                        label={t('Değişiklik öncesi geri yükleme noktası')}
                         hint={t(
-                          'KaldÄ±rma, gÃ¼ncelleme ve sÃ¼rÃ¼cÃ¼ kurulumundan Ã¶nce Sistem KorumasÄ± geri yÃ¼kleme noktasÄ± oluÅŸturulur. BaÅŸarÄ±sÄ±z olursa iÅŸlem iptal edilir; kapatÄ±rsanÄ±z yalnÄ±zca mevcut yedekler kullanÄ±lÄ±r.',
+                          'Kaldırma, güncelleme ve sürücü kurulumundan önce Sistem Koruması geri yükleme noktası oluşturulur. Başarısız olursa işlem iptal edilir; kapatırsanız yalnızca mevcut yedekler kullanılır.',
                         )}
                         checked={settings.restorePointBeforeChanges}
                         onChange={(value) => patchSettings({ restorePointBeforeChanges: value })}
                       />
                       <Toggle
-                        label={t('Sessiz kurulum/gÃ¼ncelleme')}
-                        hint={t('MÃ¼mkÃ¼n olduÄŸunda kurulum sihirbazlarÄ±nÄ± gÃ¶stermeden tamamlar.')}
+                        label={t('Sessiz kurulum/güncelleme')}
+                        hint={t('Mümkün olduğunda kurulum sihirbazlarını göstermeden tamamlar.')}
                         checked={settings.silentInstall}
                         onChange={(value) => {
                           setSettings((prev) => (prev ? { ...prev, silentInstall: value } : prev));
@@ -6473,8 +6444,8 @@ export default function App() {
                         }}
                       />
                       <Toggle
-                        label={t('Windows ile baÅŸlat')}
-                        hint={t('Oturum aÃ§Ä±ldÄ±ÄŸÄ±nda uygulama otomatik Ã§alÄ±ÅŸÄ±r.')}
+                        label={t('Windows ile başlat')}
+                        hint={t('Oturum açıldığında uygulama otomatik çalışır.')}
                         checked={settings.startWithWindows}
                         onChange={(value) => {
                           setSettings((prev) => (prev ? { ...prev, startWithWindows: value } : prev));
@@ -6482,8 +6453,8 @@ export default function App() {
                         }}
                       />
                       <Toggle
-                        label={t('Sistem tepsisinde baÅŸlat')}
-                        hint={t('Windows ile baÅŸlatÄ±ldÄ±ÄŸÄ±nda pencere gÃ¶sterilmez, simge tepside yer alÄ±r.')}
+                        label={t('Sistem tepsisinde başlat')}
+                        hint={t('Windows ile başlatıldığında pencere gösterilmez, simge tepside yer alır.')}
                         checked={settings.startMinimizedToTray}
                         onChange={(value) => {
                           setSettings((prev) => (prev ? { ...prev, startMinimizedToTray: value } : prev));
@@ -6493,22 +6464,22 @@ export default function App() {
                     </>
                     <div className="setting-row">
                       <div>
-                        <strong>{t('Kapatma davranÄ±ÅŸÄ±')}</strong>
-                        <small>{t('Kapat dÃ¼ÄŸmesi veya Alt+F4 ile ne yapÄ±lacaÄŸÄ±nÄ± belirler.')}</small>
+                        <strong>{t('Kapatma davranışı')}</strong>
+                        <small>{t('Kapat düğmesi veya Alt+F4 ile ne yapılacağını belirler.')}</small>
                       </div>
                       <select
                         value={settings.closeBehavior}
                         onChange={(event) => patchSettings({ closeBehavior: event.target.value as Settings['closeBehavior'] })}
                       >
                         <option value="ask">{t('Her zaman sor')}</option>
-                        <option value="tray">{t('Sistem tepsisine kÃ¼Ã§Ã¼lt')}</option>
-                        <option value="quit">{t('UygulamayÄ± kapat')}</option>
+                        <option value="tray">{t('Sistem tepsisine küçült')}</option>
+                        <option value="quit">{t('Uygulamayı kapat')}</option>
                       </select>
                     </div>
                     <div className="setting-row">
                       <div>
-                        <strong>{t('SÃ¼rÃ¼cÃ¼')}</strong>
-                        <small>{t('Anasayfadaki boÅŸ alan kartÄ±nda gÃ¶sterilecek sÃ¼rÃ¼cÃ¼.')}</small>
+                        <strong>{t('Sürücü')}</strong>
+                        <small>{t('Anasayfadaki boş alan kartında gösterilecek sürücü.')}</small>
                       </div>
                       <select
                         value={settings.drive}
@@ -6530,46 +6501,46 @@ export default function App() {
                   <div className="card settings-card">
                     <div className="card-top">
                       <h2 style={{ margin: 0 }}>
-                        <UiIcon label="Uygulama gÃ¼ncelleyici" />
-                        {t('Uygulama gÃ¼ncelleyici')}
+                        <UiIcon label="Uygulama güncelleyici" />
+                        {t('Uygulama güncelleyici')}
                       </h2>
                       <div className="row-actions">
                         <button className="btn" disabled={updateBusy} onClick={() => void checkAppUpdate(true)}>
-                          <UiIcon label="GÃ¼ncelleme kontrol et" />
-                          {t('GÃ¼ncelleme kontrol et')}
+                          <UiIcon label="Güncelleme kontrol et" />
+                          {t('Güncelleme kontrol et')}
                         </button>
                         {downloadedUpdate?.path && (
                           <button className="btn btn-primary" onClick={() => void installAppUpdate(downloadedUpdate.path!)}>
-                            <UiIcon label="Ä°ndirilen kurulumu baÅŸlat" />
-                            {t('Ä°ndirilen kurulumu baÅŸlat')}
+                            <UiIcon label="İndirilen kurulumu başlat" />
+                            {t('İndirilen kurulumu başlat')}
                           </button>
                         )}
                       </div>
                     </div>
                     <p className="muted small">
                       {t(
-                        'UygulamanÄ±n kendi sÃ¼rÃ¼mÃ¼nÃ¼ kontrol eder. YazÄ±lÄ±mlarÄ± gÃ¼ncellemekten ayrÄ±dÄ±r; winget gÃ¼ncellemeleri iÃ§in GÃ¼ncellemeler sekmesini kullanÄ±n.',
+                        'Uygulamanın kendi sürümünü kontrol eder. Yazılımları güncellemekten ayrıdır; winget güncellemeleri için Güncellemeler sekmesini kullanın.',
                       )}
                     </p>
                     <dl className="summary">
                       <div>
-                        <dt>{t('Mevcut sÃ¼rÃ¼m')}</dt>
-                        <dd className="mono">{appUpdate?.currentVersion || 'â€”'}</dd>
+                        <dt>{t('Mevcut sürüm')}</dt>
+                        <dd className="mono">{appUpdate?.currentVersion || '—'}</dd>
                       </div>
                       <div>
-                        <dt>{t('Son sÃ¼rÃ¼m')}</dt>
-                        <dd className="mono">{appUpdate?.latestVersion || 'â€”'}</dd>
+                        <dt>{t('Son sürüm')}</dt>
+                        <dd className="mono">{appUpdate?.latestVersion || '—'}</dd>
                       </div>
                       <div>
                         <dt>{t('Durum')}</dt>
                         <dd>
                           {appUpdate
                             ? appUpdate.error
-                              ? t('Kontrol baÅŸarÄ±sÄ±z')
+                              ? t('Kontrol başarısız')
                               : appUpdate.available
-                                ? t('Yeni sÃ¼rÃ¼m var')
-                                : t('GÃ¼ncel')
-                            : 'â€”'}
+                                ? t('Yeni sürüm var')
+                                : t('Güncel')
+                            : '—'}
                         </dd>
                       </div>
                     </dl>
@@ -6580,7 +6551,7 @@ export default function App() {
                         <div
                           className="update-progress-track"
                           role="progressbar"
-                          aria-label={updateDownloading ? t('GÃ¼ncelleme indiriliyor') : t('Kontrol ediliyor...')}
+                          aria-label={updateDownloading ? t('Güncelleme indiriliyor') : t('Kontrol ediliyor...')}
                           aria-valuemin={0}
                           aria-valuemax={100}
                           aria-valuenow={updateProgress?.percent ?? 0}
@@ -6590,29 +6561,29 @@ export default function App() {
                         <small className="muted">
                           {updateDownloading
                             ? updateProgress
-                              ? tf('%{percent} Â· {downloaded} / {total}', {
+                              ? tf('%{percent} · {downloaded} / {total}', {
                                   percent: updateProgress.percent,
                                   downloaded: sizeText(updateProgress.downloaded),
-                                  total: updateProgress.total ? sizeText(updateProgress.total) : 'â€”',
+                                  total: updateProgress.total ? sizeText(updateProgress.total) : '—',
                                 })
-                              : t('Ä°ndiriliyor...')
+                              : t('İndiriliyor...')
                             : t('Kontrol ediliyor...')}
                         </small>
                       </div>
                     )}
                     <div className="setting-row">
                       <div>
-                        <strong>{t('GÃ¼ncelleme kaynaÄŸÄ±')}</strong>
+                        <strong>{t('Güncelleme kaynağı')}</strong>
                         <small>
                           {t(
-                            'BoÅŸ bÄ±rakÄ±lÄ±rsa varsayÄ±lan gÃ¼ncelleme kaynaÄŸÄ± (GitHub Pages) kullanÄ±lÄ±r. HTTPS adresi veya yerel klasÃ¶r yazabilirsiniz; HTTP adresleri gÃ¼venlik nedeniyle reddedilir.',
+                            'Boş bırakılırsa varsayılan güncelleme kaynağı (GitHub Pages) kullanılır. HTTPS adresi veya yerel klasör yazabilirsiniz; HTTP adresleri güvenlik nedeniyle reddedilir.',
                           )}
                         </small>
                       </div>
                       <input
                         className="search"
                         value={updateSourceInput}
-                        placeholder={t('Ã–rn. https://sunucu/guncelleme veya C:\\Yayin')}
+                        placeholder={t('Örn. https://sunucu/guncelleme veya C:\\Yayin')}
                         onChange={(event) => setUpdateSourceInput(event.target.value)}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') patchSettings({ updateSource: updateSourceInput.trim() });
@@ -6621,8 +6592,8 @@ export default function App() {
                     </div>
                     <div className="inline-form">
                       <button className="btn" onClick={() => patchSettings({ updateSource: updateSourceInput.trim() })}>
-                        <UiIcon label="KaynaÄŸÄ± kaydet" />
-                        {t('KaynaÄŸÄ± kaydet')}
+                        <UiIcon label="Kaynağı kaydet" />
+                        {t('Kaynağı kaydet')}
                       </button>
                       <button
                         className="btn"
@@ -6631,8 +6602,8 @@ export default function App() {
                           patchSettings({ updateSource: DEFAULT_UPDATE_SOURCE });
                         }}
                       >
-                        <UiIcon label="VarsayÄ±lan kaynaÄŸa dÃ¶n" />
-                        {t('VarsayÄ±lan kaynaÄŸa dÃ¶n')}
+                        <UiIcon label="Varsayılan kaynağa dön" />
+                        {t('Varsayılan kaynağa dön')}
                       </button>
                       <button
                         className="btn"
@@ -6648,8 +6619,8 @@ export default function App() {
                             .catch((error: Error) => notify('error', error.message))
                         }
                       >
-                        <UiIcon label="KlasÃ¶r seÃ§" />
-                        {t('KlasÃ¶r seÃ§')}
+                        <UiIcon label="Klasör seç" />
+                        {t('Klasör seç')}
                       </button>
                       <button
                         className="btn"
@@ -6660,13 +6631,13 @@ export default function App() {
                             .catch((error: Error) => notify('error', error.message))
                         }
                       >
-                        <UiIcon label="Ä°ndirilenler klasÃ¶rÃ¼" />
-                        {t('Ä°ndirilenler klasÃ¶rÃ¼')}
+                        <UiIcon label="İndirilenler klasörü" />
+                        {t('İndirilenler klasörü')}
                       </button>
                     </div>
                     <Toggle
-                      label={t('AÃ§Ä±lÄ±ÅŸta uygulama gÃ¼ncellemesini kontrol et')}
-                      hint={t('Uygulama aÃ§Ä±ldÄ±ÄŸÄ±nda yeni sÃ¼rÃ¼m yayÄ±nlanmÄ±ÅŸsa onay sorar.')}
+                      label={t('Açılışta uygulama güncellemesini kontrol et')}
+                      hint={t('Uygulama açıldığında yeni sürüm yayınlanmışsa onay sorar.')}
                       checked={settings.updateCheckOnStartup}
                       onChange={(value) => patchSettings({ updateCheckOnStartup: value })}
                     />
@@ -6674,16 +6645,16 @@ export default function App() {
 
                   <div className="card settings-card">
                     <h2>
-                      <UiIcon label="Destek ve baÄŸlantÄ±lar" />
-                      {t('Destek ve baÄŸlantÄ±lar')}
+                      <UiIcon label="Destek ve bağlantılar" />
+                      {t('Destek ve bağlantılar')}
                     </h2>
                     <p className="muted small">
-                      {t('Projeyi kullanmaya devam etmek iÃ§in destek olabilir veya kaynak kodunu inceleyebilirsiniz.')}
+                      {t('Projeyi kullanmaya devam etmek için destek olabilir veya kaynak kodunu inceleyebilirsiniz.')}
                     </p>
                     <div className="settings-links">
                       <button className="btn btn-primary" onClick={() => openLink(APP_LINKS.coffee)}>
                         <UiIcon label="Destek ol" />
-                        {t('Buy me a coffee Â· Destek ol')}
+                        {t('Buy me a coffee · Destek ol')}
                       </button>
                       <button className="btn" onClick={() => openLink(APP_LINKS.github)}>
                         <UiIcon label="GitHub" />
@@ -6696,35 +6667,35 @@ export default function App() {
                     </div>
                     <div className="license-box">
                       <h3>
-                        <UiIcon label="Lisans ve telif hakkÄ±" />
-                        {t('Lisans ve telif hakkÄ±')}
+                        <UiIcon label="Lisans ve telif hakkı" />
+                        {t('Lisans ve telif hakkı')}
                       </h3>
                       <p>
                         {t(
-                          'Bu yazÄ±lÄ±m MIT lisansÄ± altÄ±nda daÄŸÄ±tÄ±lÄ±r. TÃ¼m telif haklarÄ± Pars Sistem YÃ¶neticisi geliÅŸtiricilerine aittir. Kaynak kodunu GitHub deposunda inceleyebilirsiniz.',
+                          'Bu yazılım MIT lisansı altında dağıtılır. Tüm telif hakları Pars Sistem Yöneticisi geliştiricilerine aittir. Kaynak kodunu GitHub deposunda inceleyebilirsiniz.',
                         )}
                       </p>
                       <button className="link-btn" onClick={() => openLink(APP_LINKS.license)}>
-                        <UiIcon label="Lisans metnini aÃ§" />
-                        {t('Lisans metnini aÃ§')}
+                        <UiIcon label="Lisans metnini aç" />
+                        {t('Lisans metnini aç')}
                       </button>
                     </div>
                   </div>
 
                   <div className="card settings-card">
                     <h2>
-                      <UiIcon label="HariÃ§ Tutulanlar" />
-                      {t('HariÃ§ Tutulanlar')}
+                      <UiIcon label="Hariç Tutulanlar" />
+                      {t('Hariç Tutulanlar')}
                     </h2>
                     <p className="muted small">
                       {t(
-                        'Bu klasÃ¶rlerdeki dosyalar ve bu uzantÄ±lÄ± dosyalar tarama, temizleme ve silme iÅŸlemlerinden tamamen Ã§Ä±karÄ±lÄ±r.',
+                        'Bu klasörlerdeki dosyalar ve bu uzantılı dosyalar tarama, temizleme ve silme işlemlerinden tamamen çıkarılır.',
                       )}
                     </p>
 
                     <h3>
-                      <UiIcon label="KlasÃ¶rler" />
-                      {t('KlasÃ¶rler')}
+                      <UiIcon label="Klasörler" />
+                      {t('Klasörler')}
                     </h3>
                     <div className="exclude-list">
                       {settings.excludedFolders.map((folder) => (
@@ -6734,17 +6705,17 @@ export default function App() {
                             className="link-btn danger"
                             onClick={() => patchSettings({ excludedFolders: settings.excludedFolders.filter((item) => item !== folder) })}
                           >
-                            <UiIcon label="KaldÄ±r" />
-                            {t('KaldÄ±r')}
+                            <UiIcon label="Kaldır" />
+                            {t('Kaldır')}
                           </button>
                         </div>
                       ))}
-                      {!settings.excludedFolders.length && <p className="muted small">{t('HariÃ§ tutulan klasÃ¶r yok.')}</p>}
+                      {!settings.excludedFolders.length && <p className="muted small">{t('Hariç tutulan klasör yok.')}</p>}
                     </div>
                     <div className="inline-form">
                       <input
                         className="search"
-                        placeholder={t("Yol yazÄ±p Ekle'ye basabilirsiniz veya klasÃ¶r seÃ§in.")}
+                        placeholder={t("Yol yazıp Ekle'ye basabilirsiniz veya klasör seçin.")}
                         value={folderInput}
                         onChange={(event) => setFolderInput(event.target.value)}
                         onKeyDown={(event) => {
@@ -6764,35 +6735,35 @@ export default function App() {
                             .catch((error: Error) => notify('error', error.message))
                         }
                       >
-                        <UiIcon label="KlasÃ¶r seÃ§" />
-                        {t('KlasÃ¶r seÃ§')}
+                        <UiIcon label="Klasör seç" />
+                        {t('Klasör seç')}
                       </button>
                     </div>
 
                     <h3>
-                      <UiIcon label="UzantÄ±lar" />
-                      {t('UzantÄ±lar')}
+                      <UiIcon label="Uzantılar" />
+                      {t('Uzantılar')}
                     </h3>
                     <div className="exclude-list chips">
                       {settings.excludedExtensions.map((extension) => (
                         <button
                           key={extension}
                           className="chip chip-active"
-                          title={t('KaldÄ±r')}
+                          title={t('Kaldır')}
                           onClick={() =>
                             patchSettings({ excludedExtensions: settings.excludedExtensions.filter((item) => item !== extension) })
                           }
                         >
                           <UiIcon icon="Puzzle" />
-                          {extension} Ã—
+                          {extension} ×
                         </button>
                       ))}
-                      {!settings.excludedExtensions.length && <p className="muted small">{t('HariÃ§ tutulan uzantÄ± yok.')}</p>}
+                      {!settings.excludedExtensions.length && <p className="muted small">{t('Hariç tutulan uzantı yok.')}</p>}
                     </div>
                     <div className="inline-form">
                       <input
                         className="search"
-                        placeholder={t('Ã–rn. .iso, .zip, .log â€” virgÃ¼l veya boÅŸlukla ayÄ±rÄ±n.')}
+                        placeholder={t('Örn. .iso, .zip, .log — virgül veya boşlukla ayırın.')}
                         value={extensionInput}
                         onChange={(event) => setExtensionInput(event.target.value)}
                         onKeyDown={(event) => {
@@ -6800,8 +6771,8 @@ export default function App() {
                         }}
                       />
                       <button className="btn" onClick={() => addExtensions(extensionInput)}>
-                        <UiIcon label="UzantÄ± ekle" />
-                        {t('UzantÄ± ekle')}
+                        <UiIcon label="Uzantı ekle" />
+                        {t('Uzantı ekle')}
                       </button>
                     </div>
                   </div>
@@ -6809,14 +6780,14 @@ export default function App() {
                   <div className="card settings-card">
                     <div className="card-top">
                       <h2 style={{ margin: 0 }}>
-                        <UiIcon label="Gerekli bileÅŸenler" />
-                        {t('Gerekli bileÅŸenler')}
+                        <UiIcon label="Gerekli bileşenler" />
+                        {t('Gerekli bileşenler')}
                       </h2>
                       <div className="row-actions">
                         <button
                           className="btn"
                           onClick={() =>
-                            void run(t('Sistem taramasÄ± tamamlandÄ±.'), async () => {
+                            void run(t('Sistem taraması tamamlandı.'), async () => {
                               await refreshPrerequisites();
                             })
                           }
@@ -6827,10 +6798,10 @@ export default function App() {
                         <button
                           className="btn"
                           disabled={!settings.enterpriseSilentPrereqs || Boolean(prereqBusy)}
-                          onClick={() => void run(t('Kurumsal kurulum sÃ¼rÃ¼yor'), () => runEnterprisePrerequisites())}
+                          onClick={() => void run(t('Kurumsal kurulum sürüyor'), () => runEnterprisePrerequisites())}
                         >
-                          <UiIcon label="Kurumsal kurulumu Ã§alÄ±ÅŸtÄ±r" />
-                          {t('Kurumsal kurulumu Ã§alÄ±ÅŸtÄ±r')}
+                          <UiIcon label="Kurumsal kurulumu çalıştır" />
+                          {t('Kurumsal kurulumu çalıştır')}
                         </button>
                         <button
                           className="btn btn-primary"
@@ -6844,13 +6815,13 @@ export default function App() {
                     </div>
                     <p className="muted small">
                       {t(
-                        'Yerel bileÅŸenleri ve paket yÃ¶neticilerini tarar. Kurulumlar aÃ§Ä±k onayla baÅŸlar; kurumsal mod aÃ§Ä±ksa eksik paket yÃ¶neticileri aÃ§Ä±lÄ±ÅŸta sessizce kurulur.',
+                        'Yerel bileşenleri ve paket yöneticilerini tarar. Kurulumlar açık onayla başlar; kurumsal mod açıksa eksik paket yöneticileri açılışta sessizce kurulur.',
                       )}
                     </p>
                     <Toggle
                       label={t('Kurumsal sessiz kurulum')}
                       hint={t(
-                        'AÃ§Ä±k olduÄŸunda eksik paket yÃ¶neticileri aÃ§Ä±lÄ±ÅŸta onay sormadan arka planda kurulur. VarsayÄ±lan kapalÄ±dÄ±r.',
+                        'Açık olduğunda eksik paket yöneticileri açılışta onay sormadan arka planda kurulur. Varsayılan kapalıdır.',
                       )}
                       checked={settings.enterpriseSilentPrereqs}
                       onChange={(value) => patchSettings({ enterpriseSilentPrereqs: value })}
@@ -6861,14 +6832,14 @@ export default function App() {
                           <div>
                             <strong>{item.name}</strong>
                             <small>{item.description}</small>
-                            <small className="mono">{item.version || 'â€”'}</small>
+                            <small className="mono">{item.version || '—'}</small>
                           </div>
                           <div className="prereq-meta">
                             <span className={`badge ${item.installed ? 'badge-green' : 'badge-danger'}`}>
                               {item.installed ? t('Kurulu') : t('Eksik')}
                             </span>
-                            <span className="muted small">{item.required ? t('Zorunlu') : t('Ä°steÄŸe baÄŸlÄ±')}</span>
-                            <span className="muted small">{item.bundled ? t('GÃ¶mÃ¼lÃ¼ onarÄ±m betiÄŸi') : t('Ä°nternetten indir')}</span>
+                            <span className="muted small">{item.required ? t('Zorunlu') : t('İsteğe bağlı')}</span>
+                            <span className="muted small">{item.bundled ? t('Gömülü onarım betiği') : t('İnternetten indir')}</span>
                             {!item.installed && item.installable && (
                               <button
                                 className="link-btn primary"
@@ -6876,46 +6847,46 @@ export default function App() {
                                 onClick={() => requestPrerequisiteInstall([item])}
                               >
                                 <UiIcon label="Kur" />
-                                {prereqBusy === item.id ? 'â€¦' : t('Kur')}
+                                {prereqBusy === item.id ? '…' : t('Kur')}
                               </button>
                             )}
                           </div>
                         </div>
                       ))}
-                      {!prerequisites.length && <p className="muted small">â€¦</p>}
+                      {!prerequisites.length && <p className="muted small">…</p>}
                     </div>
                   </div>
 
                   <>
                     <div className="card settings-card">
                       <h2>
-                        <UiIcon label="KayÄ±t defteri .reg yedeÄŸi" />
-                        {t('KayÄ±t defteri .reg yedeÄŸi')}
+                        <UiIcon label="Kayıt defteri .reg yedeği" />
+                        {t('Kayıt defteri .reg yedeği')}
                       </h2>
-                      <p className="muted small">{t('Silinen kayÄ±t girdileri iÃ§in .reg yedekleri bu klasÃ¶re yazÄ±lÄ±r.')}</p>
+                      <p className="muted small">{t('Silinen kayıt girdileri için .reg yedekleri bu klasöre yazılır.')}</p>
                       <div className="setting-row path-setting">
                         <code className="path-value" title={backupPath}>
-                          {backupPath || 'â€”'}
+                          {backupPath || '—'}
                         </code>
                         <button className="btn" disabled={!backupPath} onClick={() => void api.openPath(backupPath)}>
-                          <UiIcon label="Yedek klasÃ¶rÃ¼nÃ¼ aÃ§" />
-                          {t('Yedek klasÃ¶rÃ¼nÃ¼ aÃ§')}
+                          <UiIcon label="Yedek klasörünü aç" />
+                          {t('Yedek klasörünü aç')}
                         </button>
                       </div>
                     </div>
                     <div className="card settings-card">
                       <h2>
-                        <UiIcon label="GÃ¼venlik duvarÄ± kural yedeÄŸi" />
-                        {t('GÃ¼venlik duvarÄ± kural yedeÄŸi')}
+                        <UiIcon label="Güvenlik duvarı kural yedeği" />
+                        {t('Güvenlik duvarı kural yedeği')}
                       </h2>
-                      <p className="muted small">{t('Silinen gÃ¼venlik duvarÄ± kurallarÄ±nÄ±n JSON yedekleri bu klasÃ¶re yazÄ±lÄ±r.')}</p>
+                      <p className="muted small">{t('Silinen güvenlik duvarı kurallarının JSON yedekleri bu klasöre yazılır.')}</p>
                       <div className="setting-row path-setting">
                         <code className="path-value" title={firewallBackupPath}>
-                          {firewallBackupPath || 'â€”'}
+                          {firewallBackupPath || '—'}
                         </code>
                         <button className="btn" disabled={!firewallBackupPath} onClick={() => void api.openPath(firewallBackupPath)}>
-                          <UiIcon label="Yedek klasÃ¶rÃ¼nÃ¼ aÃ§" />
-                          {t('Yedek klasÃ¶rÃ¼nÃ¼ aÃ§')}
+                          <UiIcon label="Yedek klasörünü aç" />
+                          {t('Yedek klasörünü aç')}
                         </button>
                       </div>
                     </div>
@@ -6928,38 +6899,38 @@ export default function App() {
                     <dl className="summary">
                       <div>
                         <dt>{t('Durum')}</dt>
-                        <dd>{settings.wingetAvailable ? t('KullanÄ±labilir') : t('BulunamadÄ±')}</dd>
+                        <dd>{settings.wingetAvailable ? t('Kullanılabilir') : t('Bulunamadı')}</dd>
                       </div>
                       <div>
-                        <dt>{t('SÃ¼rÃ¼m')}</dt>
-                        <dd className="mono">{settings.wingetVersion || 'â€”'}</dd>
+                        <dt>{t('Sürüm')}</dt>
+                        <dd className="mono">{settings.wingetVersion || '—'}</dd>
                       </div>
                     </dl>
                     <p className="muted small">
-                      {t('Uygulama yÃ¶netici izinleriyle Ã§alÄ±ÅŸÄ±r; winget bilgisi yalnÄ±zca bu bÃ¶lÃ¼mde gÃ¶sterilir.')}
+                      {t('Uygulama yönetici izinleriyle çalışır; winget bilgisi yalnızca bu bölümde gösterilir.')}
                     </p>
                     <button
                       className="btn"
                       onClick={() =>
-                        void run(t('Kaynaklar gÃ¼ncelleniyor'), async () => {
+                        void run(t('Kaynaklar güncelleniyor'), async () => {
                           const code = await api.wingetSourceUpdate();
                           notify(
                             code === 0 ? 'ok' : 'error',
-                            code === 0 ? t('winget kaynaklarÄ± gÃ¼ncellendi.') : tf('Kaynak gÃ¼ncelleme hatasÄ± (kod {code}).', { code }),
+                            code === 0 ? t('winget kaynakları güncellendi.') : tf('Kaynak güncelleme hatası (kod {code}).', { code }),
                           );
                           await refreshSettings();
                         })
                       }
                     >
-                      <UiIcon label="KaynaklarÄ± gÃ¼ncelle" />
-                      {t('KaynaklarÄ± gÃ¼ncelle')}
+                      <UiIcon label="Kaynakları güncelle" />
+                      {t('Kaynakları güncelle')}
                     </button>
                   </div>
                   <div className="card settings-card">
                     <div className="card-top">
                       <h2 style={{ margin: 0 }}>
-                        <UiIcon label="Son iÅŸlemler" />
-                        {t('Son iÅŸlemler')}
+                        <UiIcon label="Son işlemler" />
+                        {t('Son işlemler')}
                       </h2>
                       <button className="link-btn" onClick={() => setLogs([])}>
                         <UiIcon label="Temizle" />
@@ -6979,23 +6950,23 @@ export default function App() {
                             </span>
                           </div>
                         ))}
-                      {!logs.length && <p className="muted">{t('HenÃ¼z iÅŸlem yok.')}</p>}
+                      {!logs.length && <p className="muted">{t('Henüz işlem yok.')}</p>}
                     </div>
                   </div>
                   <div className="card settings-card">
                     <div className="card-top">
                       <h2 style={{ margin: 0 }}>
-                        <UiIcon label="AyarlarÄ± dÄ±ÅŸa aktar" />
-                        {t('AyarlarÄ± dÄ±ÅŸa aktar / Ä°Ã§eri aktar')}
+                        <UiIcon label="Ayarları dışa aktar" />
+                        {t('Ayarları dışa aktar / İçeri aktar')}
                       </h2>
                     </div>
                     <p className="muted small">
-                      {t('TÃ¼m uygulama ayarlarÄ±nÄ± JSON dosyasÄ± olarak yedekleyebilir veya baÅŸka bir bilgisayara aktarabilirsiniz.')}
+                      {t('Tüm uygulama ayarlarını JSON dosyası olarak yedekleyebilir veya başka bir bilgisayara aktarabilirsiniz.')}
                     </p>
                     <div className="inline-form">
                       <button className="btn" disabled={settingsImportBusy} onClick={() => void exportSettings()}>
-                        <UiIcon label="AyarlarÄ± dÄ±ÅŸa aktar" />
-                        {settingsImportBusy ? 'Ä°ÅŸleniyorâ€¦' : 'AyarlarÄ± DÄ±ÅŸa Aktar'}
+                        <UiIcon label="Ayarları dışa aktar" />
+                        {settingsImportBusy ? 'İşleniyor…' : 'Ayarları Dışa Aktar'}
                       </button>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 12 }}>
                         <input
@@ -7008,8 +6979,8 @@ export default function App() {
                           }}
                         />
                         <button className="btn" disabled={settingsImportBusy}>
-                          <UiIcon label="Dosya seÃ§" />
-                          {t('Dosya SeÃ§ ve Ä°Ã§e Aktar')}
+                          <UiIcon label="Dosya seç" />
+                          {t('Dosya Seç ve İçe Aktar')}
                         </button>
                       </label>
                     </div>
@@ -7020,17 +6991,17 @@ export default function App() {
                         <UiIcon label="API Sunucusu" />
                         {t('Yerel API Sunucusu')}
                       </h2>
-                      <span className="badge">{apiServerStatus?.running ? t('Ã‡alÄ±ÅŸÄ±yor') : t('DurdurulmuÅŸ')}</span>
+                      <span className="badge">{apiServerStatus?.running ? t('Çalışıyor') : t('Durdurulmuş')}</span>
                     </div>
-                    <p className="muted small">{t('YalnÄ±zca 127.0.0.1 Ã¼zerinden eriÅŸilebilir. Harici eriÅŸim yoktur.')}</p>
+                    <p className="muted small">{t('Yalnızca 127.0.0.1 üzerinden erişilebilir. Harici erişim yoktur.')}</p>
                     <div className="setting-row">
                       <div>
                         <strong>{t('API Sunucusu')}</strong>
-                        <small>{t('Yerel HTTP API sunucusunu etkinleÅŸtirir.')}</small>
+                        <small>{t('Yerel HTTP API sunucusunu etkinleştirir.')}</small>
                       </div>
                       <Toggle
                         label={t('Etkin')}
-                        hint={t('API sunucusunu baÅŸlatÄ±r veya durdurur.')}
+                        hint={t('API sunucusunu başlatır veya durdurur.')}
                         checked={settings.apiServerEnabled}
                         onChange={(value) => {
                           patchSettings({ apiServerEnabled: value });
@@ -7051,7 +7022,7 @@ export default function App() {
                     <div className="setting-row">
                       <div>
                         <strong>{t('Port')}</strong>
-                        <small>{t('API sunucusu iÃ§in port numarasÄ± (Ã¶rn. 8765).')}</small>
+                        <small>{t('API sunucusu için port numarası (örn. 8765).')}</small>
                       </div>
                       <input
                         type="number"
@@ -7076,8 +7047,8 @@ export default function App() {
                             .catch(() => setApiServerStatus({ ok: false, enabled: false, port: settings.apiServerPort, running: false }))
                         }
                       >
-                        <UiIcon label="BaÅŸlat" />
-                        {t('BaÅŸlat')}
+                        <UiIcon label="Başlat" />
+                        {t('Başlat')}
                       </button>
                       <button
                         className="btn"
@@ -7093,18 +7064,18 @@ export default function App() {
                         {t('Durdur')}
                       </button>
                     </div>
-                    <p className="muted small">{tf('Ã–rnek: http://127.0.0.1:{port}/api/health', { port: settings.apiServerPort })}</p>
+                    <p className="muted small">{tf('Örnek: http://127.0.0.1:{port}/api/health', { port: settings.apiServerPort })}</p>
                   </div>
                   <div className="card settings-card">
                     <div className="card-top">
                       <h2 style={{ margin: 0 }}>
-                        <UiIcon label="Ã‡Ä±kÄ±ÅŸ Raporu" />
-                        {t('Ã‡Ä±kÄ±ÅŸ RaporlarÄ±')}
+                        <UiIcon label="Çıkış Raporu" />
+                        {t('Çıkış Raporları')}
                       </h2>
                     </div>
                     <p className="muted small">
                       {t(
-                        'Uygulama Ã§Ã¶kÃ¼ÅŸ anÄ±nda oluÅŸturulan hata raporlarÄ±. Raporlar yerelde saklanÄ±r ve dÄ±ÅŸarÄ±ya gÃ¶nderilmez.',
+                        'Uygulama çöküş anında oluşturulan hata raporları. Raporlar yerelde saklanır ve dışarıya gönderilmez.',
                       )}
                     </p>
                     <div className="toolbar-actions">
@@ -7133,8 +7104,8 @@ export default function App() {
                           })
                         }
                       >
-                        <UiIcon label="TÃ¼mÃ¼nÃ¼ Sil" />
-                        {t('TÃ¼mÃ¼nÃ¼ Sil')}
+                        <UiIcon label="Tümünü Sil" />
+                        {t('Tümünü Sil')}
                       </button>
                     </div>
                     <div className="table-wrap">
@@ -7145,7 +7116,7 @@ export default function App() {
                             <th>{t('Versiyon')}</th>
                             <th>{t('Platform')}</th>
                             <th>{t('Hata')}</th>
-                            <th>{t('Ä°ÅŸlem')}</th>
+                            <th>{t('İşlem')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -7155,7 +7126,7 @@ export default function App() {
                               <td className="mono small">{report.version}</td>
                               <td className="mono small">{report.platform}</td>
                               <td className="mono small" title={report.errorMessage}>
-                                {report.errorMessage?.length > 50 ? report.errorMessage.slice(0, 50) + 'â€¦' : report.errorMessage}
+                                {report.errorMessage?.length > 50 ? report.errorMessage.slice(0, 50) + '…' : report.errorMessage}
                               </td>
                               <td>
                                 <button
@@ -7177,7 +7148,7 @@ export default function App() {
                           {!crashReports.length && (
                             <tr>
                               <td colSpan={5} className="empty">
-                                {t('HenÃ¼z Ã§Ã¶kÃ¼ÅŸ raporu yok.')}
+                                {t('Henüz çöküş raporu yok.')}
                               </td>
                             </tr>
                           )}
@@ -7193,12 +7164,12 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="YazÄ±lÄ±m listesi yedeÄŸi" />
-                        {t('YazÄ±lÄ±m listesi yedeÄŸi')}
+                        <UiIcon label="Yazılım listesi yedeği" />
+                        {t('Yazılım listesi yedeği')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'winget ile kurulu paketlerin listesini yedekler; yeni bir Windows kurulumundan sonra seÃ§tiÄŸiniz paketleri geri yÃ¼kler.',
+                          'winget ile kurulu paketlerin listesini yedekler; yeni bir Windows kurulumundan sonra seçtiğiniz paketleri geri yükler.',
                         )}
                       </p>
                     </div>
@@ -7213,21 +7184,21 @@ export default function App() {
                           })
                         }
                       >
-                        <UiIcon label="Yeni yedek oluÅŸtur" />
-                        {t('Yeni yedek oluÅŸtur')}
+                        <UiIcon label="Yeni yedek oluştur" />
+                        {t('Yeni yedek oluştur')}
                       </button>
                       <button
                         className="btn"
                         disabled={!packageBackups?.folder}
                         onClick={() => packageBackups && void api.openPath(packageBackups.folder)}
                       >
-                        <UiIcon label="Yedek klasÃ¶rÃ¼nÃ¼ aÃ§" />
-                        {t('Yedek klasÃ¶rÃ¼nÃ¼ aÃ§')}
+                        <UiIcon label="Yedek klasörünü aç" />
+                        {t('Yedek klasörünü aç')}
                       </button>
                       <button
                         className="btn"
                         onClick={() =>
-                          void run(t('Liste dosyasÄ± okunuyor'), async () => {
+                          void run(t('Liste dosyası okunuyor'), async () => {
                             const picked = await api.pickPackageList();
                             if (!picked.length) return;
                             const entries = await api.packageReadBackup(picked[0]);
@@ -7237,11 +7208,11 @@ export default function App() {
                           })
                         }
                       >
-                        <UiIcon label="Liste dosyasÄ± seÃ§" />
-                        {t('Liste dosyasÄ± seÃ§')}
+                        <UiIcon label="Liste dosyası seç" />
+                        {t('Liste dosyası seç')}
                       </button>
                       <label className="retention-control">
-                        {t('Saklanacak yedek sayÄ±sÄ±')}
+                        {t('Saklanacak yedek sayısı')}
                         <input
                           className="search"
                           type="number"
@@ -7258,22 +7229,22 @@ export default function App() {
                   </div>
                   <div className="notice">
                     <div>
-                      <b>{t('Yedek nasÄ±l Ã§alÄ±ÅŸÄ±r?')}</b>
+                      <b>{t('Yedek nasıl çalışır?')}</b>
                       <p className="muted">
                         {t(
-                          'DÄ±ÅŸa aktarma winget export JSON dosyasÄ± Ã¼retir. Geri yÃ¼klemede yalnÄ±zca iÅŸaretlediÄŸiniz kimlikler geÃ§ici bir dosyaya yazÄ±lÄ±r ve winget import ile kurulur; program verileri yedeklenmez.',
+                          'Dışa aktarma winget export JSON dosyası üretir. Geri yüklemede yalnızca işaretlediğiniz kimlikler geçici bir dosyaya yazılır ve winget import ile kurulur; program verileri yedeklenmez.',
                         )}
                       </p>
                       <p className="muted">
-                        {t('Yeni yedek oluÅŸturulduÄŸunda yalnÄ±zca en yeni dosyalar korunur; eski yedekler silinir.')}
+                        {t('Yeni yedek oluşturulduğunda yalnızca en yeni dosyalar korunur; eski yedekler silinir.')}
                       </p>
                     </div>
                   </div>
                   <div className="card">
                     <div className="card-top">
                       <h3 style={{ margin: 0 }}>
-                        <UiIcon label="KayÄ±tlÄ± yedekler" />
-                        {t('KayÄ±tlÄ± yedekler')}
+                        <UiIcon label="Kayıtlı yedekler" />
+                        {t('Kayıtlı yedekler')}
                       </h3>
                       <span className="muted small">
                         {packageBackups?.files.length ?? 0} {t('dosya')}
@@ -7287,7 +7258,7 @@ export default function App() {
                             <th>{t('Tarih')}</th>
                             <th>{t('Paket')}</th>
                             <th>{t('Boyut')}</th>
-                            <th>{t('Ä°ÅŸlem')}</th>
+                            <th>{t('İşlem')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -7309,8 +7280,8 @@ export default function App() {
                                     })
                                   }
                                 >
-                                  <UiIcon label="Ä°ncele" />
-                                  {t('Ä°ncele')}
+                                  <UiIcon label="İncele" />
+                                  {t('İncele')}
                                 </button>
                               </td>
                             </tr>
@@ -7318,7 +7289,7 @@ export default function App() {
                           {!packageBackups?.files.length && (
                             <tr>
                               <td colSpan={5} className="empty">
-                                {t('HenÃ¼z yedek yok. Yeni yedek oluÅŸturun.')}
+                                {t('Henüz yedek yok. Yeni yedek oluşturun.')}
                               </td>
                             </tr>
                           )}
@@ -7330,20 +7301,20 @@ export default function App() {
                     <div className="card">
                       <div className="card-top">
                         <h3 style={{ margin: 0 }}>
-                          <UiIcon label="Geri yÃ¼klenecek paketler" />
-                          {t('Geri yÃ¼klenecek paketler')}
+                          <UiIcon label="Geri yüklenecek paketler" />
+                          {t('Geri yüklenecek paketler')}
                         </h3>
                         <div className="row-actions">
                           <button
                             className="btn btn-small"
                             onClick={() => setSelectedPackages(new Set(packageEntries.map((entry) => entry.id)))}
                           >
-                            <UiIcon label="TÃ¼mÃ¼nÃ¼ seÃ§" />
-                            {t('TÃ¼mÃ¼nÃ¼ seÃ§')}
+                            <UiIcon label="Tümünü seç" />
+                            {t('Tümünü seç')}
                           </button>
                           <button className="btn btn-small" onClick={() => setSelectedPackages(new Set())}>
-                            <UiIcon label="HiÃ§birini seÃ§me" />
-                            {t('HiÃ§birini seÃ§me')}
+                            <UiIcon label="Hiçbirini seçme" />
+                            {t('Hiçbirini seçme')}
                           </button>
                           <button
                             className="btn btn-primary btn-small"
@@ -7352,17 +7323,17 @@ export default function App() {
                               const count = selectedPackages.size;
                               const file = packageFile;
                               setConfirm({
-                                title: t('Paketleri geri yÃ¼kle'),
-                                message: tf('{count} paket winget import ile kurulacak. Ä°ÅŸlem uzun sÃ¼rebilir ve internet gerektirir.', {
+                                title: t('Paketleri geri yükle'),
+                                message: tf('{count} paket winget import ile kurulacak. İşlem uzun sürebilir ve internet gerektirir.', {
                                   count,
                                 }),
                                 options: [
-                                  { label: t('VazgeÃ§'), value: 'cancel' },
-                                  { label: t('Geri yÃ¼kle'), value: 'import', kind: 'primary' },
+                                  { label: t('Vazgeç'), value: 'cancel' },
+                                  { label: t('Geri yükle'), value: 'import', kind: 'primary' },
                                 ],
                                 onChoose: (value) => {
                                   if (value !== 'import') return;
-                                  void run(t('Paketler geri yÃ¼kleniyor'), async () => {
+                                  void run(t('Paketler geri yükleniyor'), async () => {
                                     const result = await api.packageImport(file, [...selectedPackages]);
                                     notify(result.ok ? 'ok' : 'error', result.message);
                                   });
@@ -7370,8 +7341,8 @@ export default function App() {
                               });
                             }}
                           >
-                            <UiIcon label="SeÃ§ilenleri geri yÃ¼kle" />
-                            {t('SeÃ§ilenleri geri yÃ¼kle')}
+                            <UiIcon label="Seçilenleri geri yükle" />
+                            {t('Seçilenleri geri yükle')}
                           </button>
                         </div>
                       </div>
@@ -7388,7 +7359,7 @@ export default function App() {
                               </th>
                               <th>{t('Paket')}</th>
                               <th>{t('Kimlik')}</th>
-                              <th>{t('SÃ¼rÃ¼m')}</th>
+                              <th>{t('Sürüm')}</th>
                               <th>{t('Kaynak')}</th>
                             </tr>
                           </thead>
@@ -7406,7 +7377,7 @@ export default function App() {
                                   <b>{entry.name}</b>
                                 </td>
                                 <td className="mono small">{entry.id}</td>
-                                <td className="mono small">{entry.version || 'â€”'}</td>
+                                <td className="mono small">{entry.version || '—'}</td>
                                 <td className="small">{entry.source}</td>
                               </tr>
                             ))}
@@ -7423,12 +7394,12 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="Dosya tarayÄ±cÄ±" />
-                        {t('Dosya tarayÄ±cÄ±')}
+                        <UiIcon label="Dosya tarayıcı" />
+                        {t('Dosya tarayıcı')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'Yinelenen, bÃ¼yÃ¼k ve boÅŸ dosyalarÄ± bulur. KorumalÄ± sistem yollarÄ±, sembolik baÄŸlantÄ±lar ve hariÃ§ tutulanlar atlanÄ±r.',
+                          'Yinelenen, büyük ve boş dosyaları bulur. Korumalı sistem yolları, sembolik bağlantılar ve hariç tutulanlar atlanır.',
                         )}
                       </p>
                     </div>
@@ -7441,8 +7412,8 @@ export default function App() {
                           })
                         }
                       >
-                        <UiIcon label="Taranacak klasÃ¶rler" />
-                        {t('Taranacak klasÃ¶rler')}
+                        <UiIcon label="Taranacak klasörler" />
+                        {t('Taranacak klasörler')}
                       </button>
                       <button
                         className="btn"
@@ -7452,14 +7423,14 @@ export default function App() {
                           })
                         }
                       >
-                        <UiIcon label="Referans klasÃ¶rler" />
-                        {t('Referans klasÃ¶rler')}
+                        <UiIcon label="Referans klasörler" />
+                        {t('Referans klasörler')}
                       </button>
                       <button
                         className="btn btn-primary"
                         disabled={!fileRoots.length}
                         onClick={() =>
-                          void run(t('Dosyalar taranÄ±yor'), async () => {
+                          void run(t('Dosyalar taranıyor'), async () => {
                             const result = await api.fileScan({
                               roots: fileRoots,
                               referenceRoots,
@@ -7478,10 +7449,10 @@ export default function App() {
                   </div>
                   <div className="notice">
                     <div>
-                      <b>{t('Referans klasÃ¶rler')}</b>
+                      <b>{t('Referans klasörler')}</b>
                       <p className="muted">
                         {t(
-                          'Buradaki dosyalar taramada gÃ¶rÃ¼nÃ¼r ama asla silinmez. Ã–rneÄŸin yedeklerinizin olduÄŸu klasÃ¶rÃ¼ referans olarak ekleyin.',
+                          'Buradaki dosyalar taramada görünür ama asla silinmez. Örneğin yedeklerinizin olduğu klasörü referans olarak ekleyin.',
                         )}
                       </p>
                     </div>
@@ -7500,7 +7471,7 @@ export default function App() {
                       ))}
                     </div>
                     <label className="inline-field">
-                      {t('En kÃ¼Ã§Ã¼k boyut (MB)')}
+                      {t('En küçük boyut (MB)')}
                       <input
                         type="number"
                         min="1"
@@ -7522,17 +7493,17 @@ export default function App() {
                           <b>{fileResult.duplicates.length}</b>
                         </div>
                         <div className="stat">
-                          <span>{t('Geri kazanÄ±labilir')}</span>
+                          <span>{t('Geri kazanılabilir')}</span>
                           <b>{sizeText(fileResult.wasted)}</b>
                         </div>
                         <div className="stat">
-                          <span>{t('SÃ¼re')}</span>
+                          <span>{t('Süre')}</span>
                           <b>{(fileResult.durationMs / 1000).toFixed(1)} sn</b>
                         </div>
                       </div>
                       <div className="toolbar">
                         <div>
-                          <b>{tf('{count} dosya seÃ§ili', { count: selectedFiles.size })}</b>
+                          <b>{tf('{count} dosya seçili', { count: selectedFiles.size })}</b>
                         </div>
                         <div className="toolbar-actions">
                           <button
@@ -7543,8 +7514,8 @@ export default function App() {
                               setSelectedFiles(keep);
                             }}
                           >
-                            <UiIcon label="Yinelenenlerde ilk dosyayÄ± koru" />
-                            {t('Yinelenenlerde ilk dosyayÄ± koru')}
+                            <UiIcon label="Yinelenenlerde ilk dosyayı koru" />
+                            {t('Yinelenenlerde ilk dosyayı koru')}
                           </button>
                           <>
                             <button
@@ -7552,16 +7523,16 @@ export default function App() {
                               disabled={!selectedFiles.size}
                               onClick={() => askFileDelete('permanent')}
                             >
-                              <UiIcon label="KalÄ±cÄ± sil" />
-                              {t('KalÄ±cÄ± sil')}
+                              <UiIcon label="Kalıcı sil" />
+                              {t('Kalıcı sil')}
                             </button>
                             <button
                               className="btn btn-primary btn-small"
                               disabled={!selectedFiles.size}
                               onClick={() => askFileDelete('recycle')}
                             >
-                              <UiIcon label="Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu'na taÅŸÄ±" />
-                              {t("Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu'na taÅŸÄ±")}
+                              <UiIcon label="Geri Dönüşüm Kutusu'na taşı" />
+                              {t("Geri Dönüşüm Kutusu'na taşı")}
                             </button>
                           </>
                         </div>
@@ -7575,9 +7546,9 @@ export default function App() {
                           {fileResult.duplicates.map((group: DuplicateGroup) => (
                             <div key={group.hash} className="duplicate-group">
                               <div className="muted small mono" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                {sizeText(group.size)} Â· {group.files.length} {t('kopya')} Â· SHA-256{' '}
+                                {sizeText(group.size)} · {group.files.length} {t('kopya')} · SHA-256{' '}
                                 <span className="mono" style={{ flex: 1, minWidth: 0 }}>
-                                  {group.hash.slice(0, 16)}â€¦
+                                  {group.hash.slice(0, 16)}…
                                 </span>{' '}
                                 <button className="link-btn" onClick={() => void copyToClipboard(group.hash)} title={t('Kopyala')}>
                                   ğŸ“‹
@@ -7597,13 +7568,13 @@ export default function App() {
                               ))}
                             </div>
                           ))}
-                          {!fileResult.duplicates.length && <p className="empty">{t('Yinelenen dosya bulunamadÄ±.')}</p>}
+                          {!fileResult.duplicates.length && <p className="empty">{t('Yinelenen dosya bulunamadı.')}</p>}
                         </div>
                       </div>
                       <div className="card">
                         <h3>
-                          <UiIcon label="En bÃ¼yÃ¼k dosyalar" />
-                          {t('En bÃ¼yÃ¼k dosyalar')}
+                          <UiIcon label="En büyük dosyalar" />
+                          {t('En büyük dosyalar')}
                         </h3>
                         <div className="leftover-list">
                           {fileResult.large.map((file) => (
@@ -7619,13 +7590,13 @@ export default function App() {
                               <span className="mono small">{sizeText(file.size)}</span>
                             </label>
                           ))}
-                          {!fileResult.large.length && <p className="empty">{t('20 MB Ã¼zeri dosya bulunamadÄ±.')}</p>}
+                          {!fileResult.large.length && <p className="empty">{t('20 MB üzeri dosya bulunamadı.')}</p>}
                         </div>
                       </div>
                       <div className="card">
                         <h3>
-                          <UiIcon label="BoÅŸ dosya ve klasÃ¶rler" />
-                          {t('BoÅŸ dosya ve klasÃ¶rler')}
+                          <UiIcon label="Boş dosya ve klasörler" />
+                          {t('Boş dosya ve klasörler')}
                         </h3>
                         <div className="leftover-list">
                           {fileResult.empty.map((item) => (
@@ -7636,14 +7607,14 @@ export default function App() {
                                 onChange={() => toggle(setSelectedFiles, item.path)}
                               />
                               <span className={`kind kind-${item.kind === 'folder' ? 'folder' : 'file'}`}>
-                                {t(item.kind === 'folder' ? 'KLASÃ–R' : 'DOSYA')}
+                                {t(item.kind === 'folder' ? 'KLASÖR' : 'DOSYA')}
                               </span>
                               <span className="path" title={item.path}>
                                 {item.path}
                               </span>
                             </label>
                           ))}
-                          {!fileResult.empty.length && <p className="empty">{t('BoÅŸ Ã¶ÄŸe bulunamadÄ±.')}</p>}
+                          {!fileResult.empty.length && <p className="empty">{t('Boş öğe bulunamadı.')}</p>}
                         </div>
                       </div>
                       {!!fileResult.errors.length && (
@@ -7666,7 +7637,7 @@ export default function App() {
                       </h2>
                       <p className="muted">
                         {t(
-                          'KlasÃ¶r boyutlarÄ±nÄ±, en bÃ¼yÃ¼k dosyalarÄ± ve uzantÄ± daÄŸÄ±lÄ±mÄ±nÄ± gÃ¶sterir. Salt okunur tarama yapar; hiÃ§bir ÅŸey silmez.',
+                          'Klasör boyutlarını, en büyük dosyaları ve uzantı dağılımını gösterir. Salt okunur tarama yapar; hiçbir şey silmez.',
                         )}
                       </p>
                     </div>
@@ -7685,14 +7656,14 @@ export default function App() {
                           })
                         }
                       >
-                        <UiIcon label="KlasÃ¶r seÃ§" />
-                        {t('KlasÃ¶r seÃ§')}
+                        <UiIcon label="Klasör seç" />
+                        {t('Klasör seç')}
                       </button>
                       <button
                         className="btn btn-primary"
                         disabled={!analysisRoot.trim()}
                         onClick={() =>
-                          void run(t('Disk taranÄ±yor'), async () => setAnalysisResult(await api.diskAnalysis(analysisRoot.trim())))
+                          void run(t('Disk taranıyor'), async () => setAnalysisResult(await api.diskAnalysis(analysisRoot.trim())))
                         }
                       >
                         <UiIcon label="Tara" />
@@ -7712,19 +7683,19 @@ export default function App() {
                           <b>{analysisResult.files.toLocaleString('tr-TR')}</b>
                         </div>
                         <div className="stat">
-                          <span>{t('KlasÃ¶r')}</span>
+                          <span>{t('Klasör')}</span>
                           <b>{analysisResult.folders.toLocaleString('tr-TR')}</b>
                         </div>
                         <div className="stat">
-                          <span>{t('SÃ¼re')}</span>
+                          <span>{t('Süre')}</span>
                           <b>{(analysisResult.durationMs / 1000).toFixed(1)} sn</b>
                         </div>
                       </div>
                       <div className="card">
                         <div className="card-top">
                           <h3 style={{ margin: 0 }}>
-                            <UiIcon label="Alan haritasÄ±" />
-                            {t('Alan haritasÄ±')}
+                            <UiIcon label="Alan haritası" />
+                            {t('Alan haritası')}
                           </h3>
                           <div className="row-actions">
                             <button
@@ -7737,13 +7708,13 @@ export default function App() {
                               className={`chip ${analysisView === 'sunburst' ? 'chip-active' : ''}`}
                               onClick={() => setAnalysisView('sunburst')}
                             >
-                              {t('GÃ¼neÅŸ patlamasÄ±')}
+                              {t('Güneş patlaması')}
                             </button>
                             {analysisView === 'sunburst' && (
                               <select
                                 value={sunburstDepth}
                                 onChange={(event) => setSunburstDepth(Number(event.target.value))}
-                                aria-label={t('Halka derinliÄŸi')}
+                                aria-label={t('Halka derinliği')}
                               >
                                 <option value="1">1</option>
                                 <option value="2">2</option>
@@ -7760,14 +7731,14 @@ export default function App() {
                                 key={cell.node.path}
                                 className="treemap-cell"
                                 style={{ left: `${cell.x}%`, top: `${cell.y}%`, width: `${cell.w}%`, height: `${cell.h}%` }}
-                                title={`${cell.node.name} â€” ${sizeText(cell.node.size)}`}
+                                title={`${cell.node.name} — ${sizeText(cell.node.size)}`}
                                 onClick={() => void api.openPath(cell.node.path)}
                               >
                                 <span>{cell.node.name}</span>
                                 <small>{sizeText(cell.node.size)}</small>
                               </button>
                             ))}
-                            {!analysisResult.tree.length && <p className="empty">{t('GÃ¶sterilecek klasÃ¶r yok.')}</p>}
+                            {!analysisResult.tree.length && <p className="empty">{t('Gösterilecek klasör yok.')}</p>}
                           </div>
                         ) : (
                           <Sunburst
@@ -7783,8 +7754,8 @@ export default function App() {
                         <div className="card">
                           <div className="card-top">
                             <h3 style={{ margin: 0 }}>
-                              <UiIcon label="Ã–nceki taramaya gÃ¶re" />
-                              {t('Ã–nceki taramaya gÃ¶re deÄŸiÅŸim')}
+                              <UiIcon label="Önceki taramaya göre" />
+                              {t('Önceki taramaya göre değişim')}
                             </h3>
                             {analysisResult.previousAt && (
                               <span className="muted small">{new Date(analysisResult.previousAt).toLocaleString()}</span>
@@ -7806,8 +7777,8 @@ export default function App() {
                       <div className="two-column">
                         <div className="card">
                           <h3>
-                            <UiIcon label="UzantÄ±lara gÃ¶re" />
-                            {t('UzantÄ±lara gÃ¶re')}
+                            <UiIcon label="Uzantılara göre" />
+                            {t('Uzantılara göre')}
                           </h3>
                           <div className="mini-list">
                             {analysisResult.extensions.slice(0, 12).map((row) => (
@@ -7823,8 +7794,8 @@ export default function App() {
                         </div>
                         <div className="card">
                           <h3>
-                            <UiIcon label="En bÃ¼yÃ¼k dosyalar" />
-                            {t('En bÃ¼yÃ¼k dosyalar')}
+                            <UiIcon label="En büyük dosyalar" />
+                            {t('En büyük dosyalar')}
                           </h3>
                           <div className="mini-list">
                             {analysisResult.topFiles.slice(0, 12).map((file) => (
@@ -7839,7 +7810,7 @@ export default function App() {
                                 <span className="mono small">{sizeText(file.size)}</span>
                               </button>
                             ))}
-                            {!analysisResult.topFiles.length && <p className="empty">{t('20 MB Ã¼zeri dosya yok.')}</p>}
+                            {!analysisResult.topFiles.length && <p className="empty">{t('20 MB üzeri dosya yok.')}</p>}
                           </div>
                         </div>
                       </div>
@@ -7853,24 +7824,24 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="Sistem onarÄ±mÄ±" />
-                        {t('Sistem onarÄ±mÄ±')}
+                        <UiIcon label="Sistem onarımı" />
+                        {t('Sistem onarımı')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'Salt okunur tanÄ±lama, Windows onarÄ±m komutlarÄ±, Update/aÄŸ sÄ±fÄ±rlama, bakÄ±m iÅŸlemleri ve WinRE rehberi tek yerde. YÃ¶netici izni gerektirir.',
+                          'Salt okunur tanılama, Windows onarım komutları, Update/ağ sıfırlama, bakım işlemleri ve WinRE rehberi tek yerde. Yönetici izni gerektirir.',
                         )}
                       </p>
                     </div>
                   </div>
                   <div className="notice">
                     <b>
-                      <UiIcon label="Ã–nemli" />
-                      {t('Ã–nemli')}
+                      <UiIcon label="Önemli" />
+                      {t('Önemli')}
                     </b>
                     <p className="muted">
                       {t(
-                        'SFC ve DISM tamamlanmasÄ± 30 dakikayÄ± bulabilir. Ä°ÅŸlem sÄ±rasÄ±nda bilgisayarÄ± kapatmayÄ±n. DeÄŸiÅŸiklik yapan iÅŸlemlerde yedek alÄ±namazsa hiÃ§bir deÄŸiÅŸiklik yapÄ±lmaz.',
+                        'SFC ve DISM tamamlanması 30 dakikayı bulabilir. İşlem sırasında bilgisayarı kapatmayın. Değişiklik yapan işlemlerde yedek alınamazsa hiçbir değişiklik yapılmaz.',
                       )}
                     </p>
                   </div>
@@ -7881,12 +7852,12 @@ export default function App() {
                         {t('Yedekler')}
                       </h3>
                       <button className="btn" disabled={!repairBackupPath} onClick={() => void api.openPath(repairBackupPath)}>
-                        <UiIcon label="Yedek klasÃ¶rÃ¼nÃ¼ aÃ§" />
-                        {t('Yedek klasÃ¶rÃ¼nÃ¼ aÃ§')}
+                        <UiIcon label="Yedek klasörünü aç" />
+                        {t('Yedek klasörünü aç')}
                       </button>
                     </div>
                     <code className="path-value" title={repairBackupPath}>
-                      {repairBackupPath || 'â€”'}
+                      {repairBackupPath || '—'}
                     </code>
                   </div>
                   {REPAIR_GROUPS.map((group) => (
@@ -7918,8 +7889,8 @@ export default function App() {
                               className={`btn ${action.danger ? 'btn-danger' : action.readOnly ? '' : 'btn-primary'}`}
                               onClick={() => startRepair(action)}
                             >
-                              <UiIcon label={action.danger ? 'Yeniden baÅŸlat' : 'BaÅŸlat'} />
-                              {action.danger ? t('Yeniden baÅŸlat') : t('BaÅŸlat')}
+                              <UiIcon label={action.danger ? 'Yeniden başlat' : 'Başlat'} />
+                              {action.danger ? t('Yeniden başlat') : t('Başlat')}
                             </button>
                           </div>
                         ))}
@@ -7933,7 +7904,7 @@ export default function App() {
                     </h3>
                     <p className="muted">
                       {t(
-                        'AÅŸaÄŸÄ±daki komutlar yalnÄ±zca Windows Kurtarma OrtamÄ±â€™nda (GeliÅŸmiÅŸ baÅŸlatma â†’ Komut Ä°stemi) Ã§alÄ±ÅŸtÄ±rÄ±lmalÄ±dÄ±r. AÃ§Ä±k sistemde chkdsk /f, bootrec veya bcdboot kullanmayÄ±n.',
+                        'Aşağıdaki komutlar yalnızca Windows Kurtarma Ortamı’nda (Gelişmiş başlatma → Komut İstemi) çalıştırılmalıdır. Açık sistemde chkdsk /f, bootrec veya bcdboot kullanmayın.',
                       )}
                     </p>
                     <div className="card">
@@ -7946,16 +7917,16 @@ export default function App() {
                           className="btn"
                           onClick={() =>
                             void run(
-                              t('KomutlarÄ± kopyala'),
+                              t('Komutları kopyala'),
                               async () => {
                                 await navigator.clipboard.writeText(WINRE_COMMANDS);
                               },
-                              t('Komutlar panoya kopyalandÄ±.'),
+                              t('Komutlar panoya kopyalandı.'),
                             )
                           }
                         >
-                          <UiIcon label="KomutlarÄ± kopyala" />
-                          {t('KomutlarÄ± kopyala')}
+                          <UiIcon label="Komutları kopyala" />
+                          {t('Komutları kopyala')}
                         </button>
                       </div>
                       <pre className="log-block">{WINRE_COMMANDS}</pre>
@@ -7972,8 +7943,8 @@ export default function App() {
                           </h3>
                           <p className="muted">{t(action.detail)}</p>
                           <button className={`btn ${action.danger ? 'btn-danger' : 'btn-primary'}`} onClick={() => startRepair(action)}>
-                            <UiIcon label={action.danger ? 'Yeniden baÅŸlat' : action.title} />
-                            {action.danger ? t('Yeniden baÅŸlat') : t(action.title)}
+                            <UiIcon label={action.danger ? 'Yeniden başlat' : action.title} />
+                            {action.danger ? t('Yeniden başlat') : t(action.title)}
                           </button>
                         </div>
                       ))}
@@ -7983,15 +7954,15 @@ export default function App() {
                     <div className="card">
                       <div className="card-top">
                         <h3 style={{ margin: 0 }}>
-                          <UiIcon label="Son iÅŸlem" />
-                          {t('Son iÅŸlem')}
+                          <UiIcon label="Son işlem" />
+                          {t('Son işlem')}
                         </h3>
                         <span className={`badge ${repairResult.ok ? 'badge-green' : 'badge-warn'}`}>
-                          {repairResult.ok ? t('tamamlandÄ±') : t('sorun var')}
+                          {repairResult.ok ? t('tamamlandı') : t('sorun var')}
                         </span>
                       </div>
                       <p className="muted small">
-                        {repairResult.message} Â· {(repairResult.durationMs / 1000).toFixed(1)} sn
+                        {repairResult.message} · {(repairResult.durationMs / 1000).toFixed(1)} sn
                       </p>
                       {repairResult.backupPath && <p className="muted small">{tf('Yedek: {path}', { path: repairResult.backupPath })}</p>}
                       <pre className="log-block">{repairResult.lines.slice(-80).join('\n')}</pre>
@@ -8005,12 +7976,12 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="GeliÅŸmiÅŸ baÅŸlangÄ±Ã§" />
-                        {t('GeliÅŸmiÅŸ baÅŸlangÄ±Ã§')}
+                        <UiIcon label="Gelişmiş başlangıç" />
+                        {t('Gelişmiş başlangıç')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'ZamanlÄ± gÃ¶revler, servisler, Winlogon, AppInit, IFEO ve WMI aboneliklerini listeler. Kritik girdiler otomatik deÄŸiÅŸtirilmez.',
+                          'Zamanlı görevler, servisler, Winlogon, AppInit, IFEO ve WMI aboneliklerini listeler. Kritik girdiler otomatik değiştirilmez.',
                         )}
                       </p>
                     </div>
@@ -8018,13 +7989,13 @@ export default function App() {
                       <select value={autorunFilter} onChange={(event) => setAutorunFilter(event.target.value as typeof autorunFilter)}>
                         {(['all', 'task', 'service', 'winlogon', 'appinit', 'ifeo', 'wmi', 'elevated'] as const).map((value) => (
                           <option key={value} value={value}>
-                            {value === 'all' ? t('TÃ¼mÃ¼') : value === 'elevated' ? t('YÃ¼ksek yetkili') : value}
+                            {value === 'all' ? t('Tümü') : value === 'elevated' ? t('Yüksek yetkili') : value}
                           </option>
                         ))}
                       </select>
                       <button
                         className="btn btn-primary"
-                        onClick={() => void run(t('BaÅŸlangÄ±Ã§ girdileri taranÄ±yor'), async () => setAutoruns(await api.autorunScan()))}
+                        onClick={() => void run(t('Başlangıç girdileri taranıyor'), async () => setAutoruns(await api.autorunScan()))}
                       >
                         <UiIcon label="Tara" />
                         {t('Tara')}
@@ -8043,11 +8014,11 @@ export default function App() {
                           <b>{autoruns.items.filter((item) => item.enabled).length}</b>
                         </div>
                         <div className="stat">
-                          <span>{t('YÃ¼ksek yetkili')}</span>
+                          <span>{t('Yüksek yetkili')}</span>
                           <b>{autoruns.items.filter((item) => item.risk === 'elevated').length}</b>
                         </div>
                         <div className="stat">
-                          <span>{t('SÃ¼re')}</span>
+                          <span>{t('Süre')}</span>
                           <b>{(autoruns.durationMs / 1000).toFixed(1)} sn</b>
                         </div>
                       </div>
@@ -8055,12 +8026,12 @@ export default function App() {
                         <table>
                           <thead>
                             <tr>
-                              <th>{t('TÃ¼r')}</th>
+                              <th>{t('Tür')}</th>
                               <th>{t('Ad')}</th>
-                              <th>{t('Komut / deÄŸer')}</th>
+                              <th>{t('Komut / değer')}</th>
                               <th>{t('Konum')}</th>
                               <th>{t('Durum')}</th>
-                              <th>{t('Ä°ÅŸlem')}</th>
+                              <th>{t('İşlem')}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -8077,17 +8048,17 @@ export default function App() {
                                   </td>
                                   <td>
                                     <b>{item.name}</b>
-                                    {item.risk === 'elevated' && <span className="badge badge-warn">{t('yÃ¼ksek')}</span>}
+                                    {item.risk === 'elevated' && <span className="badge badge-warn">{t('yüksek')}</span>}
                                   </td>
                                   <td className="small mono" title={item.command}>
-                                    {item.command.slice(0, 120) || 'â€”'}
+                                    {item.command.slice(0, 120) || '—'}
                                   </td>
-                                  <td className="small muted">{item.location || 'â€”'}</td>
+                                  <td className="small muted">{item.location || '—'}</td>
                                   <td>
                                     {item.enabled ? (
-                                      <span className="badge badge-green">{t('aÃ§Ä±k')}</span>
+                                      <span className="badge badge-green">{t('açık')}</span>
                                     ) : (
-                                      <span className="badge">{t('kapalÄ±')}</span>
+                                      <span className="badge">{t('kapalı')}</span>
                                     )}
                                     <div className="muted small">{item.state}</div>
                                   </td>
@@ -8098,7 +8069,7 @@ export default function App() {
                                       onClick={() => askAutorun(item, !item.enabled)}
                                     >
                                       <UiIcon label="Kapat" />
-                                      {item.enabled ? t('Kapat') : t('AÃ§')}
+                                      {item.enabled ? t('Kapat') : t('Aç')}
                                     </button>
                                   </td>
                                 </tr>
@@ -8121,12 +8092,12 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="Gizlilik ayarlarÄ±" />
-                        {t('Gizlilik ayarlarÄ±')}
+                        <UiIcon label="Gizlilik ayarları" />
+                        {t('Gizlilik ayarları')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'Windows gizlilik ve arayÃ¼z ayarlarÄ±. Her deÄŸiÅŸiklikten Ã¶nce .reg yedeÄŸi alÄ±nÄ±r ve Ã¶zgÃ¼n deÄŸer saklanÄ±r; dilediÄŸiniz ayarÄ± tek tek geri alabilirsiniz.',
+                          'Windows gizlilik ve arayüz ayarları. Her değişiklikten önce .reg yedeği alınır ve özgün değer saklanır; dilediğiniz ayarı tek tek geri alabilirsiniz.',
                         )}
                       </p>
                     </div>
@@ -8147,7 +8118,7 @@ export default function App() {
                       <div className="card" key={category}>
                         <h3>
                           <UiIcon icon={category === 'telemetry' ? 'Radio' : category === 'privacy' ? 'Lock' : 'Palette'} />
-                          {t(category === 'telemetry' ? 'Telemetri' : category === 'privacy' ? 'Gizlilik' : 'ArayÃ¼z')}
+                          {t(category === 'telemetry' ? 'Telemetri' : category === 'privacy' ? 'Gizlilik' : 'Arayüz')}
                         </h3>
                         <div className="mini-list privacy-list">
                           {rows.map((tweak) => (
@@ -8156,12 +8127,12 @@ export default function App() {
                                 <strong>{t(tweak.title)}</strong>
                                 <small>{t(tweak.description)}</small>
                                 <div className="muted small mono">
-                                  {tweak.hive}\\{tweak.location} â†’ {tweak.name}
+                                  {tweak.hive}\\{tweak.location} → {tweak.name}
                                 </div>
                               </div>
                               <div className="row-actions">
                                 <span className={`badge ${tweak.applied ? 'badge-green' : ''}`}>
-                                  {tweak.applied ? t('uygulandÄ±') : t('varsayÄ±lan')}
+                                  {tweak.applied ? t('uygulandı') : t('varsayılan')}
                                 </span>
                                 <button className="btn btn-small" disabled={tweak.applied} onClick={() => askPrivacy(tweak, true)}>
                                   <UiIcon label="Uygula" />
@@ -8186,12 +8157,12 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="Sistem ayarlarÄ±" />
-                        {t('Sistem ayarlarÄ±')}
+                        <UiIcon label="Sistem ayarları" />
+                        {t('Sistem ayarları')}
                       </h2>
                       <p className="muted">
                         {tf(
-                          '{count} tersine Ã§evrilebilir Windows ve aÄŸ ayarÄ±; beÅŸ kategoride dÃ¼zenlenir. HiÃ§biri otomatik uygulanmaz.',
+                          '{count} tersine çevrilebilir Windows ve ağ ayarı; beş kategoride düzenlenir. Hiçbiri otomatik uygulanmaz.',
                           {
                             count: systemTweaks.length,
                           },
@@ -8200,7 +8171,7 @@ export default function App() {
                     </div>
                     <div className="toolbar-actions">
                       <select value={tweakCategory} onChange={(event) => setTweakCategory(event.target.value as TweakCategory | 'all')}>
-                        <option value="all">{t('TÃ¼m kategoriler')}</option>
+                        <option value="all">{t('Tüm kategoriler')}</option>
                         {(Object.keys(TWEAK_CATEGORY_META) as TweakCategory[]).map((category) => (
                           <option key={category} value={category}>
                             {t(TWEAK_CATEGORY_META[category].label)}
@@ -8210,7 +8181,7 @@ export default function App() {
                       <input
                         value={tweakQuery}
                         onChange={(event) => setTweakQuery(event.target.value)}
-                        placeholder={t('Ayar araâ€¦')}
+                        placeholder={t('Ayar ara…')}
                         aria-label={t('Ayar ara')}
                       />
                       <button
@@ -8223,28 +8194,28 @@ export default function App() {
                       <button
                         className="btn"
                         title={t(
-                          'UygulanmÄ±ÅŸ ayarlarÄ± yeni kullanÄ±cÄ±larÄ±n varsayÄ±lan profiline taÅŸÄ±yan bir PowerShell paketi oluÅŸturur.',
+                          'Uygulanmış ayarları yeni kullanıcıların varsayılan profiline taşıyan bir PowerShell paketi oluşturur.',
                         )}
                         onClick={() =>
-                          void run(t('Sysprep paketi oluÅŸturuluyor'), async () => {
+                          void run(t('Sysprep paketi oluşturuluyor'), async () => {
                             const result = await api.tweaksSysprep();
                             notify(result.ok ? 'ok' : 'info', result.message);
                           })
                         }
                       >
-                        <UiIcon label="Sysprep paketi oluÅŸtur" />
-                        {t('Sysprep paketi oluÅŸtur')}
+                        <UiIcon label="Sysprep paketi oluştur" />
+                        {t('Sysprep paketi oluştur')}
                       </button>
                     </div>
                   </div>
                   <div className="notice">
                     <b>
-                      <UiIcon label="Ã–nemli" />
-                      {t('Ã–nemli')}
+                      <UiIcon label="Önemli" />
+                      {t('Önemli')}
                     </b>
                     <p className="muted">
                       {t(
-                        'Her deÄŸiÅŸiklikten Ã¶nce .reg yedeÄŸi alÄ±nÄ±r ve Ã¶zgÃ¼n deÄŸer JSON dosyasÄ±na kaydedilir. Yedek alÄ±namazsa ayar deÄŸiÅŸtirilmez. UserChoice, COM/CLSID, sertifika depolarÄ± ve dosya iliÅŸkilendirme sahipliÄŸi bu listede yer almaz.',
+                        'Her değişiklikten önce .reg yedeği alınır ve özgün değer JSON dosyasına kaydedilir. Yedek alınamazsa ayar değiştirilmez. UserChoice, COM/CLSID, sertifika depoları ve dosya ilişkilendirme sahipliği bu listede yer almaz.',
                       )}
                     </p>
                     {tweakBackupPath && <code className="path-value">{tweakBackupPath}</code>}
@@ -8253,16 +8224,16 @@ export default function App() {
                     <div className="card">
                       <div className="card-top">
                         <h3 style={{ margin: 0 }}>
-                          <UiIcon label="Son iÅŸlem" />
-                          {t('Son iÅŸlem')}
+                          <UiIcon label="Son işlem" />
+                          {t('Son işlem')}
                         </h3>
                         <span className={`badge ${(tweakActionResult?.ok ?? profileResult?.ok) ? 'badge-green' : 'badge-warn'}`}>
-                          {(tweakActionResult?.ok ?? profileResult?.ok) ? t('tamamlandÄ±') : t('sorun var')}
+                          {(tweakActionResult?.ok ?? profileResult?.ok) ? t('tamamlandı') : t('sorun var')}
                         </span>
                       </div>
                       <p className="muted">{tweakActionResult?.message ?? profileResult?.message}</p>
                       {tweakActionResult?.rebootRequired && (
-                        <p className="muted small">{t('Bu ayar iÃ§in yeniden baÅŸlatma gerekebilir.')}</p>
+                        <p className="muted small">{t('Bu ayar için yeniden başlatma gerekebilir.')}</p>
                       )}
                       {!!profileResult?.failed.length && (
                         <ul className="muted small">
@@ -8305,18 +8276,18 @@ export default function App() {
                                 <small>{t(tweak.description)}</small>
                                 <div className="muted small mono">
                                   {tweak.mode === 'registry'
-                                    ? `${tweak.hive}\\${tweak.location} â†’ ${tweak.name} = ${tweak.value}`
-                                    : t('Komut tabanlÄ± ayar')}
+                                    ? `${tweak.hive}\\${tweak.location} → ${tweak.name} = ${tweak.value}`
+                                    : t('Komut tabanlı ayar')}
                                 </div>
                                 <div className="muted small mono">
-                                  {t('Åu anki deÄŸer:')} {tweak.current || 'â€”'}
+                                  {t('Şu anki değer:')} {tweak.current || '—'}
                                 </div>
                               </div>
                               <div className="row-actions">
-                                {tweak.admin && <span className="badge badge-warn">{t('yÃ¶netici')}</span>}
-                                {tweak.rebootRequired && <span className="badge">{t('yeniden baÅŸlatma')}</span>}
+                                {tweak.admin && <span className="badge badge-warn">{t('yönetici')}</span>}
+                                {tweak.rebootRequired && <span className="badge">{t('yeniden başlatma')}</span>}
                                 <span className={`badge ${tweak.applied ? 'badge-green' : ''}`}>
-                                  {tweak.applied ? t('uygulandÄ±') : t('varsayÄ±lan')}
+                                  {tweak.applied ? t('uygulandı') : t('varsayılan')}
                                 </span>
                                 <button className="btn btn-small" disabled={tweak.applied} onClick={() => askTweak(tweak, true)}>
                                   <UiIcon label="Uygula" />
@@ -8346,7 +8317,7 @@ export default function App() {
                       </h2>
                       <p className="muted">
                         {t(
-                          'DÃ¶rt hazÄ±r profil, yalnÄ±zca onayladÄ±ÄŸÄ±nÄ±zda ve tek tek yedeklenerek uygulanÄ±r. Profilleri geri almak aynÄ± ayarlarÄ± Ã¶zgÃ¼n deÄŸerlerine dÃ¶ndÃ¼rÃ¼r.',
+                          'Dört hazır profil, yalnızca onayladığınızda ve tek tek yedeklenerek uygulanır. Profilleri geri almak aynı ayarları özgün değerlerine döndürür.',
                         )}
                       </p>
                     </div>
@@ -8395,12 +8366,12 @@ export default function App() {
                           {t('Profil sonucu')}
                         </h3>
                         <span className={`badge ${profileResult.ok ? 'badge-green' : 'badge-warn'}`}>
-                          {profileResult.ok ? t('tamamlandÄ±') : t('sorun var')}
+                          {profileResult.ok ? t('tamamlandı') : t('sorun var')}
                         </span>
                       </div>
                       <p className="muted">{profileResult.message}</p>
                       <p className="muted small">
-                        {t('Uygulanan ayarlar:')} {profileResult.applied.join(', ') || 'â€”'}
+                        {t('Uygulanan ayarlar:')} {profileResult.applied.join(', ') || '—'}
                       </p>
                       <p className="muted small">
                         {t('Yedekler:')} {profileResult.backupPath}
@@ -8424,22 +8395,22 @@ export default function App() {
                   <div className="toolbar">
                     <div>
                       <h2>
-                        <UiIcon label="DNS karÅŸÄ±laÅŸtÄ±rma" />
-                        {t('DNS karÅŸÄ±laÅŸtÄ±rma')}
+                        <UiIcon label="DNS karşılaştırma" />
+                        {t('DNS karşılaştırma')}
                       </h2>
                       <p className="muted">
                         {t(
-                          'BeÅŸ herkese aÃ§Ä±k DNS saÄŸlayÄ±cÄ±sÄ±nÄ±n gecikmesi Ã¶lÃ§Ã¼lÃ¼r; en dÃ¼ÅŸÃ¼k yanÄ±t sÃ¼resi seÃ§ilerek tek tÄ±kla uygulanabilir. DeÄŸiÅŸiklikten Ã¶nce arabirim kayÄ±t defteri yedeÄŸi alÄ±nÄ±r.',
+                          'Beş herkese açık DNS sağlayıcısının gecikmesi ölçülür; en düşük yanıt süresi seçilerek tek tıkla uygulanabilir. Değişiklikten önce arabirim kayıt defteri yedeği alınır.',
                         )}
                       </p>
                     </div>
                     <div className="toolbar-actions">
                       <button
                         className="btn btn-primary"
-                        onClick={() => void run(t('DNS sunucularÄ± Ã¶lÃ§Ã¼lÃ¼yor'), async () => setDnsBenchmark(await api.dnsBenchmark()))}
+                        onClick={() => void run(t('DNS sunucuları ölçülüyor'), async () => setDnsBenchmark(await api.dnsBenchmark()))}
                       >
-                        <UiIcon label="Ã–lÃ§" />
-                        {t('Ã–lÃ§')}
+                        <UiIcon label="Ölç" />
+                        {t('Ölç')}
                       </button>
                       <button
                         className="btn"
@@ -8449,36 +8420,36 @@ export default function App() {
                         {t('Yenile')}
                       </button>
                       <button className="btn" onClick={askDnsReset}>
-                        <UiIcon label="DHCPâ€™ye sÄ±fÄ±rla" />
-                        {t('DHCPâ€™ye sÄ±fÄ±rla')}
+                        <UiIcon label="DHCP’ye sıfırla" />
+                        {t('DHCP’ye sıfırla')}
                       </button>
                     </div>
                   </div>
                   <div className="notice">
                     <b>
-                      <UiIcon label="Ã–nemli" />
-                      {t('Ã–nemli')}
+                      <UiIcon label="Önemli" />
+                      {t('Önemli')}
                     </b>
                     <p className="muted">
                       {t(
-                        'Ã–lÃ§Ã¼m salt okunurdur; yalnÄ±zca nslookup sorgusu yapar. DNS deÄŸiÅŸtirme iÅŸlemi yÃ¶netici izni gerektirir ve etkin tÃ¼m aÄŸ baÄŸdaÅŸtÄ±rÄ±cÄ±larÄ±na uygulanÄ±r.',
+                        'Ölçüm salt okunurdur; yalnızca nslookup sorgusu yapar. DNS değiştirme işlemi yönetici izni gerektirir ve etkin tüm ağ bağdaştırıcılarına uygulanır.',
                       )}
                     </p>
                   </div>
                   <div className="card">
                     <div className="card-top">
                       <h3 style={{ margin: 0 }}>
-                        <UiIcon label="SaÄŸlayÄ±cÄ±lar" />
-                        {t('SaÄŸlayÄ±cÄ±lar')}
+                        <UiIcon label="Sağlayıcılar" />
+                        {t('Sağlayıcılar')}
                       </h3>
                       <span className="badge">{dnsProviders.length}</span>
                     </div>
                     <table className="dns-table">
                       <thead>
                         <tr>
-                          <th>{t('SaÄŸlayÄ±cÄ±')}</th>
+                          <th>{t('Sağlayıcı')}</th>
                           <th>{t('Birincil')}</th>
-                          <th>{t('Ä°kincil')}</th>
+                          <th>{t('İkincil')}</th>
                           <th>{t('Gecikme')}</th>
                           <th>{t('Durum')}</th>
                           <th />
@@ -8497,17 +8468,17 @@ export default function App() {
                               <td className="mono">{provider.primary}</td>
                               <td className="mono">{provider.secondary}</td>
                               <td>
-                                {row?.latencyMs !== null && row?.latencyMs !== undefined ? tf('{ms} ms', { ms: row.latencyMs }) : 'â€”'}
+                                {row?.latencyMs !== null && row?.latencyMs !== undefined ? tf('{ms} ms', { ms: row.latencyMs }) : '—'}
                               </td>
                               <td>
                                 {row ? (
                                   <span
                                     className={`badge ${row.ok && row.latencyMs === best ? 'badge-green' : row.ok ? '' : 'badge-warn'}`}
                                   >
-                                    {row.ok ? (row.latencyMs === best ? t('en hÄ±zlÄ±') : t('yanÄ±t verdi')) : t('yanÄ±t yok')}
+                                    {row.ok ? (row.latencyMs === best ? t('en hızlı') : t('yanıt verdi')) : t('yanıt yok')}
                                   </span>
                                 ) : (
-                                  <span className="muted">{t('Ã¶lÃ§Ã¼lmedi')}</span>
+                                  <span className="muted">{t('ölçülmedi')}</span>
                                 )}
                               </td>
                               <td>
@@ -8524,7 +8495,7 @@ export default function App() {
                     {dnsBenchmark && (
                       <p className="muted small">
                         {tf(
-                          '{sample} iÃ§in {count} saÄŸlayÄ±cÄ± Ã¶lÃ§Ã¼ldÃ¼; toplam {ms} ms. Her saÄŸlayÄ±cÄ± iki kez sorgulandÄ±, en dÃ¼ÅŸÃ¼k deÄŸer gÃ¶sterildi.',
+                          '{sample} için {count} sağlayıcı ölçüldü; toplam {ms} ms. Her sağlayıcı iki kez sorgulandı, en düşük değer gösterildi.',
                           { sample: dnsBenchmark.sample, count: dnsBenchmark.rows.length, ms: dnsBenchmark.durationMs },
                         )}
                       </p>
@@ -8533,19 +8504,19 @@ export default function App() {
                   <div className="card">
                     <div className="card-top">
                       <h3 style={{ margin: 0 }}>
-                        <UiIcon label="Mevcut DNS sunucularÄ±" />
-                        {t('Mevcut DNS sunucularÄ±')}
+                        <UiIcon label="Mevcut DNS sunucuları" />
+                        {t('Mevcut DNS sunucuları')}
                       </h3>
                       <span className="badge">{dnsCurrentState?.adapters.length ?? 0}</span>
                     </div>
-                    <p className="muted">{dnsCurrentState?.message || t('Etkin baÄŸdaÅŸtÄ±rÄ±cÄ±lar okunuyorâ€¦')}</p>
+                    <p className="muted">{dnsCurrentState?.message || t('Etkin bağdaştırıcılar okunuyor…')}</p>
                     <div className="mini-list">
                       {(dnsCurrentState?.adapters ?? []).map((adapter) => (
                         <div className="setting-row" key={adapter.index}>
                           <div>
                             <strong>{adapter.name}</strong>
                             <small>
-                              {t('ArayÃ¼z')} #{adapter.index}
+                              {t('Arayüz')} #{adapter.index}
                             </small>
                           </div>
                           <code className="mono">{adapter.servers.join(', ') || 'DHCP'}</code>
@@ -8581,11 +8552,11 @@ export default function App() {
         )}
         {showNotificationHistory && (
           <div className="modal-backdrop modal-front" onClick={() => setShowNotificationHistory(false)}>
-            <div className="modal wide" role="dialog" aria-modal="true" aria-label={t('Bildirim GeÃ§miÅŸi')}>
+            <div className="modal wide" role="dialog" aria-modal="true" aria-label={t('Bildirim Geçmişi')}>
               <div className="card-top">
                 <h2>
                   <UiIcon icon="Bell" />
-                  {t('Bildirim GeÃ§miÅŸi')}
+                  {t('Bildirim Geçmişi')}
                 </h2>
                 <button className="link-btn danger" onClick={() => setNotificationHistory([])}>
                   {t('Temizle')}
@@ -8593,7 +8564,7 @@ export default function App() {
               </div>
               <div style={{ maxHeight: 400, overflowY: 'auto' }}>
                 {notificationHistory.length === 0 ? (
-                  <p className="muted empty">{t('HenÃ¼z bildirim yok.')}</p>
+                  <p className="muted empty">{t('Henüz bildirim yok.')}</p>
                 ) : (
                   notificationHistory.map((n) => (
                     <div
@@ -8616,7 +8587,7 @@ export default function App() {
         )}
         {undoStack.length > 0 && (
           <div className="undo-toast">
-            <span className="muted small">{t('Son iÅŸlem geri alÄ±nabilir')}</span>
+            <span className="muted small">{t('Son işlem geri alınabilir')}</span>
             {undoStack.map((entry) => (
               <div key={entry.id} className="undo-item">
                 <span className="mono small">{new Date(entry.timestamp).toLocaleTimeString('tr-TR')}</span>
@@ -8634,9 +8605,9 @@ export default function App() {
 
         {(packageDetailLoading || packageDetail) && (
           <div className="modal-backdrop" role="presentation">
-            <div className="modal wide" role="dialog" aria-modal="true" aria-label={t('Paket ayrÄ±ntÄ±larÄ±')}>
+            <div className="modal wide" role="dialog" aria-modal="true" aria-label={t('Paket ayrıntıları')}>
               {packageDetailLoading ? (
-                <p className="muted">{t('Paket ayrÄ±ntÄ±larÄ± yÃ¼kleniyorâ€¦')}</p>
+                <p className="muted">{t('Paket ayrıntıları yükleniyor…')}</p>
               ) : (
                 packageDetail && (
                   <>
@@ -8644,11 +8615,11 @@ export default function App() {
                       <Avatar name={packageDetail.name} src={updateIcon(packageDetail, apps)} />
                       {packageDetail.name}
                     </h2>
-                    <p className="muted">{packageDetail.description || t('Bu paket iÃ§in aÃ§Ä±klama bulunamadÄ±.')}</p>
+                    <p className="muted">{packageDetail.description || t('Bu paket için açıklama bulunamadı.')}</p>
                     <dl className="summary compact">
                       <div>
-                        <dt>{t('YayÄ±ncÄ±')}</dt>
-                        <dd>{packageDetail.publisher || 'â€”'}</dd>
+                        <dt>{t('Yayıncı')}</dt>
+                        <dd>{packageDetail.publisher || '—'}</dd>
                       </div>
                       <div>
                         <dt>{t('Kimlik')}</dt>
@@ -8659,28 +8630,28 @@ export default function App() {
                         <dd>{sourceLabel(packageDetail.source)}</dd>
                       </div>
                       <div>
-                        <dt>{t('Mevcut sÃ¼rÃ¼m')}</dt>
-                        <dd>{packageDetail.version || 'â€”'}</dd>
+                        <dt>{t('Mevcut sürüm')}</dt>
+                        <dd>{packageDetail.version || '—'}</dd>
                       </div>
                       <div>
-                        <dt>{t('Yeni sÃ¼rÃ¼m')}</dt>
-                        <dd>{packageDetail.available || 'â€”'}</dd>
+                        <dt>{t('Yeni sürüm')}</dt>
+                        <dd>{packageDetail.available || '—'}</dd>
                       </div>
                       <div>
-                        <dt>{t('Kurucu tÃ¼rÃ¼')}</dt>
-                        <dd>{packageDetail.installerType || 'â€”'}</dd>
+                        <dt>{t('Kurucu türü')}</dt>
+                        <dd>{packageDetail.installerType || '—'}</dd>
                       </div>
                       <div>
-                        <dt>{t('Ä°ndirme boyutu')}</dt>
-                        <dd>{packageDetail.size !== undefined ? sizeText(packageDetail.size) : 'â€”'}</dd>
+                        <dt>{t('İndirme boyutu')}</dt>
+                        <dd>{packageDetail.size !== undefined ? sizeText(packageDetail.size) : '—'}</dd>
                       </div>
                       <div>
                         <dt>{t('Ana sayfa')}</dt>
-                        <dd className="small">{packageDetail.homepage || 'â€”'}</dd>
+                        <dd className="small">{packageDetail.homepage || '—'}</dd>
                       </div>
                       <div>
-                        <dt>{t('Ä°ndirme adresi')}</dt>
-                        <dd className="small mono">{packageDetail.downloadUrl || 'â€”'}</dd>
+                        <dt>{t('İndirme adresi')}</dt>
+                        <dd className="small mono">{packageDetail.downloadUrl || '—'}</dd>
                       </div>
                     </dl>
                   </>
@@ -8704,14 +8675,14 @@ export default function App() {
 
         {leftoverTarget && (
           <div className="modal-backdrop" role="presentation">
-            <div className="modal wide" role="dialog" aria-modal="true" aria-label={t('KalÄ±ntÄ±lar')}>
+            <div className="modal wide" role="dialog" aria-modal="true" aria-label={t('Kalıntılar')}>
               <h2>
                 <Avatar name={leftoverTarget.label} src={appIconForName(leftoverTarget.label, apps)} />
-                {tf('{name} â€” kalÄ±ntÄ±lar', { name: leftoverTarget.label })}
+                {tf('{name} — kalıntılar', { name: leftoverTarget.label })}
               </h2>
               <p className="muted">
                 {tf(
-                  'Bulunan {count} Ã¶ÄŸe. VarsayÄ±lan olarak Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu kullanÄ±lÄ±r; kalÄ±cÄ± silme aÃ§Ä±k onay gerektirir.',
+                  'Bulunan {count} öğe. Varsayılan olarak Geri Dönüşüm Kutusu kullanılır; kalıcı silme açık onay gerektirir.',
                   {
                     count: leftovers.length,
                   },
@@ -8720,17 +8691,17 @@ export default function App() {
               {leftoverScanning && (
                 <div className="scan-progress">
                   <div className="scan-progress-head">
-                    <span>{t('KalÄ±ntÄ±lar taranÄ±yor')}</span>
+                    <span>{t('Kalıntılar taranıyor')}</span>
                     <span>
-                      {leftoverProgress?.percent ?? 0}% Â· {tf('{count} Ã¶ÄŸe', { count: leftoverProgress?.matches ?? 0 })}
+                      {leftoverProgress?.percent ?? 0}% · {tf('{count} öğe', { count: leftoverProgress?.matches ?? 0 })}
                     </span>
                   </div>
                   <div className="progress-track">
                     <div className="progress-fill" style={{ width: `${leftoverProgress?.percent ?? 0}%` }} />
                   </div>
                   <button className="btn btn-danger-ghost" onClick={cancelLeftoverScan}>
-                    <UiIcon label="TaramayÄ± iptal et" />
-                    {t('TaramayÄ± iptal et')}
+                    <UiIcon label="Taramayı iptal et" />
+                    {t('Taramayı iptal et')}
                   </button>
                 </div>
               )}
@@ -8743,7 +8714,7 @@ export default function App() {
                       onChange={() => toggle(setSelectedLeftovers, item.path)}
                     />
                     <span className={`kind kind-${item.kind}`}>
-                      {t(item.kind === 'folder' ? 'KLASÃ–R' : item.kind === 'file' ? 'DOSYA' : 'KAYIT')}
+                      {t(item.kind === 'folder' ? 'KLASÖR' : item.kind === 'file' ? 'DOSYA' : 'KAYIT')}
                     </span>
                     <span className="path" title={item.path}>
                       {item.path}
@@ -8751,7 +8722,7 @@ export default function App() {
                     <span className="mono small">{sizeText(item.size)}</span>
                   </label>
                 ))}
-                {!leftovers.length && <p className="empty">{t('KalÄ±ntÄ± bulunamadÄ±.')}</p>}
+                {!leftovers.length && <p className="empty">{t('Kalıntı bulunamadı.')}</p>}
               </div>
               <div className="modal-actions">
                 <button className="btn" onClick={() => setLeftoverTarget(null)}>
@@ -8759,12 +8730,12 @@ export default function App() {
                   {t('Kapat')}
                 </button>
                 <button className="btn btn-danger-ghost" disabled={!selectedLeftovers.size} onClick={() => askLeftoverDelete('permanent')}>
-                  <UiIcon label="KalÄ±cÄ± olarak sil" />
-                  {t('KalÄ±cÄ± olarak sil')}
+                  <UiIcon label="Kalıcı olarak sil" />
+                  {t('Kalıcı olarak sil')}
                 </button>
                 <button className="btn btn-primary" disabled={!selectedLeftovers.size} onClick={() => askLeftoverDelete('recycle')}>
-                  <UiIcon label="Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu'na taÅŸÄ±" />
-                  {t("Geri DÃ¶nÃ¼ÅŸÃ¼m Kutusu'na taÅŸÄ±")}
+                  <UiIcon label="Geri Dönüşüm Kutusu'na taşı" />
+                  {t("Geri Dönüşüm Kutusu'na taşı")}
                 </button>
               </div>
             </div>
@@ -8773,31 +8744,31 @@ export default function App() {
 
         {closePrompt && (
           <div className="modal-backdrop modal-front" role="presentation">
-            <div className="modal" role="dialog" aria-modal="true" aria-label={t('UygulamayÄ± kapat')}>
+            <div className="modal" role="dialog" aria-modal="true" aria-label={t('Uygulamayı kapat')}>
               <div className="modal-icon">
                 <Glyph name="CircleHelp" size={14} />
               </div>
               <h2>
-                <UiIcon label="UygulamayÄ± kapat" />
-                {t('UygulamayÄ± kapat')}
+                <UiIcon label="Uygulamayı kapat" />
+                {t('Uygulamayı kapat')}
               </h2>
-              <p>{t('Sistem tepsisine kÃ¼Ã§Ã¼ltÃ¼lsÃ¼n mÃ¼?')}</p>
+              <p>{t('Sistem tepsisine küçültülsün mü?')}</p>
               <label className="modal-check">
                 <input type="checkbox" checked={rememberClose} onChange={(event) => setRememberClose(event.target.checked)} />
-                {t('Bu tercihi hatÄ±rla')}
+                {t('Bu tercihi hatırla')}
               </label>
               <div className="modal-actions">
                 <button className="btn" onClick={() => setClosePrompt(false)}>
-                  <UiIcon label="VazgeÃ§" />
-                  {t('VazgeÃ§')}
+                  <UiIcon label="Vazgeç" />
+                  {t('Vazgeç')}
                 </button>
                 <button className="btn" onClick={() => chooseClose('quit')}>
-                  <UiIcon label="UygulamayÄ± kapat" />
-                  {t('UygulamayÄ± kapat')}
+                  <UiIcon label="Uygulamayı kapat" />
+                  {t('Uygulamayı kapat')}
                 </button>
                 <button className="btn btn-primary" onClick={() => chooseClose('tray')}>
-                  <UiIcon label="Tepsiye kÃ¼Ã§Ã¼lt" />
-                  {t('Tepsiye kÃ¼Ã§Ã¼lt')}
+                  <UiIcon label="Tepsiye küçült" />
+                  {t('Tepsiye küçült')}
                 </button>
               </div>
             </div>
@@ -8816,7 +8787,7 @@ export default function App() {
               <input
                 className="palette-input"
                 autoFocus
-                placeholder={t('Sekme araâ€¦')}
+                placeholder={t('Sekme ara…')}
                 value={paletteQuery}
                 onChange={(event) => {
                   setPaletteQuery(event.target.value);
@@ -8836,7 +8807,7 @@ export default function App() {
                     {t(item.label)}
                   </button>
                 ))}
-                {!paletteItems.length && <div className="palette-empty">{t('EÅŸleÅŸen sekme yok.')}</div>}
+                {!paletteItems.length && <div className="palette-empty">{t('Eşleşen sekme yok.')}</div>}
               </div>
               <div className="palette-hint">
                 <span>
@@ -8844,7 +8815,7 @@ export default function App() {
                   <kbd>â†“</kbd> gez
                 </span>
                 <span>
-                  <kbd>Enter</kbd> aÃ§
+                  <kbd>Enter</kbd> aç
                 </span>
                 <span>
                   <kbd>Esc</kbd> kapat
@@ -8859,6 +8830,6 @@ export default function App() {
 }
 
 function regKey(issue: RegIssue): string {
-  // AynÄ± kayÄ±t anahtarÄ± iÃ§in birden Ã§ok neden Ã¼retilebilir; neden de anahtarÄ±n parÃ§asÄ±.
+  // Aynı kayıt anahtarı için birden çok neden üretilebilir; neden de anahtarın parçası.
   return `${issue.category || 'uninstall'}|${issue.label}|${issue.hive || ''}|${issue.rootPath}|${issue.key}|${issue.valueName || ''}|${issue.reason}`;
 }

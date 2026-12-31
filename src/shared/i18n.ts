@@ -1195,7 +1195,7 @@ export const EN: Record<string, string> = {
   'Ağ, NIC, DNS önbelleği ve eski protokol ayarları.': 'TCP, NIC, DNS cache and legacy protocol settings.',
   'Güç planı, dosya sistemi, görsel efektler ve arka plan yükü.': 'Power plan, file system, visual effects and background load.',
   'Görev çubuğu, Gezgin, tema ve görünürlük ayarları.': 'Taskbar, Explorer, theme and visibility settings.',
-  'Tanılama, reklam kimliği, konum ve yapay zekâ özellikleri.': 'Diagnostics, advertising ID, location and AI features.',
+  'Tanılama, reklam kimliği, konum ve yapay zeka özellikleri.': 'Diagnostics, advertising ID, location and AI features.',
   'Gereksiz Windows hizmetleri; özgün başlangıç türü saklanır.': 'Unnecessary Windows services; original startup type is saved.',
   '{count} tersine çevrilebilir Windows ve ağ ayarı; beş kategoride düzenlenir. Hiçbiri otomatik uygulanmaz.':
     '{count} reversible Windows and network settings in five categories. Nothing is applied automatically.',

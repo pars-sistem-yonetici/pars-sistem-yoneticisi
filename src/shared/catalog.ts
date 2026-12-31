@@ -1130,7 +1130,7 @@ export const CATALOG: RecommendedSoftware[] = [
     name: 'Claude',
     ident: 'Anthropic.Claude',
     category: 'Verimlilik',
-    description: 'Yapay zekâ masaüstü asistanı',
+    description: 'Yapay zeka masaüstü asistanı',
     icon: brandIcon('claude'),
     homepage: 'https://claude.ai',
   },

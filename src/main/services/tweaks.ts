@@ -850,7 +850,7 @@ const PRIVACY: Definition[] = [
   reg(
     'paint-cocreator',
     m('Paint Image Creator', 'Paint Image Creator'),
-    m('Paint’teki yapay zekâ görsel üretimini kapatır.', 'Disables AI image generation in Paint.'),
+        m('Paint\'teki yapay zeka görsel üretimini kapatır.', 'Disables AI image generation in Paint.'),
     'privacy',
     'HKLM',
     PAINT_POLICY,

@@ -304,7 +304,7 @@ export const CATALOG_I18N_EN: Record<string, string> = {
   OpenOffice: 'OpenOffice',
   'Açık kaynak ofis paketi': 'Open-source office suite',
   Claude: 'Claude',
-  'Yapay zekâ masaüstü asistanı': 'AI desktop assistant',
+  'Yapay zeka masaüstü asistanı': 'AI desktop assistant',
 
   // Medya & Tasarım
   'VLC media player': 'VLC media player',

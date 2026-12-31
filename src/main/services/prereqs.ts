@@ -86,8 +86,8 @@ function translatedPrereqDetail(detail: string): string {
         'winget bileşenleri onarılıyor (Repair-WinGetPackageManager)...',
         'Repairing winget components (Repair-WinGetPackageManager)...',
       );
-    case 'winget.exe hâlâ bulunamadı.':
-      return m('winget.exe hâlâ bulunamadı.', 'winget.exe still could not be found.');
+      case 'winget.exe hala bulunamadı.':
+        return m('winget.exe hala bulunamadı.', 'winget.exe still could not be found.');
   }
   const installCode = text.match(/^Kurulum kodu: (.+)$/);
   if (installCode) return mf('Kurulum kodu: {code}', 'Installation exit code: {code}', { code: installCode[1] });

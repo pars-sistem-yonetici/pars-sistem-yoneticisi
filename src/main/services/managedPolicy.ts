@@ -185,7 +185,7 @@ export async function applyManagedPolicyFile(id: ManagedPolicyFixId): Promise<Ma
       applied: true,
       backups: targets.length,
       message: mf(
-        'Bazı ilke anahtarları hâlâ mevcut ({count}). Yönetici ilkeleri yeniden uygulamış olabilir. Yedekler: {folder}',
+    'Bazı ilke anahtarları hala mevcut ({count}). Yönetici ilkeleri yeniden uygulamış olabilir. Yedekler: {folder}',
         'Some policy keys are still present ({count}). Administrative policies may have been reapplied. Backups: {folder}',
         { count: remaining.length, folder },
       ),
