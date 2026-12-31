@@ -1954,7 +1954,7 @@ export default function App() {
           ? JSON.stringify(
               {
                 generatedAt: new Date().toISOString(),
-                version: '3.2.9',
+                version: '3.2.10',
                 engines: malwareEngines.map(engineLabel),
                 scanned: malwareResult?.scanned ?? {},
                 totalFindings: malwareResult?.findings.length ?? 0,
@@ -3651,7 +3651,7 @@ export default function App() {
             </div>
             <div className="sidebar-foot">
               <span className="dot" style={{ background: 'var(--accent)' }} />
-              {t('Sistem Bakım Merkezi · v3.2.9')}
+              {t('Sistem Bakım Merkezi · v3.2.10')}
             </div>
           </div>
         </aside>

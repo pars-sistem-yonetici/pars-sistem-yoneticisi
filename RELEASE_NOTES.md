@@ -1,4 +1,4 @@
-# Pars Sistem Yöneticisi 3.2.9
+# Pars Sistem Yöneticisi 3.2.10
 
 Bu sürüm disk taraması ve kayıt defteri düzeltmelerini içerir.
 
