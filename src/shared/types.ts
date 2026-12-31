@@ -266,6 +266,26 @@ export interface LeftoverScanTarget {
   installLocation?: string;
 }
 
+export interface UndoEntry {
+  id: string;
+  at: string;
+  kind: string;
+  title: string;
+  detail: string;
+  backupPath?: string;
+  backupPaths?: string[];
+  undoable: boolean;
+  done?: boolean;
+  error?: string;
+}
+
+export interface DiagnosticBundle {
+  ok: boolean;
+  path: string;
+  message: string;
+  included: string[];
+  skipped: Array<{ name: string; reason: string }>;
+}
 export interface AppLeftovers extends LeftoverScanTarget {
   items: Leftover[];
 }
@@ -1124,6 +1144,9 @@ export interface AppApi {
   managedPolicyApply: (id: ManagedPolicyFixId) => Promise<ManagedPolicyApplyResult>;
   onCloseRequest: (callback: () => void) => () => void;
   onUpdateProgress: (callback: (progress: UpdateProgress) => void) => () => void;
+  undoList: () => Promise<UndoEntry[]>;
+  undoRun: (id: string) => Promise<{ ok: boolean; message: string }>;
+  diagnosticsCreate: () => Promise<DiagnosticBundle>;
   appUpdateCheck: () => Promise<AppUpdateInfo>;
   appUpdateDownload: (info: AppUpdateInfo) => Promise<UpdateDownloadResult>;
   appUpdateInstall: (filePath: string) => Promise<UpdateInstallResult>;

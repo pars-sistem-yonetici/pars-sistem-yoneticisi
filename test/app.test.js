@@ -181,3 +181,58 @@ test('preload sandbox için tek dosyaya paketlenir', () => {
   assert.ok(!/require\(["']\.\.?\//.test(text), 'preload yerel modül yüklememeli');
   assert.ok(/require\(["']electron["']\)/.test(text), 'electron harici kalmalı');
 });
+
+
+test('scheduler saves and lists tasks', () => {
+  const scheduler = load('main/services/scheduler.js');
+  const saved = scheduler.saveSchedules([
+    { id: 'daily-light', kind: 'daily-light', name: 'Daily', enabled: true, time: '03:30' },
+    { id: 'update-check', kind: 'update-check', name: 'Updates', enabled: false, time: '09:00' },
+  ]);
+  assert.equal(saved.length, 2);
+  assert.equal(saved[0].enabled, true);
+  assert.equal(saved[0].time, '03:30');
+  const listed = scheduler.listSchedules();
+  assert.equal(listed.length, 2);
+  assert.equal(listed[1].kind, 'update-check');
+});
+
+test('scheduler dueTasks returns enabled due tasks only', () => {
+  const scheduler = load('main/services/scheduler.js');
+  scheduler.saveSchedules([
+    { id: 'daily-light', kind: 'daily-light', name: 'Daily', enabled: true, time: '00:00', lastRun: '2000-01-01T00:00:00.000Z' },
+    { id: 'update-check', kind: 'update-check', name: 'Updates', enabled: false, time: '00:00' },
+  ]);
+  const due = scheduler.dueTasks(new Date('2099-01-02T12:00:00.000Z'));
+  assert.ok(due.some((t) => t.id === 'daily-light'));
+  assert.ok(!due.some((t) => t.id === 'update-check'));
+});
+
+test('undo log records, lists and marks entries', async () => {
+  const undo = load('main/services/undo-log.js');
+  const entry = undo.appendUndoEntry({
+    kind: 'registry-delete',
+    title: 'Test entry',
+    detail: 'detail',
+    undoable: false,
+  });
+  assert.ok(entry.id);
+  const list = undo.listUndoEntries();
+  assert.ok(list.some((x) => x.id === entry.id));
+  const result = await undo.undoEntry(entry.id);
+  assert.equal(result.ok, false);
+  undo.markUndoDone(entry.id, true);
+  const after = undo.listUndoEntries();
+  const done = after.find((x) => x.id === entry.id);
+  assert.ok(done);
+  assert.equal(done.done, true);
+});
+
+test('diagnostics bundle returns structured result', async () => {
+  const diag = load('main/services/diagnostics.js');
+  const result = await diag.createDiagnosticBundle();
+  assert.equal(typeof result.ok, 'boolean');
+  assert.equal(typeof result.message, 'string');
+  assert.ok(Array.isArray(result.included));
+  assert.ok(Array.isArray(result.skipped));
+});

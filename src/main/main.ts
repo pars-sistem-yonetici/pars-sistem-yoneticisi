@@ -62,8 +62,10 @@ import * as startupService from './services/startup';
 import * as systemService from './services/system';
 import * as tweaksService from './services/tweaks';
 import * as uninstallService from './services/uninstall';
-import * as updaterService from './services/updater';
+import * as undoLogService from './services/undo-log';
+import * as diagnosticsService from './services/diagnostics';
 import * as winget from './services/winget';
+import * as updaterService from './services/updater';
 import * as updatesService from './services/updates';
 import { ApiServer } from './services/api-server';
 import { CrashReporter } from './services/crash-reporter';
@@ -541,6 +543,7 @@ const IPC_SCHEMAS: Record<string, Validator[]> = {
   'malware:quarantine-delete': [arr(str({ max: 64 }), 200)],
   'malware:delete-files': [arr(malwareTarget, 200)],
   'schedule:save': [arr(scheduleTask, 100)],
+  'undo:run': [str({ max: 128 })],
   'schedule:run': [scheduleTask],
   'drivers:download': [arr(str({ max: 256 }), 500)],
   'drivers:install': [arr(str({ max: 256 }), 500), bool],
@@ -1017,6 +1020,9 @@ export function registerIpc(): void {
     ),
   );
   register('update:install', (_event, filePath: string) => updaterService.installUpdate(filePath, logger(m('güncelleyici', 'updater'))));
+  register('undo:list', () => undoLogService.listUndoEntries());
+  register('undo:run', (_event, id: string) => undoLogService.undoEntry(id));
+  register('diagnostics:create', async () => diagnosticsService.createDiagnosticBundle(logger(m('tanı', 'diagnostics'))));
   register('update:folder', () => updaterService.updateFolder());
 
   register('dialog:pick-folders', async () => {
