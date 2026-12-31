@@ -1,13 +1,13 @@
 {
-  "version": "3.2.9",
-  "notes": "Disk taraması tek sürücülü makinelerde düzeltildi; kayıt defteri seçimi ve kaldırma hata mesajları iyileştirildi.",
-  "fileName": "Pars Sistem Yoneticisi Setup 3.2.9.exe",
-  "sha512": "e81d8f78477312b8a144a1768506f85e38318ed1c96fdff892352b780ec6f6678a1580f7a547f4aca5afc58c70e9ee5ff2f2dbdbebcd8b37f57c71e03424c769",
-  "sha256": "a4bf2dfc5dd68210e0db0f377b2a3802285fad247c152e01ed2947e098a1ac75",
-  "size": 124554245,
-  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.9/Pars.Sistem.Yoneticisi.Setup.3.2.9.exe",
+  "version": "3.2.10",
+  "notes": "Bu sürüm disk taraması ve kayıt defteri düzeltmelerini içerir.",
+  "fileName": "Pars Sistem Yoneticisi Setup 3.2.10.exe",
+  "sha512": "7e508b1d6b6d57eb39090456c32f08ac2ce2486621c4cc055d28846e6bb8884467ba3a7fea7873afc9800fa15e98a3ac73df4c3016149d5482fde0244ffbbaf7",
+  "sha256": "a754a43529d5f5ee92e8deb55eac02cdd1bec09324bdc44366967b96c7b55d8b",
+  "size": 124539606,
+  "url": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.10/Pars.Sistem.Yoneticisi.Setup.3.2.10.exe",
   "portableFileName": "ParsSistemYoneticisi-Portable.exe",
-  "portableSha256": "22145cce02b7c76b86e11b0c5e5ef38bca2b08e08320939431d77ef3925574e6",
-  "portableSize": 112543992,
-  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.9/ParsSistemYoneticisi-Portable.exe"
+  "portableSha256": "f3d2e188740c5f8cd05947db125e82238c7854e3f0f09a338a6e1889f9594ea8",
+  "portableSize": 112534192,
+  "portableUrl": "https://github.com/pars-sistem-yonetici/pars-sistem-yoneticisi/releases/download/3.2.10/ParsSistemYoneticisi-Portable.exe"
 }
